@@ -4,12 +4,9 @@ PACKAGING CHECKLIST — Remove before distributing
 
 Files / folders to DELETE from the package:
 
-  launch.bat                     (developer terminal launcher — users use the desktop shortcut)
   PACKAGING_NOTE.txt             (this file)
   devtools/                      (doc builder and other dev tooling)
   tests/                         (test suite)
-  Create Desktop Shortcut.bat    (packager provides this inbuilt)
-  Update.bat                     (packager provides this inbuilt)
   .git/                          (packager provides this inbuilt)
 
 
