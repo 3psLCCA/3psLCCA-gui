@@ -13,13 +13,30 @@ from pathlib import Path
 from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
 
 # ── Paths ──────────────────────────────────────────────────────────────────────
-def _get_db_path() -> str:
-    """Returns the DB path, resolved at runtime to ensure SafeChunkEngine is configured.
-    Always under AppData, even when the user picked a custom projects folder."""
+def get_user_data_dir() -> str:
+    """Per-user folder for the app's own files (user.db, profile.json).
+    Always under AppData, even when the user picked a custom projects folder,
+    and never inside the install folder, which is read-only for an
+    all-users install. Resolved at call time so SafeChunkEngine is configured."""
     base_dir = Path(SafeChunkEngine.get_default_base_dir(ignore_custom=True)).parent
-    db_path = os.path.join(base_dir, "data", "user.db")
-    os.makedirs(os.path.dirname(db_path), exist_ok=True)
-    return db_path
+    data_dir = os.path.join(base_dir, "data")
+    os.makedirs(data_dir, exist_ok=True)
+    return data_dir
+
+
+def get_user_db_path() -> str:
+    """Path of the per-user SQLite file shared by start_manager, the WPI
+    library and the custom material store (each uses its own tables)."""
+    return os.path.join(get_user_data_dir(), "user.db")
+
+
+def get_agency_profiles_path() -> str:
+    """Path of the per-user JSON file holding saved agency profiles."""
+    return os.path.join(get_user_data_dir(), "profile.json")
+
+
+def _get_db_path() -> str:
+    return get_user_db_path()
 
 
 _RECENT_LIMIT = 15
