@@ -47,7 +47,7 @@ jobs:
       with:
         miniconda-version: "latest"
         auto-update-conda: true
-        channels: conda-forge,osdag,zehen-249
+        channels: conda-forge,osdag,zehen-249,swas02
         channel-priority: flexible
     
     - name: Install conda-build and anaconda-client
@@ -257,7 +257,7 @@ jobs:
         MAX_ATTEMPTS=20
         ATTEMPT=1
 
-        until conda search zehen-249::three-ps-lcca-gui=$VERSION; do
+        until conda search swas02::three-ps-lcca-gui=$VERSION; do
           if [ $ATTEMPT -ge $MAX_ATTEMPTS ]; then
             echo "Package not indexed after 10 minutes"
             exit 1
@@ -289,7 +289,7 @@ jobs:
         echo "=== Testing in clean conda environment ==="
         
         # Create test environment
-        conda create -n test-env -c zehen-249 three-ps-lcca-gui -y
+        conda create -n test-env -c swas02 "swas02::three-ps-lcca-gui=$VERSION" -y
         conda activate test-env
         
         echo "[SUCCESS] Installation successful"
@@ -360,7 +360,7 @@ jobs:
         with:
           miniconda-version: "latest"
           auto-update-conda: true
-          channels: conda-forge,osdag,zehen-249
+          channels: conda-forge,osdag,zehen-249,swas02
           channel-priority: false
 
       - name: Install conda-constructor 
@@ -428,7 +428,7 @@ jobs:
             sed -i "s/^version:.*/version: \"$VERSION\"/" installer/construct.yaml
 
             # Update package spec version
-            sed -i "s|zehen-249::three-ps-lcca-gui=.*|zehen-249::three-ps-lcca-gui=$VERSION|g" installer/construct.yaml
+            sed -i "s|swas02::three-ps-lcca-gui=.*|swas02::three-ps-lcca-gui=$VERSION|g" installer/construct.yaml
             
             echo "[SUCCESS] construct.yaml updated successfully"
             grep "version:" installer/construct.yaml | head -1

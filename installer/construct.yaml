@@ -38,9 +38,10 @@ channels:
   - conda-forge
   - osdag
   - zehen-249
+  - swas02
 
 specs:
-  - zehen-249::three-ps-lcca-gui=1.0.2
+  - swas02::three-ps-lcca-gui=1.0.2
   - fontconfig >=2.18.3 # [linux] skip the 2.18.1 FcCharSetFindLeafForward segfault, see devtools/dev_notes_log/3psLCCA_fontconfig_segfault_fix.md
 
 # Add in system env variables

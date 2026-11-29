@@ -22,6 +22,7 @@ conda config --remove channels defaults
 conda config --add channels conda-forge
 conda config --add channels osdag
 conda config --add channels zehen-249
+conda config --add channels swas02
 
 ```
 
