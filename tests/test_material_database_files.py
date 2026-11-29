@@ -26,6 +26,17 @@ def test_database_files_found():
     assert FILES, f"no JSON files under {DB_ROOT}"
 
 
+def test_shipped_catalog_is_current():
+    """The bundled material_catalog.json must match SCHEMA_VERSION and list
+    every database file. Otherwise the installed app rebuilds it inside the
+    install folder, which is read-only for an all-users install, and fails.
+    Fix: run material_catalog.build_registry() and commit the result."""
+    manifest = json.loads(Path(material_catalog.CATALOG_MANIFEST_PATH).read_text(encoding="utf-8"))
+    meta = manifest["_meta"]
+    assert meta["schema_version"] == material_catalog.SCHEMA_VERSION
+    assert meta["total_files"] == len(FILES)
+
+
 @pytest.mark.parametrize("path", FILES, ids=_ids(FILES))
 def test_schema(path):
     report = material_catalog.check_integrity_by_path(str(path))
