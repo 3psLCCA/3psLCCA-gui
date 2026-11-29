@@ -246,9 +246,9 @@ class GeneralInfo(ScrollableForm):
         import os
         import json
         from PySide6.QtWidgets import QInputDialog, QMessageBox
+        from three_ps_lcca_gui.core import start_manager as sm
 
-        dir_path = os.path.join("data", "user_db")
-        file_path = os.path.join(dir_path, "profile.json")
+        file_path = sm.get_agency_profiles_path()
 
         profiles = {}
         if os.path.exists(file_path):

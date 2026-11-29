@@ -23,10 +23,10 @@ from typing import Optional
 from .wpi_hash import compute_hash, verify_hash
 
 # ── User DB path ──────────────────────────────────────────────────────────────
-# Single SQLite file shared across all projects (same folder as wpi_db.json).
-_USER_DB_PATH = (
-    Path(__file__).parent.parent.parent.parent / "data" / "user.db"
-)
+# Single per-user SQLite file shared across all projects, in AppData (see
+# start_manager.get_user_db_path). Never next to this file: the install
+# folder is read-only for an all-users install.
+from three_ps_lcca_gui.core import start_manager as _sm
 
 
 # ── Integrity State ───────────────────────────────────────────────────────────
@@ -255,23 +255,30 @@ class UserWPILibrary:
     """
     SQLite-backed global library of WPI profiles, shared across all projects.
 
-    Stored in data/user.db - one row per saved profile.
+    Stored in the per-user user.db - one row per saved profile.
+    The file is opened on first use, not at construction, so importing
+    this module never touches the disk.
     """
 
-    def __init__(self, path: Path = _USER_DB_PATH):
+    def __init__(self, path: Optional[Path] = None):
         self._path = path
-        self._ensure_schema()
+        self._schema_ready = False
 
     # ── Internal ──────────────────────────────────────────────────────────────
 
     def _connect(self) -> sqlite3.Connection:
+        if self._path is None:
+            self._path = Path(_sm.get_user_db_path())
         self._path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(self._path)
         conn.row_factory = sqlite3.Row
+        if not self._schema_ready:
+            self._ensure_schema(conn)
+            self._schema_ready = True
         return conn
 
-    def _ensure_schema(self):
-        with self._connect() as conn:
+    def _ensure_schema(self, conn: sqlite3.Connection):
+        with conn:
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS wpi_profiles (
                     id         TEXT PRIMARY KEY,

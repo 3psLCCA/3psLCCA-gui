@@ -9,11 +9,13 @@ the db_name column (e.g. "biharSOR-2026", "My Materials").
 import sqlite3
 import datetime
 from pathlib import Path
+from typing import Optional
 
-# Resolve to <project_root>/data/user.db regardless of where this file lives.
-# __file__ is  gui/components/structure/registry/custom_material_db.py
-# .parents[4] → registry(0) → structure(1) → components(2) → gui(3) → root(4)
-_DB_PATH = Path(__file__).parents[4] / "data" / "user.db"
+# Stored in the per-user user.db in AppData (see start_manager.get_user_db_path),
+# never next to this file: the install folder is read-only for an
+# all-users install.
+from three_ps_lcca_gui.core import start_manager as _sm
+
 CUSTOM_PREFIX = "custom::"
 
 
@@ -24,8 +26,8 @@ class CustomMaterialDB:
     value in the db_name column - no separate files needed.
     """
 
-    def __init__(self, path: Path = _DB_PATH):
-        self._path = path
+    def __init__(self, path: Optional[Path] = None):
+        self._path = Path(path) if path is not None else Path(_sm.get_user_db_path())
         self._ensure_schema()
 
     # ── Internal ──────────────────────────────────────────────────────────

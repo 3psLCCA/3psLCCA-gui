@@ -16,7 +16,8 @@ from three_ps_lcca_gui.gui.components.utils.form_builder.form_definitions import
 class AgencyProfileForm(ScrollableForm):
     """
     A standalone form for the Agency evaluating fields that
-    saves profiles into data/user_db/profile.json to support multiple profiles.
+    saves profiles into the per-user profile.json (start_manager.get_agency_profiles_path)
+    to support multiple profiles.
     """
     def __init__(self):
         super().__init__(controller=None, chunk_name="agency_profile")
@@ -41,10 +42,8 @@ class AgencyProfileForm(ScrollableForm):
     def save_to_json(self, profile_name: str, manual_data: dict = None):
         data = manual_data if manual_data is not None else self.get_data_dict()
         
-        dir_path = os.path.join("data", "user_db")
-        os.makedirs(dir_path, exist_ok=True)
-        file_path = os.path.join(dir_path, "profile.json")
-        
+        file_path = sm.get_agency_profiles_path()
+
         profiles = {}
         if os.path.exists(file_path):
             try:
@@ -64,7 +63,7 @@ class AgencyProfileForm(ScrollableForm):
         sm.set_pref("agency_profile", json.dumps(data))
 
     def get_available_profiles(self) -> dict:
-        file_path = os.path.join("data", "user_db", "profile.json")
+        file_path = sm.get_agency_profiles_path()
         if not os.path.exists(file_path):
             return {}
         try:
@@ -80,7 +79,7 @@ class AgencyProfileForm(ScrollableForm):
         profiles = self.get_available_profiles()
         if profile_name in profiles:
             del profiles[profile_name]
-            file_path = os.path.join("data", "user_db", "profile.json")
+            file_path = sm.get_agency_profiles_path()
             try:
                 with open(file_path, "w", encoding="utf-8") as f:
                     json.dump(profiles, f, indent=4)
