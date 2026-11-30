@@ -20,6 +20,7 @@ dependencies:
   - zehen-249::three-ps-lcca-core
   - osdag::osdag_latex_env
   - platformdirs
+  - tk  # tkinter: the report window (reporter.py) and the launcher's dialogs
   - beautifulsoup4
   - odfpy
   # Linux only; fontconfig 2.18.1 has a font-fallback crash (FcCharSetFindLeafForward) that

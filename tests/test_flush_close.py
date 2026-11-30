@@ -9,6 +9,7 @@
 The thread case kills the process when it fails, so it runs in a child
 Python process and the test checks its exit code.
 """
+import os
 import subprocess
 import sys
 import textwrap
@@ -105,9 +106,12 @@ _CLOSE_DURING_CALC = _FAKE_WINDOW + textwrap.dedent("""
 
 
 def test_close_during_calculation_does_not_abort():
+    # pytest puts src/ on its own path (pyproject pythonpath); the child needs it too
+    src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen",
+           "PYTHONPATH": src + os.pathsep + os.environ.get("PYTHONPATH", "")}
     r = subprocess.run([sys.executable, "-X", "faulthandler", "-c", _CLOSE_DURING_CALC],
-                       capture_output=True, text=True, timeout=60,
-                       env={**__import__("os").environ, "QT_QPA_PLATFORM": "offscreen"})
+                       capture_output=True, text=True, timeout=60, env=env)
     assert r.returncode == 0, (
         f"exit code {r.returncode:#x}\nstdout:\n{r.stdout}\nstderr:\n{r.stderr}")
     assert "outputs_page kept: True" in r.stdout

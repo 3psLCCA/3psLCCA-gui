@@ -33,8 +33,9 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 
 # Packages that only belong in the conda files (conda installs Python and
-# pip itself; the LaTeX bundle and fontconfig are conda-only packages).
-CONDA_ONLY = {"python", "pip", "osdag-latex-env", "fontconfig"}
+# pip itself; the LaTeX bundle and fontconfig are conda-only packages; tk is
+# conda's tkinter, which pip cannot install and python.org Python includes).
+CONDA_ONLY = {"python", "pip", "osdag-latex-env", "fontconfig", "tk"}
 
 
 def _read(path: Path) -> str:

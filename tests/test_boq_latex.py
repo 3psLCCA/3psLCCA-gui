@@ -209,7 +209,7 @@ def test_document_placement():
     set_controller(c)
     doc = boq_latex.boq_document(c)
     order = [doc.index(k) for k in (
-        r"Bill\hspace{0.25em}of", r"\section{Input data}",
+        r"Total\hspace{0.25em}Initial", r"\section{Input data}",
         r"\subsection{Bridge geometry and description}", "tab:bridge_data",
         r"\section{Detailed bill of quantities}", "tab:boq_str_foundation",
         "Summary of costs", "GRAND TOTAL")]
@@ -234,7 +234,7 @@ def test_general_info_and_signature_blocks_follow_title():
     c.info.update({"project_code": "P-7", "contact_person": "A. Rao", "reviewed_by": "B. Sen"})
     set_controller(c)
     doc = boq_latex.boq_document(c)
-    assert doc.index(r"Bill\hspace{0.25em}of") < doc.index("Project information")
+    assert doc.index(r"Total\hspace{0.25em}Initial") < doc.index("Project information")
     assert "logo-3psLCCA.png" in doc
     assert "P{-}7" in doc and "A. Rao" in doc and "B. Sen" in doc
     assert "Evaluated by" in doc and "Reviewed by" in doc and "Signature" in doc
