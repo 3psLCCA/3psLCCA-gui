@@ -12,14 +12,20 @@ for _p in Path(__file__).resolve().parents:
             sys.path.insert(0, str(_p))
         break
 
+import platformdirs
+
 from three_ps_lcca_gui.gui.theme import FS_SECTION, FS_MD
 from three_ps_lcca_gui.gui.themes import get_token
+from three_ps_lcca_gui.gui.version import APP_AUTHOR, APP_NAME
 
 FILE_PATH     = Path(__file__).resolve()
 DOC_BUILD_DIR = FILE_PATH.parent / "doc_build"
 
-_LOCK_FILE = FILE_PATH.parent / ".glossary.lock"
-_NAV_FILE  = FILE_PATH.parent / ".glossary.nav"
+# Per-user folder for the glossary's lock and navigation files. Never the
+# install folder, which is read-only for an all-users install.
+_STATE_DIR = Path(platformdirs.user_cache_dir(APP_NAME, APP_AUTHOR)) / "glossary"
+_LOCK_FILE = _STATE_DIR / ".glossary.lock"
+_NAV_FILE  = _STATE_DIR / ".glossary.nav"
 
 def _no_build_html() -> str:
     favicon = ""
@@ -68,6 +74,7 @@ def _is_running() -> bool:
     try:
         import psutil
         pid = int(_LOCK_FILE.read_text().strip())
+        proc = psutil.Process(pid)
         cmdline = " ".join(proc.cmdline())
         if (
             str(FILE_PATH) in cmdline
@@ -113,7 +120,11 @@ def _get_theme() -> dict:
 class GlossaryAPI:
     def __init__(self, theme=None):
         self.theme = theme or {}
-        _LOCK_FILE.write_text(str(os.getpid()))
+        try:
+            _STATE_DIR.mkdir(parents=True, exist_ok=True)
+            _LOCK_FILE.write_text(str(os.getpid()))
+        except OSError as e:   # the glossary still opens; only "already open" detection is lost
+            print(f"[glossary] could not write lock file: {e}", file=sys.stderr)
 
     def _cleanup(self):
         _LOCK_FILE.unlink(missing_ok=True)
@@ -245,7 +256,10 @@ def _report_launch_failure(stderr: bytes, parent) -> None:
 def open_glossary(slug_parts=None, parent=None) -> None:
     if _is_running():
         if slug_parts:
-            _NAV_FILE.write_text("/".join(slug_parts) + ".md", encoding="utf-8")
+            try:
+                _NAV_FILE.write_text("/".join(slug_parts) + ".md", encoding="utf-8")
+            except OSError as e:
+                print(f"[glossary] could not write navigation file: {e}", file=sys.stderr)
         _focus_glossary_window()
         return
     is_frozen = getattr(sys, "frozen", False)

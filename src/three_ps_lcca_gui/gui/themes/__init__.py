@@ -39,6 +39,7 @@ import os
 import pkgutil
 from pathlib import Path
 
+import platformdirs
 import yaml
 from PySide6.QtCore import Qt, QObject, Signal
 from PySide6.QtGui import QPalette, QColor
@@ -518,9 +519,18 @@ def _detect_os_dark(app=None) -> bool:
     return False
 
 
-def _write_arrow_svgs(tokens: dict[str, str]) -> None:
-    """Write theme-colored down-arrow SVG files used by QComboBox::down-arrow."""
-    _assets = os.path.join(os.path.dirname(_QSS_PATH))
+def _arrow_dir() -> str:
+    """Per-user folder for the theme-coloured arrow SVGs. Never the install
+    folder, which is read-only for an all-users install."""
+    from three_ps_lcca_gui.gui.version import APP_AUTHOR, APP_NAME
+    return os.path.join(platformdirs.user_cache_dir(APP_NAME, APP_AUTHOR), "themes")
+
+
+def _write_arrow_svgs(tokens: dict[str, str]) -> str:
+    """Write theme-colored down-arrow SVG files used by QComboBox::down-arrow.
+    Returns the folder holding them: the per-user cache folder, or the
+    app's own assets folder (uncoloured copies) when that cannot be written."""
+    _assets = os.path.dirname(_QSS_PATH)
     # Use standard text tokens (text for normal, text_secondary for disabled)
     normal_color   = tokens.get("text", "#4c4f69")
     disabled_color = tokens.get("text_secondary", "#9ca0b0")
@@ -536,12 +546,16 @@ def _write_arrow_svgs(tokens: dict[str, str]) -> None:
         )
 
     try:
-        with open(os.path.join(_assets, "arrow_down.svg"), "w", encoding="utf-8") as f:
+        folder = _arrow_dir()
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "arrow_down.svg"), "w", encoding="utf-8") as f:
             f.write(_svg(normal_color))
-        with open(os.path.join(_assets, "arrow_down_disabled.svg"), "w", encoding="utf-8") as f:
+        with open(os.path.join(folder, "arrow_down_disabled.svg"), "w", encoding="utf-8") as f:
             f.write(_svg(disabled_color))
+        return folder
     except Exception as e:
         print(f"[themes] Could not write arrow SVGs: {e}")
+        return _assets
 
 
 def apply_title_bar_color(widget) -> None:
@@ -602,7 +616,7 @@ def reapply(app=None, on_step=None) -> None:
     palette, tokens, _ = get_dark_theme() if is_dark else get_light_theme()
 
     app.setPalette(palette)
-    _write_arrow_svgs(tokens)
+    arrow_dir = _write_arrow_svgs(tokens)
     step()
 
     if os.path.exists(_QSS_PATH):
@@ -618,8 +632,8 @@ def reapply(app=None, on_step=None) -> None:
                 qss = qss.replace(f"${token}", value)
 
             # Resolve arrow SVG URLs to absolute paths so styles work from any CWD.
-            _arrow = os.path.join(os.path.dirname(_QSS_PATH), "arrow_down.svg").replace("\\", "/")
-            _arrow_disabled = os.path.join(os.path.dirname(_QSS_PATH), "arrow_down_disabled.svg").replace("\\", "/")
+            _arrow = os.path.join(arrow_dir, "arrow_down.svg").replace("\\", "/")
+            _arrow_disabled = os.path.join(arrow_dir, "arrow_down_disabled.svg").replace("\\", "/")
             qss = qss.replace(
                 "url(gui/assets/themes/arrow_down.svg)",
                 f'url("{_arrow}")',
