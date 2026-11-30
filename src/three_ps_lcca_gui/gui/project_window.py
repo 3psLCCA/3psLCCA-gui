@@ -636,24 +636,6 @@ class ProjectWindow(QMainWindow):
         action_report.triggered.connect(self._report_issue)
         self.menuHelp.addAction(action_report)
 
-        action_contact = QAction("Contact Us", self)
-        action_contact.triggered.connect(
-            lambda: QMessageBox.information(
-                self, "Contact Us",
-                "For support or enquiries, please email:\nsupport@3pslcca.com"
-            )
-        )
-        self.menuHelp.addAction(action_contact)
-
-        action_feedback = QAction("Feedback", self)
-        action_feedback.triggered.connect(
-            lambda: QMessageBox.information(
-                self, "Feedback",
-                "We'd love to hear from you!\nSend feedback to:\nfeedback@3pslcca.com"
-            )
-        )
-        self.menuHelp.addAction(action_feedback)
-
         # ── Dev menu ──────────────────────────────────────────────────────
         self.menuDev = setup_dev_menu(self, self.menubar)
 
