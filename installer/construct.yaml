@@ -8,7 +8,8 @@
 #  this will remove the default welcome and header images from the installer.
 
 name: "threePSLCCA"
-version: "1.0.2"
+# version and the package pin below: set from the release tag by .github/workflows/release.yaml; do not edit
+version: "3pslcca-version"
 company: 3PSLCCA
 uninstall_name: ${NAME}
 installer_type: exe # [win]
@@ -41,7 +42,7 @@ channels:
   - swas02
 
 specs:
-  - swas02::three-ps-lcca-gui=1.0.2
+  - swas02::three-ps-lcca-gui=3pslcca-version
   - fontconfig >=2.18.3 # [linux] skip the 2.18.1 FcCharSetFindLeafForward segfault, see devtools/dev_notes_log/3psLCCA_fontconfig_segfault_fix.md
 
 # Add in system env variables

@@ -1,5 +1,6 @@
 {% set name = "three-ps-lcca-gui" %}
-{% set version = "1.1.0" %}
+{# version: set from the release tag by .github/workflows/release.yaml; do not edit (a placeholder, a valid version number for local builds) #}
+{% set version = "0.0.0" %}
 {% set git_url = "https://github.com/3psLCCA/3psLCCA-gui.git" %}
 {% set branch = "main" %}
 
