@@ -184,10 +184,33 @@ class WPIManager:
     # ── Custom profile management ─────────────────────────────────────────────
 
     def load_custom_profiles(self, raw: list[dict]):
-        """Load custom profiles from project data."""
+        """Load custom profiles from project data.
+
+        The project file can be shared and edited, so its own is_custom flag
+        and hash are not trusted. A profile it marks as not custom is
+        checked against the official profile with the same id: if the data
+        hashes the same it is that official profile (already listed, so it is
+        skipped); otherwise it is listed as custom. Any profile listed as
+        custom whose id is an official id gets a new id, so picking it never
+        picks the official one. Entries that can't be read are skipped."""
         self._custom_profiles.clear()
-        for entry in raw:
-            profile = WPIProfile.from_dict(entry)
+        official = {p.id: p for p in self._db_profiles}
+        for entry in raw if isinstance(raw, list) else []:
+            try:
+                profile = WPIProfile.from_dict(entry)
+                if not isinstance(profile.data, dict):
+                    continue
+                data_hash = compute_hash(profile.data)
+            except (KeyError, TypeError, AttributeError, ValueError):
+                continue
+            same = official.get(profile.id)
+            if same is not None:
+                if verify_hash(profile.data, same.hash):
+                    continue  # the official profile itself, already listed
+                profile.id = f"wpi_custom_{uuid.uuid4().hex[:8]}"
+            profile.is_custom = True
+            profile.hash = data_hash
+            profile.integrity = IntegrityState.OK
             self._custom_profiles.append(profile)
 
     def dump_custom_profiles(self) -> list[dict]:
