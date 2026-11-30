@@ -936,6 +936,15 @@ class ProjectWindow(QMainWindow):
 
     def _do_preload(self, order, index, on_complete, on_progress=None):
         """Build one unbuilt widget, yield to event loop, then continue."""
+        if getattr(self, "_flushed", False):
+            # The window was closed while the project was still opening:
+            # stop building pages for it and take the "Opening" spinner off
+            # the Home cards (on_complete, which normally does that, would
+            # touch this closed window).
+            for win in self.manager.windows:
+                if win is not self:
+                    win.home_widget.clear_card_loading()
+            return
         while index < len(order):
             name = order[index]
             index += 1

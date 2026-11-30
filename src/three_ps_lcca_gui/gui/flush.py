@@ -2,7 +2,8 @@
 flush.py — Safe project window teardown.
 
 Principles:
-- Never force-delete anything Qt still owns
+- Delete the pages taken out of the content stack (see step 8); force-delete
+  nothing else
 - Swallow all errors and warnings silently
 - Run once per window (double-call safe)
 - Log what it does, never crash the app
@@ -71,6 +72,7 @@ def flush_project_window(window: "ProjectWindow"):
 
     # 3. Disconnect outputs_page signals
     op = getattr(window, "outputs_page", None)
+    calc_running = False
     if op is not None:
         for sig_name in ("navigate_requested", "calculation_completed",
                          "validate_requested", "compare_requested"):
@@ -85,6 +87,7 @@ def flush_project_window(window: "ProjectWindow"):
                 if thread.isRunning():
                     log.info("[flush] requesting calc thread stop…")
                     _try(thread.quit, "calc_thread.quit")
+                    calc_running = True
             except RuntimeError:
                 pass  # C++ object already gone
 
@@ -108,7 +111,7 @@ def flush_project_window(window: "ProjectWindow"):
             for attr in ("on_sync", "on_status", "on_fault", "on_dirty"):
                 _try(lambda e=engine, a=attr: setattr(e, a, None), f"null {attr}")
 
-    # 6. Remove page widgets from content stack (let Qt manage lifetime)
+    # 6. Remove page widgets from content stack
     # Hide first: removing pages from a VISIBLE stack makes Qt show and lay
     # out each next page in turn (~1 s on close, plus ~1 s more on delete).
     # The window is closing anyway; signals are already disconnected above.
@@ -116,17 +119,22 @@ def flush_project_window(window: "ProjectWindow"):
     cs = getattr(window, "content_stack", None)
     wm = getattr(window, "widget_map", {})
 
+    # removeWidget keeps the page's Qt parent but hands ownership to Python.
+    removed = []
+
     # Named pages not in widget_map
     for attr in ("outputs_page", "logs_page"):
         w = getattr(window, attr, None)
         if w is not None and cs is not None:
             _try(lambda ww=w: cs.removeWidget(ww), attr)
+            removed.append(w)
 
     # Lazily created pages in widget_map
     count = 0
     for name, widget in list(wm.items()):
         if cs is not None:
             _try(lambda w=widget: cs.removeWidget(w), f"removeWidget {name}")
+            removed.append(widget)
         count += 1
     wm.clear()
     if count:
@@ -136,7 +144,25 @@ def flush_project_window(window: "ProjectWindow"):
     if ctrl is not None and getattr(ctrl, "engine", None):
         _try(ctrl.close_project, "close_project")
 
-    # 8. Nudge GC
+    # 8. Delete the removed pages ourselves, before GC.
+    # Left to gc.collect(), a page and its helpers are torn down in no set
+    # order; on PySide6 6.11.2 that crashes (access violation) when Qt calls
+    # into a helper whose Python side is already cleared. Deleting each page
+    # first destroys it while all its helpers are still whole.
+    # Not the Results page while its calculation is still running: the
+    # thread belongs to that page, and destroying a running thread aborts
+    # the app. That page is left to be freed later, as before.
+    from shiboken6 import Shiboken
+    for w in removed:
+        if calc_running and w is op:
+            log.info("[flush] calculation still running - not deleting %s",
+                     type(w).__name__)
+            continue
+        if Shiboken.isValid(w):
+            _try(lambda ww=w: Shiboken.delete(ww), f"delete {type(w).__name__}")
+    removed.clear()
+
+    # 9. Nudge GC
     gc.collect()
 
     log.info("[flush] done — project=%s", pid)
