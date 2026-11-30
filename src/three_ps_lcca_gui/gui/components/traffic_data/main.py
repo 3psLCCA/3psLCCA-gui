@@ -982,6 +982,7 @@ class TrafficData(ScrollableForm):
         self._suppress_lane_signal = True
         # _on_field_changed skips saving while loading (child spinboxes and the WPI combo still emit)
         self._loading = True
+        self._wpi_detected_custom = False
         try:
             self._remarks.from_html(data.get("remarks", ""))
             self._force_free_flow.setChecked(
@@ -1031,28 +1032,42 @@ class TrafficData(ScrollableForm):
             self._shrink_stack_to_current()
             self._apply_carriageway_enabled()
 
+        # Save at once, so outputs and reports read the detected custom
+        # profile and a ratio worked out from its numbers, not the file's.
+        if self._wpi_detected_custom:
+            self._on_field_changed()
+
     def _load_wpi(self, wpi: dict):
         """Restore WPI state from saved chunk data."""
         # 1. Reload custom profiles into manager
         custom_raw = wpi.get("custom_profiles", [])
         self._wpi_manager.load_custom_profiles(custom_raw)
 
-        # 2. Refresh selector combo
+        # 2. The saved table numbers must hash the same as the official
+        #    profile the file selects; if not, they are a custom profile
+        #    ("<name> (detected as custom)") and that one is selected.
         selected_id = wpi.get("selected_profile_id")
+        snapshot = wpi.get("data_snapshot")
+        # data_snapshot may be the new three-part dict or legacy flat dict
+        selected_snapshot = (
+            snapshot.get("selected", snapshot)
+            if isinstance(snapshot, dict) and "selected" in snapshot
+            else snapshot
+        )
+        detected = self._wpi_manager.resolve_snapshot(
+            selected_id, selected_snapshot, wpi.get("selected_profile_name"))
+        if detected:
+            selected_id = detected.id
+            self._wpi_detected_custom = True
+
+        # 3. Refresh selector combo
         self._wpi_selector.refresh(select_id=selected_id)
 
-        # 3. Load data snapshot into table
-        snapshot = wpi.get("data_snapshot")
+        # 4. Load data snapshot into table
         if snapshot:
-            # data_snapshot may be the new three-part dict or legacy flat dict
-            selected_snapshot = (
-                snapshot.get("selected", snapshot)
-                if isinstance(snapshot, dict) and "selected" in snapshot
-                else snapshot
-            )
             self._wpi_table.load_from_data(selected_snapshot)
 
-        # 4. Restore common-to-all checkbox states
+        # 5. Restore common-to-all checkbox states
         common_state = wpi.get("common_state", {})
         if common_state:
             # Keys are stored as strings in JSON - convert back to int
@@ -1060,7 +1075,7 @@ class TrafficData(ScrollableForm):
                 {int(k): v for k, v in common_state.items()}
             )
 
-        # 5. Set editability based on resolved profile
+        # 6. Set editability based on resolved profile
         profile = self._wpi_manager.get_by_id(selected_id) if selected_id else None
         if not profile:
             profile = self._wpi_selector.current_profile()

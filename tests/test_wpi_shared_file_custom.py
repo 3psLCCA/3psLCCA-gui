@@ -21,7 +21,8 @@ from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
 from three_ps_lcca_gui.gui.components.home_page import HomePage
 from three_ps_lcca_gui.gui.components.traffic_data import main as tm
 from three_ps_lcca_gui.gui.components.traffic_data import wpi_selector as ws
-from three_ps_lcca_gui.gui.components.utils.wpi_hash import compute_hash, verify_hash
+from three_ps_lcca_gui.gui.components.utils.wpi_hash import (
+    compute_hash, numbers_hash, verify_hash)
 from three_ps_lcca_gui.gui.components.utils.wpi_manager import WPIManager
 
 APP = QApplication.instance() or QApplication([])
@@ -245,6 +246,28 @@ def test_ids_are_unique_after_loading(mgr):
     assert_officials_untouched(mgr)
 
 
+# ---------------------------------------------------------------- names
+def test_profile_passed_off_as_official_is_named_detected_as_custom(mgr):
+    [p] = loaded(mgr, entry(data=changed()))
+    assert p.name == "2019 (detected as custom)"
+
+
+def test_unknown_id_not_marked_custom_is_named_detected_as_custom(mgr):
+    [p] = loaded(mgr, entry(pid="wpi_2031", name="2031"))
+    assert p.name == "2031 (detected as custom)"
+
+
+def test_profile_marked_custom_keeps_its_name(mgr):
+    [p] = loaded(mgr, entry(is_custom=True, data=changed(), name="My numbers"))
+    assert p.name == "My numbers"
+
+
+def test_two_detected_profiles_with_one_name_get_numbered(mgr):
+    a, b = loaded(mgr, entry(data=changed()), entry(data=changed(changed())))
+    assert (a.name, b.name) == ("2019 (detected as custom)",
+                                "2019 (detected as custom) 2")
+
+
 # ---------------------------------------------------------------- bad entries
 @pytest.mark.parametrize("bad", [
     {},
@@ -284,6 +307,65 @@ def test_saved_back_with_true_flag_and_matching_hash(mgr):
     assert d["metadata"]["hash"] == compute_hash(d["data"])
 
 
+# ---------------------------------------------------------------- saved table numbers
+def as_floats(data):
+    return {v: {k: float(x) for k, x in row.items()} for v, row in data.items()}
+
+
+def test_numbers_hash_treats_whole_numbers_and_floats_alike():
+    assert numbers_hash({"a": {"b": 135}}) == numbers_hash({"a": {"b": 135.0}})
+    assert numbers_hash({"a": {"b": 135}}) != numbers_hash({"a": {"b": 135.5}})
+    assert compute_hash({"a": 135}) != compute_hash({"a": 135.0})   # why it is needed
+
+
+@pytest.mark.parametrize("pid", OFFICIAL_IDS)
+def test_official_numbers_read_back_from_the_table_are_official(mgr, pid):
+    """The WPI table returns floats; 2021 and 2024 store whole numbers."""
+    page = tm.TrafficData()
+    _KEEP.append(page)
+    page._wpi_table.load_from_data(official_entry(pid)["data"])
+    assert mgr.resolve_snapshot(pid, page._wpi_table.collect_to_data()) is None
+    assert [p.id for p in mgr.all_listed()] == OFFICIAL_IDS
+
+
+def test_changed_numbers_under_official_id_become_detected_custom(mgr):
+    data = changed()
+    p = mgr.resolve_snapshot("wpi_2019", data, "2019")
+    assert p.is_custom and p.id not in OFFICIAL_IDS
+    assert p.name == "2019 (detected as custom)"
+    assert p.data == data and p.data is not data
+    assert verify_hash(p.data, p.hash)
+    assert mgr.get_by_id(p.id) is p
+    assert_officials_untouched(mgr)
+
+
+def test_name_falls_back_to_the_official_name(mgr):
+    assert mgr.resolve_snapshot("wpi_2020", changed(), None).name == \
+        "2020 (detected as custom)"
+
+
+def test_other_years_numbers_under_2019_id_become_custom(mgr):
+    p = mgr.resolve_snapshot("wpi_2019", official_entry("wpi_2020")["data"], "2019")
+    assert p is not None and p.is_custom
+
+
+def test_custom_profile_with_same_numbers_is_reused(mgr):
+    [listed] = loaded(mgr, entry(data=changed()))
+    assert mgr.resolve_snapshot("wpi_2019", as_floats(changed()), "2019") is listed
+    assert len(mgr.all_listed()) == len(OFFICIAL_IDS) + 1
+
+
+@pytest.mark.parametrize("selected_id", [None, "", "wpi_custom_x", "wpi_2031"])
+def test_non_official_selection_is_left_alone(mgr, selected_id):
+    assert mgr.resolve_snapshot(selected_id, changed(), "x") is None
+    assert [p.id for p in mgr.all_listed()] == OFFICIAL_IDS
+
+
+@pytest.mark.parametrize("data", [None, "text", 5, []])
+def test_unreadable_numbers_are_left_alone(mgr, data):
+    assert mgr.resolve_snapshot("wpi_2019", data, "2019") is None
+
+
 # ---------------------------------------------------------------- dropdown
 def combo_items(sel):
     c = sel._combo
@@ -299,8 +381,8 @@ def test_dropdown_marks_forged_profile_custom(mgr):
     items = combo_items(sel)
     officials = [t for t, _, bold in items if bold]
     assert officials == [str(y) for y in range(2019, 2026)]
-    assert [t for t, _, bold in items if not bold] == ["★ 2019"]
-    forged_id = next(d for t, d, _ in items if t == "★ 2019")
+    assert [t for t, _, bold in items if not bold] == ["★ 2019 (detected as custom)"]
+    forged_id = next(d for t, d, _ in items if t == "★ 2019 (detected as custom)")
     sel.select_by_id(forged_id)
     assert sel.current_is_custom()
     assert sel._act_edit.isEnabled() and sel._act_delete.isEnabled()
@@ -321,15 +403,20 @@ def projects(tmp_path, monkeypatch):
     return base
 
 
-def make_shared_3ps(base, out, custom_profiles, selected_id=None):
+def make_shared_3ps(base, out, custom_profiles, selected_id=None, snapshot=None,
+                    name=None):
     """Build a .3ps the way the app exports one: a project with a Traffic
     chunk, then an export checkpoint copied out."""
+    wpi = {"selected_profile_id": selected_id, "custom_profiles": custom_profiles}
+    if snapshot is not None:
+        wpi["data_snapshot"] = {"base": official_entry()["data"],
+                                "selected": snapshot, "ratio": {}}
+    if name is not None:
+        wpi["selected_profile_name"] = name
     eng, status = SafeChunkEngine.new(project_id="sender", display_name="Sender",
                                       base_dir=str(base / "sender_side"))
     assert status == "SUCCESS"
-    eng.stage_update({"wpi": {"selected_profile_id": selected_id,
-                              "custom_profiles": custom_profiles}},
-                     tm.CHUNK)
+    eng.stage_update({"wpi": wpi}, tm.CHUNK)
     eng.force_sync()
     name = eng.create_checkpoint(label="export", include_blobs=True)
     shutil.copy2(str(eng.checkpoint_manual / name), out)
@@ -377,12 +464,12 @@ def test_real_3ps_file_with_forged_official_profile(tmp_path, projects, monkeypa
     page = open_traffic_page(chunk)
     items = combo_items(page._wpi_selector)
     assert [t for t, _, bold in items if bold] == [str(y) for y in range(2019, 2026)]
-    assert [t for t, _, bold in items if not bold] == ["★ Site survey 2024", "★ 2019"]
+    assert [t for t, _, bold in items if not bold] == ["★ Site survey 2024", "★ 2019 (detected as custom)"]
     ids = [d for _, d, _ in items]
     assert len(ids) == len(set(ids))
     mgr = page._wpi_manager
     assert mgr.get_by_id("wpi_2019").data == official_entry()["data"]
-    forged_id = next(d for t, d, _ in items if t == "★ 2019")
+    forged_id = next(d for t, d, _ in items if t == "★ 2019 (detected as custom)")
     assert mgr.get_by_id(forged_id).data == forged["data"]
 
 
@@ -394,3 +481,48 @@ def test_real_3ps_file_with_untouched_official_copy(tmp_path, projects, monkeypa
     assert [t for t, _, _ in items] == [str(y) for y in range(2019, 2026)]
     assert all(bold for _, _, bold in items)
     assert not page._wpi_selector.current_is_custom()
+
+
+def test_real_3ps_file_with_changed_numbers_under_official_2019(tmp_path, projects,
+                                                                 monkeypatch):
+    """The file selects official 2019 but its saved table holds other numbers."""
+    path = make_shared_3ps(projects, tmp_path / "numbers.3ps", [],
+                           selected_id="wpi_2019", snapshot=changed(), name="2019")
+    chunk = import_with_app(projects, path, monkeypatch)
+    page = tm.TrafficData()
+    _KEEP.append(page)
+    page.controller = MagicMock(engine=None)
+    page.load_data(chunk)
+
+    sel = page._wpi_selector
+    assert sel._combo.currentText() == "★ 2019 (detected as custom)"
+    assert sel.current_is_custom()
+    assert page._wpi_table.collect_to_data() == as_floats(changed())
+    assert page._wpi_manager.get_by_id("wpi_2019").data == official_entry()["data"]
+
+    # saved at once, so outputs read the custom profile and its own ratio
+    page.controller.save_chunk_data.assert_called_once()
+    name, saved = page.controller.save_chunk_data.call_args.args
+    assert name == tm.CHUNK
+    wpi = saved["wpi"]
+    assert wpi["selected_profile_id"] == sel.current_profile().id
+    assert wpi["selected_profile_name"] == "2019 (detected as custom)"
+    assert wpi["profile_type"] == "custom"
+    assert [e["metadata"]["id"] for e in wpi["custom_profiles"]] == [wpi["selected_profile_id"]]
+    base = official_entry()["data"]
+    assert wpi["data_snapshot"]["ratio"]["small_cars"]["petrol"] == pytest.approx(
+        changed()["small_cars"]["petrol"] / base["small_cars"]["petrol"])
+
+
+@pytest.mark.parametrize("pid", OFFICIAL_IDS)
+def test_real_3ps_file_with_official_numbers_stays_official(tmp_path, projects,
+                                                            monkeypatch, pid):
+    path = make_shared_3ps(projects, tmp_path / "honest.3ps", [], selected_id=pid,
+                           snapshot=as_floats(official_entry(pid)["data"]))
+    page = tm.TrafficData()
+    _KEEP.append(page)
+    page.controller = MagicMock(engine=None)
+    page.load_data(import_with_app(projects, path, monkeypatch))
+    assert page._wpi_selector.current_profile().id == pid
+    assert [p.id for p in page._wpi_manager.all_listed()] == OFFICIAL_IDS
+    page.controller.save_chunk_data.assert_not_called()

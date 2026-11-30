@@ -20,13 +20,24 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 from pathlib import Path
 from typing import Optional
-from .wpi_hash import compute_hash, verify_hash
+from .wpi_hash import compute_hash, numbers_hash, verify_hash
+
+# Added to the name of a profile that a shared file passed off as official
+# but whose numbers differ from the official profile.
+DETECTED_CUSTOM = " (detected as custom)"
 
 # ── User DB path ──────────────────────────────────────────────────────────────
 # Single per-user SQLite file shared across all projects, in AppData (see
 # start_manager.get_user_db_path). Never next to this file: the install
 # folder is read-only for an all-users install.
 from three_ps_lcca_gui.core import start_manager as _sm
+
+
+def _matches_official(data: dict, official: "WPIProfile") -> bool:
+    """True if data holds the official profile's numbers: its hash matches
+    the shipped hash, or matches once whole numbers are written as floats."""
+    return (verify_hash(data, official.hash)
+            or numbers_hash(data) == numbers_hash(official.data))
 
 
 # ── Integrity State ───────────────────────────────────────────────────────────
@@ -187,12 +198,13 @@ class WPIManager:
         """Load custom profiles from project data.
 
         The project file can be shared and edited, so its own is_custom flag
-        and hash are not trusted. A profile it marks as not custom is
-        checked against the official profile with the same id: if the data
-        hashes the same it is that official profile (already listed, so it is
-        skipped); otherwise it is listed as custom. Any profile listed as
-        custom whose id is an official id gets a new id, so picking it never
-        picks the official one. Entries that can't be read are skipped."""
+        and hash are not trusted. A profile whose id is an official id and
+        whose numbers hash the same as that official profile is the official
+        profile itself (already listed, so it is skipped). Every other
+        profile is listed as custom; if it reused an official id it gets a
+        new id, so picking it never picks the official one. A profile the
+        file did not mark as custom gets " (detected as custom)" added to
+        its name. Entries that can't be read are skipped."""
         self._custom_profiles.clear()
         official = {p.id: p for p in self._db_profiles}
         for entry in raw if isinstance(raw, list) else []:
@@ -201,17 +213,60 @@ class WPIManager:
                 if not isinstance(profile.data, dict):
                     continue
                 data_hash = compute_hash(profile.data)
+                said_custom = entry["metadata"].get("is_custom") is True
             except (KeyError, TypeError, AttributeError, ValueError):
                 continue
             same = official.get(profile.id)
             if same is not None:
-                if verify_hash(profile.data, same.hash):
+                if _matches_official(profile.data, same):
                     continue  # the official profile itself, already listed
                 profile.id = f"wpi_custom_{uuid.uuid4().hex[:8]}"
+            if not said_custom:
+                profile.name = self._detected_name(profile.name)
             profile.is_custom = True
             profile.hash = data_hash
             profile.integrity = IntegrityState.OK
             self._custom_profiles.append(profile)
+
+    def resolve_snapshot(self, selected_id, data, name=None) -> Optional[WPIProfile]:
+        """Check the WPI numbers a project file saved against the profile it
+        says they came from.
+
+        Returns None when there is nothing to change: the selected profile
+        is not an official one, or the numbers hash the same as it.
+        Otherwise the numbers are not official: returns the custom profile
+        with the same numbers if one is listed, or adds a new custom profile
+        named "<name> (detected as custom)" and returns that."""
+        same = next((p for p in self._db_profiles if p.id == selected_id), None)
+        if same is None or not isinstance(data, dict):
+            return None
+        if _matches_official(data, same):
+            return None
+        wanted = numbers_hash(data)
+        for p in self._custom_profiles:
+            if numbers_hash(p.data) == wanted:
+                return p
+        profile = WPIProfile(
+            id=f"wpi_custom_{uuid.uuid4().hex[:8]}",
+            name=self._detected_name(name or same.name),
+            year=same.year,
+            is_custom=True,
+            remark=f"The project file gave these numbers as the official "
+                   f"{same.name} profile, but they differ from it.",
+            hash="",
+            data=json.loads(json.dumps(data)),  # deep copy
+        )
+        profile.stamp_hash()
+        self._custom_profiles.append(profile)
+        return profile
+
+    def _detected_name(self, name) -> str:
+        """name + " (detected as custom)", numbered if already taken."""
+        base = f"{str(name or 'WPI').strip()}{DETECTED_CUSTOM}"
+        candidate, i = base, 2
+        while self.is_name_taken(candidate):
+            candidate, i = f"{base} {i}", i + 1
+        return candidate
 
     def dump_custom_profiles(self) -> list[dict]:
         """Serialize custom profiles for saving into project."""
