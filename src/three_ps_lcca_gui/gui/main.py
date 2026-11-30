@@ -3,6 +3,7 @@ import sys
 import os
 import platform
 import ctypes
+import faulthandler
 
 # Sub-process worker mode for packaged executables (.exe / .sh)
 if "--glossary-worker" in sys.argv:
@@ -48,6 +49,7 @@ from three_ps_lcca_gui.gui.components.splash_screen import SplashScreen
 from three_ps_lcca_gui.gui.themes import reapply as _reapply
 from three_ps_lcca_gui.gui.version import VERSION
 from three_ps_lcca_gui.gui.theme import FONT_FAMILY, FS_MD
+from three_ps_lcca_gui.launcher import SESSION_ENV
 
 # Set in main() - used by _TableHeaderWordWrapFilter.
 GroupedHeaderView = WordWrapHeaderView = None
@@ -213,11 +215,34 @@ def _setup_logging():
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
+HANG_SECONDS = 60  # seconds (1 min): a window frozen this long leaves its stack in the session log
+
+
+def _watch_for_hangs(app):
+    """When started by the launcher, a frozen window leaves the stack of what
+    it is stuck in in the session log: a timer that only runs while the
+    event loop runs keeps putting off faulthandler's dump. Nothing is ended;
+    a long calculation just leaves one harmless dump."""
+    if not os.environ.get(SESSION_ENV) or not faulthandler.is_enabled():
+        return
+
+    def rearm():
+        faulthandler.dump_traceback_later(HANG_SECONDS, exit=False)
+
+    rearm()
+    timer = QTimer(app)
+    timer.timeout.connect(rearm)
+    timer.start(5000)  # milliseconds (5 s)
+    app.aboutToQuit.connect(faulthandler.cancel_dump_traceback_later)
+
+
 def main():
     from three_ps_lcca_gui.gui._CONFIG import DEV_MODE, ATTACH_LOGGER
     if not DEV_MODE:
-        import builtins, warnings
-        builtins.print = lambda *a, **k: None
+        # print() is kept: when started through launcher.py its output goes to
+        # the session log; started directly with pythonw there is no stdout
+        # and print() writes nothing.
+        import warnings
         warnings.filterwarnings("ignore")
     if ATTACH_LOGGER:
         _setup_logging()
@@ -240,6 +265,7 @@ def main():
         Qt.ApplicationAttribute.AA_DontUseNativeMenuBar)
 
     app = QApplication(sys.argv)
+    _watch_for_hangs(app)
     app.setApplicationName("OS Bridge LCCA")
     app.setOrganizationName("OSBridge")
 
