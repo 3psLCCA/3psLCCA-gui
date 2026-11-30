@@ -1,4 +1,15 @@
+import os
+
 import pytest
+
+
+@pytest.fixture(autouse=True)
+def _preserve_path(monkeypatch):
+    """Keep launcher._ensure_conda_path() from leaking PATH edits between tests."""
+    if "PATH" in os.environ:
+        monkeypatch.setenv("PATH", os.environ["PATH"])
+    else:
+        monkeypatch.delenv("PATH", raising=False)
 
 
 @pytest.fixture(autouse=True)

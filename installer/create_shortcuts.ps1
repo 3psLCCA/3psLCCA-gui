@@ -7,7 +7,8 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $AppName = "3psLCCA"   # shortcut name; the conda package and exe stay "threePSLCCA"
-$Launcher = Join-Path $InstallDir "launch_lcca-gui.vbs"
+$PythonW = Join-Path $InstallDir "pythonw.exe"
+$LauncherArgs = "-m three_ps_lcca_gui.launcher"
 $IconFile = Join-Path $InstallDir "logo-3psLCCA.ico"
 
 # The installer writes .nonadmin for a "Just Me" install. Use it, not
@@ -32,14 +33,16 @@ $Shell = New-Object -ComObject WScript.Shell
 
 # ---- Desktop Shortcut ----
 $Shortcut = $Shell.CreateShortcut("$DesktopPath\$AppName.lnk")
-$Shortcut.TargetPath = $Launcher
-$Shortcut.WorkingDirectory = "$InstallDir"
+$Shortcut.TargetPath = $PythonW
+$Shortcut.Arguments = $LauncherArgs
+$Shortcut.WorkingDirectory = $InstallDir
 $Shortcut.IconLocation = "$IconFile,0"
 $Shortcut.Save()
 
 # ---- App Shortcut (Start Menu) ----
 $Shortcut = $Shell.CreateShortcut("$StartMenuDir\$AppName.lnk")
-$Shortcut.TargetPath = $Launcher
+$Shortcut.TargetPath = $PythonW
+$Shortcut.Arguments = $LauncherArgs
 $Shortcut.WorkingDirectory = $InstallDir
 $Shortcut.IconLocation = "$IconFile,0"
 $Shortcut.Save()

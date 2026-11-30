@@ -165,3 +165,63 @@ def test_shutdown_stop_is_not_a_failure_dialog(tmp_path, monkeypatch):
     launcher.report(0xC000013A, log)
     assert shown == []
     assert launcher.session_status(0xC000013A) == "STOPPED"
+
+
+def test_app_python_prefers_console_exe_beside_pythonw(tmp_path, monkeypatch):
+    pythonw = tmp_path / "pythonw.exe"
+    python = tmp_path / "python.exe"
+    pythonw.write_text("")
+    python.write_text("")
+    monkeypatch.setattr(launcher.os, "name", "nt")
+    monkeypatch.setattr(launcher.sys, "executable", str(pythonw))
+    assert launcher._app_python() == str(python)
+    python.unlink()
+    assert launcher._app_python() == str(pythonw)
+
+
+def test_app_python_keeps_executable_on_posix(tmp_path, monkeypatch):
+    exe = tmp_path / "pythonw.exe"
+    monkeypatch.setattr(launcher.os, "name", "posix")
+    monkeypatch.setattr(launcher.sys, "executable", str(exe))
+    assert launcher._app_python() == str(exe)
+
+
+def test_ensure_conda_path_prepends_once(tmp_path, monkeypatch):
+    lib_bin = tmp_path / "Library" / "bin"
+    scripts = tmp_path / "Scripts"
+    lib_bin.mkdir(parents=True)
+    scripts.mkdir(parents=True)
+    monkeypatch.setattr(launcher.os, "name", "nt")
+    monkeypatch.setattr(launcher.sys, "prefix", str(tmp_path))
+    monkeypatch.setenv("PATH", "existing")   # no ":" so it also splits right on Linux
+
+    launcher._ensure_conda_path()
+    first = launcher.os.environ["PATH"].split(launcher.os.pathsep)
+    assert first == [str(lib_bin), str(scripts), "existing"]
+
+    launcher._ensure_conda_path()
+    assert launcher.os.environ["PATH"].split(launcher.os.pathsep) == first
+
+
+def _fake_console(monkeypatch, hwnd):
+    k32 = type("K32", (), {"GetConsoleWindow": staticmethod(lambda: hwnd)})
+    monkeypatch.setattr(launcher, "ctypes", type("C", (), {"windll": type("W", (), {"kernel32": k32})}))
+    monkeypatch.setattr(launcher.os, "name", "nt")
+    monkeypatch.setattr(launcher.subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
+
+
+def test_no_window_flag_without_console(monkeypatch):
+    """Started by the shortcut (pythonw.exe, no console): the app gets a hidden one."""
+    _fake_console(monkeypatch, 0)
+    assert launcher._no_window_flag() == 0x08000000
+
+
+def test_no_window_flag_from_a_terminal(monkeypatch):
+    """Started from a terminal: the app shares it, so its output shows there."""
+    _fake_console(monkeypatch, 1234)
+    assert launcher._no_window_flag() == 0
+
+
+def test_no_window_flag_on_posix(monkeypatch):
+    monkeypatch.setattr(launcher.os, "name", "posix")
+    assert launcher._no_window_flag() == 0

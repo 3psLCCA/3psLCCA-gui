@@ -709,6 +709,7 @@ def run_session(cmd, folder: Path) -> tuple[int, Path]:
             proc = subprocess.Popen(
                 cmd, stdin=subprocess.DEVNULL, stdout=out,
                 stderr=subprocess.STDOUT, env=_child_env(log_path),
+                creationflags=_no_window_flag(),
             )
 
         def on_end():
@@ -754,7 +755,10 @@ def run_session(cmd, folder: Path) -> tuple[int, Path]:
 def run_unlogged(cmd) -> int:
     """Start the app without a log (no writable log folder)."""
     try:
-        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL)
+        proc = subprocess.Popen(
+            cmd, stdin=subprocess.DEVNULL,
+            creationflags=_no_window_flag(),
+        )
     except Exception:
         return 1
     restore = _forward_signals(proc)
@@ -764,10 +768,38 @@ def run_unlogged(cmd) -> int:
         restore()
 
 
+def _no_window_flag() -> int:
+    """Windows, started without a console (pythonw.exe from the shortcut):
+    CREATE_NO_WINDOW, so the app gets a hidden console that pdflatex and
+    other tools share instead of opening their own windows. Started from a
+    terminal: 0, so the app shares that console and its output shows there."""
+    if os.name != "nt":
+        return 0
+    try:
+        if ctypes.windll.kernel32.GetConsoleWindow():
+            return 0
+    except Exception:
+        pass
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def _app_python() -> str:
+    """Windows: prefer python.exe over pythonw.exe so the child app (started
+    with CREATE_NO_WINDOW) owns a hidden console that tools like pdflatex
+    inherit instead of flashing their own console windows."""
+    if os.name == "nt":
+        exe = Path(sys.executable)
+        if exe.name.lower() == "pythonw.exe":
+            console_exe = exe.with_name("python.exe")
+            if console_exe.is_file():
+                return str(console_exe)
+    return sys.executable
+
+
 def app_command(args) -> list:
     # -X faulthandler: a native crash dumps the Python stack into the log.
     # -u: unbuffered output.
-    return [sys.executable, "-X", "faulthandler", "-u", "-m", APP_MODULE, *args]
+    return [_app_python(), "-X", "faulthandler", "-u", "-m", APP_MODULE, *args]
 
 
 def _quiet_crash_dialogs():
@@ -1109,7 +1141,24 @@ def _mark_font_cache_cleared(log_path: Path, cache: Path):
         pass
 
 
+def _ensure_conda_path():
+    """Windows: prepend conda Library\\bin and Scripts to PATH when missing."""
+    if os.name != "nt":
+        return
+    prefix = Path(sys.prefix)
+    extra = [str(p) for p in (prefix / "Library" / "bin", prefix / "Scripts") if p.is_dir()]
+    if not extra:
+        return
+    current = os.environ.get("PATH", "")
+    parts = [p for p in current.split(os.pathsep) if p]
+    existing = {os.path.normcase(p) for p in parts}
+    missing = [p for p in extra if os.path.normcase(p) not in existing]
+    if missing:
+        os.environ["PATH"] = os.pathsep.join([*missing, *parts])
+
+
 def main() -> int:
+    _ensure_conda_path()
     _quiet_crash_dialogs()
     cmd = app_command(sys.argv[1:])
     try:

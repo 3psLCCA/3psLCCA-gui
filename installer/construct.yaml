@@ -11,7 +11,7 @@ name: "threePSLCCA"
 # version and the package pin below: set from the release tag by .github/workflows/release.yaml; do not edit
 version: "3pslcca-version"
 company: 3PSLCCA
-uninstall_name: ${NAME}
+uninstall_name: 3psLCCA
 installer_type: exe # [win]
 installer_type: sh  # [linux]
 
@@ -25,7 +25,6 @@ welcome_text: |
 extra_files:
   - post_install.bat  # [win]
   - pre_uninstall.bat # [win]
-  - launch_lcca-gui.vbs  # [win]
   - post_install.sh   # [linux]
   - Uninstall-lcca-gui.sh  # [linux]
   - logo-3psLCCA.ico    # [win]
