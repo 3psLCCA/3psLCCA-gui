@@ -304,6 +304,26 @@ jobs:
             print(f'[ERROR] GUI import failed: {e}')
             exit(1)
         "
+        echo "=== Testing launcher and report window ==="
+        python -c "
+        try:
+            import tkinter
+            import three_ps_lcca_gui.launcher, three_ps_lcca_gui.reporter
+            print('[SUCCESS] launcher, reporter and tkinter import')
+        except ImportError as e:
+            print(f'[ERROR] launcher/reporter import failed: {e}')
+            exit(1)
+        "
+        python -c "
+        import os, sys
+        script = next(p for p in (os.path.join(sys.prefix, 'Scripts', 'threePSLCCA-script.py'),
+                                  os.path.join(sys.prefix, 'bin', 'threePSLCCA')) if os.path.exists(p))
+        if 'three_ps_lcca_gui.launcher' not in open(script).read():
+            print(f'[ERROR] threePSLCCA does not start the launcher: {script}')
+            exit(1)
+        print('[SUCCESS] threePSLCCA starts the launcher')
+        "
+
         echo "=== Testing PyWebView import ==="
         python -c "
         try:

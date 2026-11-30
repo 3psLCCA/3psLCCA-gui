@@ -20,7 +20,9 @@ build:
   script:  "{{ PYTHON }} -m pip install . --no-deps -vv"
 
   entry_points:
-    - threePSLCCA=three_ps_lcca_gui.gui.main:main
+    # The launcher starts the app, logs the session and offers the report
+    # window (reporter.py) when it crashes. Not gui.main:main directly.
+    - threePSLCCA=three_ps_lcca_gui.launcher:main
 channels:
   - conda-forge
   - osdag
@@ -51,6 +53,7 @@ requirements:
     - zehen-249::three-ps-lcca-core
     - osdag::osdag_latex_env
     - platformdirs
+    - tk  # tkinter: the report window (reporter.py) and the launcher's dialogs
     - beautifulsoup4
     - odfpy
     - pywebview
