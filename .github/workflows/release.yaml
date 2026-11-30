@@ -54,7 +54,7 @@ jobs:
       run: |
         set -e  # Exit on any error
         echo "Installing conda-build and anaconda-client..."
-        conda install -n base --override-channels -c conda-forge conda-build anaconda-client -y
+        conda install --override-channels -c conda-forge conda-build anaconda-client -y
         echo "[SUCCESS] Tools installed successfully"
         conda --version
         conda-build --version
@@ -386,10 +386,14 @@ jobs:
         run: |
           set -e  # Exit on any error
           echo "Installing conda-constructor..."
-          conda install -n base --override-channels -c conda-forge constructor -y
+          # nsis >= 3.11: CVE-2025-43715 fix; Windows only (no Linux package)
+          NSIS=""
+          if [ "$RUNNER_OS" = "Windows" ]; then NSIS="nsis>=3.11"; fi
+          conda install --override-channels -c conda-forge "constructor>=3.17.2" $NSIS "conda-standalone>=22.11.1" -y
           echo "[SUCCESS] Tools installed successfully"
           conda --version
           constructor --version
+          conda list "^(constructor|nsis|conda-standalone)$"
 
       - name: refactor-nsis-template
         if: matrix.os == 'windows-latest'

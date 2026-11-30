@@ -48,10 +48,18 @@ specs:
 # Add in system env variables
 initialize_conda: false
 register_python: false
+# Allow install folders with spaces (e.g. a Windows user name with a space).
+# Needs conda-standalone >= 22.11.1 and no conda in the install.
+check_path_spaces: false  # [win]
+# Delete the downloaded package cache after install; the installer still
+# offers /KeepPkgCache (this is constructor's default, kept explicit).
+keep_pkgs: false
 
 # Set Default installation location
 default_prefix: "%LOCALAPPDATA%\\threePSLCCA" # [win]
 default_prefix_all_users: "%ProgramData%\\threePSLCCA" # [win]
+# Domain users: install to the local profile, never the roaming one.
+default_prefix_domain_user: "%LOCALAPPDATA%\\threePSLCCA" # [win]
 default_prefix: "$HOME/threePSLCCA"  # [linux]
 default_prefix_all_users: "/opt/threePSLCCA"  # [linux]
 
