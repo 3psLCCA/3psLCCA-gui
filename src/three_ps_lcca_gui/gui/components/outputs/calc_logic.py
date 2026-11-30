@@ -43,8 +43,12 @@ class _LCCAWorker(QObject):
             lcc_breakdown = DataPreparer.prepare_life_cycle_construction_cost(all_data)
             if self._cancel:
                 return
+            # debug=False: with True, core dumps JSON files into a "debug"
+            # folder relative to the working directory (the install folder
+            # when started from a shortcut), which is read-only for an
+            # all-users install. The results are the same either way.
             results = run_full_lcc_analysis(
-                data_object, lcc_breakdown, wpi=wpi_metadata, debug=True
+                data_object, lcc_breakdown, wpi=wpi_metadata, debug=False
             )
             self.finished.emit(results, all_data, lcc_breakdown)
         except Exception as exc:

@@ -409,8 +409,12 @@ class _ComparisonWorker(QThread):
                 wpi = DataPreparer.prepare_wpi_object(self._all_data)
             if self._cancel:
                 return
+            # debug=False: with True, core dumps JSON files into a "debug"
+            # folder relative to the working directory (the install folder
+            # when started from a shortcut), which is read-only for an
+            # all-users install. The results are the same either way.
             results = run_full_lcc_analysis(
-                data_obj, self._lcc_breakdown, wpi=wpi, debug=True
+                data_obj, self._lcc_breakdown, wpi=wpi, debug=False
             )
             self.finished.emit(self._project_id, results)
         except Exception as exc:
