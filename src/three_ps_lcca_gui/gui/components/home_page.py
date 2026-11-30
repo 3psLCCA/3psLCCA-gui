@@ -51,6 +51,7 @@ from PySide6.QtWidgets import (
 )
 from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
 import three_ps_lcca_gui.core.start_manager as sm
+from three_ps_lcca_gui.launcher import report_running_session
 from three_ps_lcca_gui.gui.theme import (
     FONT_FAMILY,
     SP2,
@@ -1229,6 +1230,40 @@ class HomePage(QWidget):
 
     # ── Right panel ───────────────────────────────────────────────────────────
 
+    def _make_db_banner(self) -> QWidget | None:
+        """A warning under the greeting when the user database had to be
+        replaced or could not be written (start_manager.db_problem)."""
+        sm.get_user_db_path()          # checks the file now if nothing has yet
+        if not sm.db_problem:
+            return None
+        box = QFrame()
+        box.setObjectName("warnBox")
+        row = QHBoxLayout(box)
+        row.setContentsMargins(SP3, SP2, SP3, SP2)
+        row.setSpacing(SP2)
+        icon = QLabel("!")
+        icon.setObjectName("warnIcon")
+        row.addWidget(icon, 0, Qt.AlignTop)
+        text = QLabel(sm.db_problem)
+        text.setObjectName("warnText")
+        text.setWordWrap(True)
+        row.addWidget(text, 1)
+        report = QPushButton("Report a Problem")   # Home has no Help menu
+        report.clicked.connect(self._report_db_problem)
+        row.addWidget(report, 0, Qt.AlignVCenter)
+        holder = QWidget()
+        outer = QVBoxLayout(holder)
+        outer.setContentsMargins(SP6, SP3, SP6, 0)
+        outer.addWidget(box)
+        return holder
+
+    def _report_db_problem(self):
+        if not report_running_session():
+            QMessageBox.information(
+                self, "Report a Problem",
+                "The report window could not be opened.\n"
+                "Please email contact-osdag@fossee.in and describe the problem.")
+
     def _make_right_panel(self) -> QWidget:
         panel = QWidget()
         self._right_panel = panel
@@ -1259,6 +1294,10 @@ class HomePage(QWidget):
 
         layout.addWidget(greet_bar)
         layout.addWidget(self._hline())
+
+        banner = self._make_db_banner()
+        if banner:
+            layout.addWidget(banner)
 
         # ── Toolbar: section label + search + sort ────────────────────────
         toolbar = QWidget()
