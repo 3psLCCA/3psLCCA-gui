@@ -63,7 +63,7 @@
     },
     "file_meta": {
       "size_bytes": 595956,
-      "last_modified": "2026-11-27T23:35:21.690378",
+      "last_modified": "2026-11-30T14:39:02.660994",
       "md5": "5262abc5cb9331d10f4a6adacf3fb8d1"
     }
   },
@@ -123,66 +123,8 @@
     },
     "file_meta": {
       "size_bytes": 425083,
-      "last_modified": "2026-11-27T23:35:24.430671",
+      "last_modified": "2026-11-30T14:39:03.936265",
       "md5": "0942e7e8d1f6480210359cc8df54f2de"
-    }
-  },
-  "INDIA/Assam/PWRD SOR 2020-21": {
-    "db_key": "INDIA/Assam/PWRD SOR 2020-21",
-    "path": [
-      "material_database",
-      "INDIA",
-      "Assam",
-      "PWRD SOR 2020-21.json"
-    ],
-    "country": "INDIA",
-    "region": "Assam",
-    "status": "OK",
-    "record_count": 4,
-    "sheets": [
-      "Foundation",
-      "Miscellaneous",
-      "Sub Structure",
-      "Super Structure"
-    ],
-    "components": [
-      "Dismantling",
-      "Drainage",
-      "Earthwork",
-      "Foundation",
-      "Materials",
-      "Protection Works",
-      "Road Works",
-      "Site Clearance",
-      "Substructure",
-      "Superstructure",
-      "Transportation"
-    ],
-    "component_map": {
-      "Foundation": [
-        "Foundation"
-      ],
-      "Sub Structure": [
-        "Substructure"
-      ],
-      "Super Structure": [
-        "Superstructure"
-      ],
-      "Miscellaneous": [
-        "Dismantling",
-        "Drainage",
-        "Earthwork",
-        "Materials",
-        "Protection Works",
-        "Road Works",
-        "Site Clearance",
-        "Transportation"
-      ]
-    },
-    "file_meta": {
-      "size_bytes": 809986,
-      "last_modified": "2026-11-27T23:35:26.973174",
-      "md5": "a253ff5f434f065942d4b844d06e80cc"
     }
   },
   "INDIA/Bihar/RCD SOR 2025": {
@@ -228,9 +170,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879075,
-      "last_modified": "2026-11-27T23:35:28.850441",
-      "md5": "aced2345c4053386ae6c0738271b28c1"
+      "size_bytes": 880437,
+      "last_modified": "2026-11-30T14:39:05.591006",
+      "md5": "fc2e92a6c0b18dfc1bb0bd6b7c2a9298"
     }
   },
   "INDIA/Chhattisgarh/PWD Bridge 2025": {
@@ -405,75 +347,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 310080,
-      "last_modified": "2026-11-27T23:35:30.780986",
-      "md5": "c4759d21434e788a0fcee918bb6eaf58"
-    }
-  },
-  "INDIA/Delhi/CPWD SOR 2023": {
-    "db_key": "INDIA/Delhi/CPWD SOR 2023",
-    "path": [
-      "material_database",
-      "INDIA",
-      "Delhi",
-      "CPWD SOR 2023.json"
-    ],
-    "country": "INDIA",
-    "region": "Delhi",
-    "status": "OK",
-    "record_count": 4,
-    "sheets": [
-      "Foundation",
-      "Miscellaneous",
-      "Sub Structure",
-      "Super Structure"
-    ],
-    "components": [
-      "CrashBarrier",
-      "Deck Slab",
-      "Excavation",
-      "ExpansionJoint",
-      "Foundation",
-      "Foundation Concrete",
-      "Girder",
-      "Miscellaneous",
-      "Pier",
-      "Pile",
-      "Pile cap",
-      "Railing",
-      "Substructure",
-      "Superstructure",
-      "Well Foundation"
-    ],
-    "component_map": {
-      "Foundation": [
-        "Excavation",
-        "Foundation",
-        "Foundation Concrete",
-        "Pile",
-        "Pile cap",
-        "Well Foundation"
-      ],
-      "Sub Structure": [
-        "Pier",
-        "Substructure"
-      ],
-      "Super Structure": [
-        "Deck Slab",
-        "Girder",
-        "Superstructure"
-      ],
-      "Miscellaneous": [
-        "CrashBarrier",
-        "ExpansionJoint",
-        "Miscellaneous",
-        "Railing"
-      ]
-    },
-    "file_meta": {
-      "size_bytes": 621716,
-      "last_modified": "2026-11-27T23:35:32.127221",
-      "md5": "8b42d162774a1c67eba09136297ec4e2"
+      "size_bytes": 310507,
+      "last_modified": "2026-11-30T14:39:06.307540",
+      "md5": "0043b152c7586cda98e509c9f3d60c00"
     }
   },
   "INDIA/Goa/PWD SOR 2023": {
@@ -543,9 +419,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 349452,
-      "last_modified": "2026-11-27T23:35:34.126891",
-      "md5": "6fba8968326ad64f723b8453192db01a"
+      "size_bytes": 337742,
+      "last_modified": "2026-11-30T14:39:07.636952",
+      "md5": "8d9c21c3955eda8002033d951aa0ab75"
     }
   },
   "INDIA/Gujarat/R&B Gandhinagar 2024-25": {
@@ -589,9 +465,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 120837,
-      "last_modified": "2026-11-27T23:35:40.648518",
-      "md5": "ed5c5c4f9a9c2b5423b6db3c583555d3"
+      "size_bytes": 120973,
+      "last_modified": "2026-11-30T14:39:10.313315",
+      "md5": "94425db4787f9b04fd03035b6bc938d3"
     }
   },
   "INDIA/Haryana/HSR 2021": {
@@ -698,9 +574,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 386983,
-      "last_modified": "2026-11-27T23:35:41.891968",
-      "md5": "f0971ee0a4df18f7a2712d6bc0e566ff"
+      "size_bytes": 425918,
+      "last_modified": "2026-11-30T14:39:10.645651",
+      "md5": "f65352bcfd9dd1be5dfe9aceea541195"
     }
   },
   "INDIA/Himachal_Pradesh/PMGSY SOR 2021": {
@@ -762,9 +638,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 315097,
-      "last_modified": "2026-11-27T23:35:44.092139",
-      "md5": "db2af2fdfc0af92ec2d5e6dcd23e85cd"
+      "size_bytes": 315470,
+      "last_modified": "2026-11-30T14:39:11.375314",
+      "md5": "388513c11b10a5e7f20a3d2cd9207950"
     }
   },
   "INDIA/Jammu_Kashmir/R&B SOR 2024": {
@@ -878,7 +754,7 @@
     },
     "file_meta": {
       "size_bytes": 127488,
-      "last_modified": "2026-11-27T23:35:44.846632",
+      "last_modified": "2026-11-30T14:39:11.653587",
       "md5": "6bf0d96535ec81b16057cdd0bd0b2bbb"
     }
   },
@@ -923,9 +799,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 1240878,
-      "last_modified": "2026-11-27T23:35:53.813581",
-      "md5": "2006610a5ba9dd555127f0790195c0c1"
+      "size_bytes": 1241264,
+      "last_modified": "2026-11-30T14:39:14.471575",
+      "md5": "6a70362023341f45474e300f7876a358"
     }
   },
   "INDIA/Karnataka/KPWD SOR 2023-24": {
@@ -989,9 +865,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 243603,
-      "last_modified": "2026-11-27T23:35:57.701997",
-      "md5": "b8c04554e7d4fd21b0d7a5b21b102976"
+      "size_bytes": 1125495,
+      "last_modified": "2026-11-30T14:39:16.046777",
+      "md5": "6ac59d8d6d3a0496af06ca644b286e01"
     }
   },
   "INDIA/Kerala/PWD Bridge 2021": {
@@ -1090,116 +966,8 @@
     },
     "file_meta": {
       "size_bytes": 610184,
-      "last_modified": "2026-11-27T23:36:02.475593",
+      "last_modified": "2026-11-30T14:39:19.079717",
       "md5": "b83b83da3c0815b9e2df181ef27bbc96"
-    }
-  },
-  "INDIA/Ladakh/PWD SOR 2024": {
-    "db_key": "INDIA/Ladakh/PWD SOR 2024",
-    "path": [
-      "material_database",
-      "INDIA",
-      "Ladakh",
-      "PWD SOR 2024.json"
-    ],
-    "country": "INDIA",
-    "region": "Ladakh",
-    "status": "OK",
-    "record_count": 4,
-    "sheets": [
-      "Foundation",
-      "Miscellaneous",
-      "Sub Structure",
-      "Super Structure"
-    ],
-    "components": [
-      "Bearing Repair",
-      "Bearing Replacement",
-      "Bearings",
-      "Brick Masonry",
-      "Bridge Deck Repair",
-      "Bridge Repair",
-      "Cement Mortar",
-      "Crack Prevention Course",
-      "Cross Bracings",
-      "Deck Slab",
-      "Diaphragm",
-      "Drainage Clearance",
-      "Earthen Shoulder Maintenance",
-      "Earthwork Restoration",
-      "Excavation",
-      "Girder",
-      "Joint Repair",
-      "Joint Replacement",
-      "Landslide Clearance",
-      "Open Foundation Concrete",
-      "Pavement Crack Sealing",
-      "Pavement Surface Dressing",
-      "Pier",
-      "Pier / Pedestal",
-      "Pile",
-      "Pile Cap",
-      "Pothole Repair",
-      "Reinforcement in Foundation",
-      "Sand Filling",
-      "Snow Clearance",
-      "Steel Liner",
-      "Stone Masonry",
-      "Surface Treatment",
-      "Well Foundation",
-      "Well Foundation Concrete",
-      "Well Sinking"
-    ],
-    "component_map": {
-      "Foundation": [
-        "Brick Masonry",
-        "Cement Mortar",
-        "Excavation",
-        "Open Foundation Concrete",
-        "Pile",
-        "Pile Cap",
-        "Reinforcement in Foundation",
-        "Sand Filling",
-        "Steel Liner",
-        "Stone Masonry",
-        "Well Foundation",
-        "Well Foundation Concrete",
-        "Well Sinking"
-      ],
-      "Sub Structure": [
-        "Bearings",
-        "Pier",
-        "Pier / Pedestal"
-      ],
-      "Super Structure": [
-        "Cross Bracings",
-        "Deck Slab",
-        "Diaphragm",
-        "Girder"
-      ],
-      "Miscellaneous": [
-        "Bearing Repair",
-        "Bearing Replacement",
-        "Bridge Deck Repair",
-        "Bridge Repair",
-        "Crack Prevention Course",
-        "Drainage Clearance",
-        "Earthen Shoulder Maintenance",
-        "Earthwork Restoration",
-        "Joint Repair",
-        "Joint Replacement",
-        "Landslide Clearance",
-        "Pavement Crack Sealing",
-        "Pavement Surface Dressing",
-        "Pothole Repair",
-        "Snow Clearance",
-        "Surface Treatment"
-      ]
-    },
-    "file_meta": {
-      "size_bytes": 640377,
-      "last_modified": "2026-11-27T23:36:04.475622",
-      "md5": "002e336c40249859b992556ee30ae2f1"
     }
   },
   "INDIA/Madhya_Pradesh/MPPWD SOR 2025": {
@@ -1305,9 +1073,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 488222,
-      "last_modified": "2026-11-27T23:36:06.196716",
-      "md5": "35a45410f46bf34c554503994ce76602"
+      "size_bytes": 489821,
+      "last_modified": "2026-11-30T14:39:20.154562",
+      "md5": "79ca5cf0cd6ca5df2352ee2bb654a935"
     }
   },
   "INDIA/Maharashtra/PWD SSR 2022-23": {
@@ -1444,9 +1212,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 448445,
-      "last_modified": "2026-11-27T23:36:09.418694",
-      "md5": "b6cf844756bdf9054cd19f937f16d9e8"
+      "size_bytes": 919646,
+      "last_modified": "2026-11-30T14:39:21.718591",
+      "md5": "dc3729c9bc286851060704e4c1784b7a"
     }
   },
   "INDIA/Manipur/NH SOR 2018": {
@@ -1516,9 +1284,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 220965,
-      "last_modified": "2026-11-27T23:36:16.828479",
-      "md5": "bd4751fcfc438ca2b2d69269a9e0fac8"
+      "size_bytes": 221348,
+      "last_modified": "2026-11-30T14:39:25.390417",
+      "md5": "3fd8667303f3a424f02a713699cb1bb3"
     }
   },
   "INDIA/Nagaland/NPWD SOR 2021": {
@@ -1592,53 +1360,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 29749491,
-      "last_modified": "2026-11-27T23:36:48.818557",
-      "md5": "0e1a6ff72b8ec628678e9687939a04ed"
-    }
-  },
-  "INDIA/Puducherry/PWD SOR 2024-25": {
-    "db_key": "INDIA/Puducherry/PWD SOR 2024-25",
-    "path": [
-      "material_database",
-      "INDIA",
-      "Puducherry",
-      "PWD SOR 2024-25.json"
-    ],
-    "country": "INDIA",
-    "region": "Puducherry",
-    "status": "OK",
-    "record_count": 4,
-    "sheets": [
-      "Foundation",
-      "Miscellaneous",
-      "Sub Structure",
-      "Super Structure"
-    ],
-    "components": [
-      "Foundation",
-      "Miscellenous",
-      "Substructure",
-      "Superstructure"
-    ],
-    "component_map": {
-      "Foundation": [
-        "Foundation"
-      ],
-      "Sub Structure": [
-        "Substructure"
-      ],
-      "Super Structure": [
-        "Superstructure"
-      ],
-      "Miscellaneous": [
-        "Miscellenous"
-      ]
-    },
-    "file_meta": {
-      "size_bytes": 249683,
-      "last_modified": "2026-11-27T23:36:49.652163",
-      "md5": "74cc61e68708cd933949d74411f93e70"
+      "size_bytes": 29789811,
+      "last_modified": "2026-11-30T14:39:42.216330",
+      "md5": "d6570680d1b71677404001a0f8a99448"
     }
   },
   "INDIA/Punjab/PWD CSR 2020": {
@@ -1686,9 +1410,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 1258008,
-      "last_modified": "2026-11-27T23:36:53.443505",
-      "md5": "8068a83796a2f03f083bc1f765273bbe"
+      "size_bytes": 1258518,
+      "last_modified": "2026-11-30T14:39:45.670142",
+      "md5": "3059257d4ecc75112c6aae4e41cd7ad2"
     }
   },
   "INDIA/Rajasthan/RUIDP ISOR 2023": {
@@ -1738,9 +1462,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 318283,
-      "last_modified": "2026-11-27T23:36:54.063365",
-      "md5": "f3eb96edc8dd7bc10941fa4146056727"
+      "size_bytes": 549488,
+      "last_modified": "2026-11-30T14:39:46.053500",
+      "md5": "9a20e2f8b256adfe9d955846531267d5"
     }
   },
   "INDIA/Sikkim/R&B SOR 2020": {
@@ -1789,7 +1513,7 @@
     },
     "file_meta": {
       "size_bytes": 379598,
-      "last_modified": "2026-11-27T23:36:56.422589",
+      "last_modified": "2026-11-30T14:39:48.679156",
       "md5": "fd01d059c07512a29090c601a8094472"
     }
   },
@@ -1832,9 +1556,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 226834,
-      "last_modified": "2026-11-27T23:36:58.995170",
-      "md5": "1196e1321bd64dfc344ca04298520401"
+      "size_bytes": 226888,
+      "last_modified": "2026-11-30T14:39:51.449676",
+      "md5": "3470b984402bfbf34af03ddf2a5b6a7d"
     }
   },
   "INDIA/Tamil_Nadu/SOR 2025-26": {
@@ -1912,20 +1636,20 @@
     },
     "file_meta": {
       "size_bytes": 345261,
-      "last_modified": "2026-11-27T23:36:59.369400",
+      "last_modified": "2026-11-30T14:39:52.108002",
       "md5": "a8ee2f35dede6603aade5387d8b8d713"
     }
   },
-  "INDIA/Telangana/CSOR 2025-26": {
-    "db_key": "INDIA/Telangana/CSOR 2025-26",
+  "INDIA/Tripura/PWD SOR 2023": {
+    "db_key": "INDIA/Tripura/PWD SOR 2023",
     "path": [
       "material_database",
       "INDIA",
-      "Telangana",
-      "CSOR 2025-26.json"
+      "Tripura",
+      "PWD SOR 2023.json"
     ],
     "country": "INDIA",
-    "region": "Telangana",
+    "region": "Tripura",
     "status": "OK",
     "record_count": 4,
     "sheets": [
@@ -1936,20 +1660,18 @@
     ],
     "components": [
       "Bearings",
-      "CrashBarrier",
       "Deck Slab",
       "Excavation",
-      "ExpansionJoint",
       "Foundation",
       "Girder",
-      "Miscellaneous",
+      "Loading & Carriage",
       "Pier",
       "Pier / Abutment",
-      "Pier / Pedestal",
-      "Pier Cap",
       "Pile",
       "Pile Cap",
-      "Railing",
+      "Repair & Rehabilitation",
+      "River Training Works",
+      "Site Clearance",
       "Well Foundation"
     ],
     "component_map": {
@@ -1963,25 +1685,23 @@
       "Sub Structure": [
         "Bearings",
         "Pier",
-        "Pier / Abutment",
-        "Pier / Pedestal",
-        "Pier Cap"
+        "Pier / Abutment"
       ],
       "Super Structure": [
         "Deck Slab",
         "Girder"
       ],
       "Miscellaneous": [
-        "CrashBarrier",
-        "ExpansionJoint",
-        "Miscellaneous",
-        "Railing"
+        "Loading & Carriage",
+        "Repair & Rehabilitation",
+        "River Training Works",
+        "Site Clearance"
       ]
     },
     "file_meta": {
-      "size_bytes": 632404,
-      "last_modified": "2026-11-27T23:37:00.174067",
-      "md5": "8ba84bace59934f32d2daafad9d0b843"
+      "size_bytes": 350243,
+      "last_modified": "2026-11-30T14:39:54.690581",
+      "md5": "97986612f3283c9a09da8bc9ab09cd62"
     }
   },
   "INDIA/Uttarakhand/01 Mori": {
@@ -2029,9 +1749,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879709,
-      "last_modified": "2026-11-27T23:37:04.532237",
-      "md5": "f6b8241cd1fbc77380d987c4074dadc9"
+      "size_bytes": 880545,
+      "last_modified": "2026-11-30T14:39:56.495876",
+      "md5": "495cfd7c9863ac83a5f64ee4491c7b04"
     }
   },
   "INDIA/Uttarakhand/02 Purola": {
@@ -2079,9 +1799,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879396,
-      "last_modified": "2026-11-27T23:37:05.526748",
-      "md5": "06c4f1cf1d9cad6010a9b5789122eab2"
+      "size_bytes": 880232,
+      "last_modified": "2026-11-30T14:39:56.944757",
+      "md5": "69f1a2dec671bb525229f1439e6194c7"
     }
   },
   "INDIA/Uttarakhand/03 Naugaon": {
@@ -2129,9 +1849,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879423,
-      "last_modified": "2026-11-27T23:37:06.548827",
-      "md5": "b5da2593ec7591e692c0e6332da1ff0b"
+      "size_bytes": 880259,
+      "last_modified": "2026-11-30T14:39:57.361762",
+      "md5": "3b83c21132384bc1af601cce3907fc1c"
     }
   },
   "INDIA/Uttarakhand/04 Dunda": {
@@ -2179,9 +1899,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 877704,
-      "last_modified": "2026-11-27T23:37:07.360542",
-      "md5": "3ccc5b8a318cbc155a04c7b8b988975c"
+      "size_bytes": 878540,
+      "last_modified": "2026-11-30T14:39:57.928911",
+      "md5": "4d53d44c02eb49c98a36dc668e684fac"
     }
   },
   "INDIA/Uttarakhand/05 Chinyalisaud": {
@@ -2229,9 +1949,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 874438,
-      "last_modified": "2026-11-27T23:37:08.240562",
-      "md5": "998a6038f11deba265db9ab68d0f36ff"
+      "size_bytes": 875274,
+      "last_modified": "2026-11-30T14:39:58.480656",
+      "md5": "6fd3020155423fbdc23431a1f7724b8c"
     }
   },
   "INDIA/Uttarakhand/06A Bhatwadi": {
@@ -2279,9 +1999,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879550,
-      "last_modified": "2026-11-27T23:37:09.068238",
-      "md5": "134cb00977bddf5ef72d77831fe19248"
+      "size_bytes": 880386,
+      "last_modified": "2026-11-30T14:39:58.994758",
+      "md5": "0811e78e4274bea425c69c59abc10ffd"
     }
   },
   "INDIA/Uttarakhand/06B Bhatwadi": {
@@ -2329,9 +2049,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879895,
-      "last_modified": "2026-11-27T23:37:09.896248",
-      "md5": "7928621db4e268f29630081ba379cc94"
+      "size_bytes": 880731,
+      "last_modified": "2026-11-30T14:39:59.428982",
+      "md5": "2d8026ec5ef1cd07f1151bd8b229a5b3"
     }
   },
   "INDIA/Uttarakhand/07 Joshimath": {
@@ -2379,9 +2099,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 881450,
-      "last_modified": "2026-11-27T23:37:10.731265",
-      "md5": "9461ab81d2c62857edfe783e69a6755c"
+      "size_bytes": 882286,
+      "last_modified": "2026-11-30T14:39:59.828878",
+      "md5": "99346c64ffeda342fbb2b4914b9b5435"
     }
   },
   "INDIA/Uttarakhand/08 Dasholi": {
@@ -2429,9 +2149,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879509,
-      "last_modified": "2026-11-27T23:37:11.643269",
-      "md5": "954eb2e10fdd182d280a78827a82855b"
+      "size_bytes": 880345,
+      "last_modified": "2026-11-30T14:40:00.269943",
+      "md5": "245f1230062e8c7621ca30b7f59f3639"
     }
   },
   "INDIA/Uttarakhand/09 Ghat": {
@@ -2479,9 +2199,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 870904,
-      "last_modified": "2026-11-27T23:37:12.476739",
-      "md5": "e59876c6f5428fc0239729a534fcdf86"
+      "size_bytes": 871740,
+      "last_modified": "2026-11-30T14:40:00.678222",
+      "md5": "5652da81a541f135eee7e07ebf068eaf"
     }
   },
   "INDIA/Uttarakhand/10 Pokhari": {
@@ -2529,9 +2249,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 881466,
-      "last_modified": "2026-11-27T23:37:13.325944",
-      "md5": "89634064ca3b68e3f9c706c0e83e4acd"
+      "size_bytes": 882302,
+      "last_modified": "2026-11-30T14:40:01.137556",
+      "md5": "a4a057b6ba085e1fd287cca29d1fe7e7"
     }
   },
   "INDIA/Uttarakhand/11 Karanprayag": {
@@ -2579,9 +2299,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 877578,
-      "last_modified": "2026-11-27T23:37:14.163561",
-      "md5": "286550e517f2bb0056043dbbbe8224e3"
+      "size_bytes": 878414,
+      "last_modified": "2026-11-30T14:40:01.537529",
+      "md5": "9d8922c57f8d00f0d5aad88057aa750f"
     }
   },
   "INDIA/Uttarakhand/12 Narayanbagar": {
@@ -2629,9 +2349,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872902,
-      "last_modified": "2026-11-27T23:37:15.015299",
-      "md5": "bd781901ebe25a08af1043a45e43e314"
+      "size_bytes": 873738,
+      "last_modified": "2026-11-30T14:40:01.970709",
+      "md5": "9955852f8d4a90f0bc8653c614107d33"
     }
   },
   "INDIA/Uttarakhand/13 Thrali": {
@@ -2679,9 +2399,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 877970,
-      "last_modified": "2026-11-27T23:37:15.857546",
-      "md5": "90aa3053ab5590c5fb05ea3a5b5f9fb7"
+      "size_bytes": 878806,
+      "last_modified": "2026-11-30T14:40:02.405125",
+      "md5": "b93ed710f9923e460122ccfa886a9c4c"
     }
   },
   "INDIA/Uttarakhand/14 Dewal": {
@@ -2729,9 +2449,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 878092,
-      "last_modified": "2026-11-27T23:37:16.774827",
-      "md5": "308355ff71b139f29d2ae94e65db259c"
+      "size_bytes": 878928,
+      "last_modified": "2026-11-30T14:40:02.854205",
+      "md5": "f3f6ece728724decaaa7cd22afae9c87"
     }
   },
   "INDIA/Uttarakhand/15 Gairsain": {
@@ -2779,9 +2499,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879786,
-      "last_modified": "2026-11-27T23:37:17.674050",
-      "md5": "46df13b34db0b9283bbac01ed2c936a0"
+      "size_bytes": 880622,
+      "last_modified": "2026-11-30T14:40:03.312321",
+      "md5": "48e2ffb4eaadd3c8a134952b4814e9fc"
     }
   },
   "INDIA/Uttarakhand/16 Ukhimath": {
@@ -2829,9 +2549,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879748,
-      "last_modified": "2026-11-27T23:37:18.658554",
-      "md5": "4add7a8819a16dfbbd8d1a6f7533e7c8"
+      "size_bytes": 880584,
+      "last_modified": "2026-11-30T14:40:03.845635",
+      "md5": "f6919b2c9fbf2da3246460d42b365e6e"
     }
   },
   "INDIA/Uttarakhand/17 Agustyamuni": {
@@ -2879,9 +2599,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879255,
-      "last_modified": "2026-11-27T23:37:19.504364",
-      "md5": "56f97e671e8f469c17b7415932ccacbd"
+      "size_bytes": 880091,
+      "last_modified": "2026-11-30T14:40:04.319846",
+      "md5": "3e20e9e3505cf50d9e357105537a45f7"
     }
   },
   "INDIA/Uttarakhand/18 Jakholi": {
@@ -2929,9 +2649,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872877,
-      "last_modified": "2026-11-27T23:37:20.354119",
-      "md5": "8a227d663d7e61ecce45db04c97cf006"
+      "size_bytes": 873713,
+      "last_modified": "2026-11-30T14:40:04.762040",
+      "md5": "9d650ce78067312784de173f0d8f58d0"
     }
   },
   "INDIA/Uttarakhand/19 Bhilangna": {
@@ -2979,9 +2699,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 877553,
-      "last_modified": "2026-11-27T23:37:21.196711",
-      "md5": "541aafc991b3cf75bc1d4bd8525e6274"
+      "size_bytes": 878390,
+      "last_modified": "2026-11-30T14:40:05.188706",
+      "md5": "2b005fc56fca80bead5df33f8128aa79"
     }
   },
   "INDIA/Uttarakhand/20 Jakhanidhar": {
@@ -3029,9 +2749,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 870564,
-      "last_modified": "2026-11-27T23:37:22.265834",
-      "md5": "0b006511a47f21d24a7e9e86e37504e2"
+      "size_bytes": 871401,
+      "last_modified": "2026-11-30T14:40:05.711419",
+      "md5": "c90a10c148cd4aeb909777a6f78e93fb"
     }
   },
   "INDIA/Uttarakhand/21 Hindolakhal": {
@@ -3079,9 +2799,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 881138,
-      "last_modified": "2026-11-27T23:37:23.386153",
-      "md5": "aaa46bb6363c404d692576bfdfea968c"
+      "size_bytes": 881975,
+      "last_modified": "2026-11-30T14:40:06.162865",
+      "md5": "28a066b033f99ae58140481371f3490e"
     }
   },
   "INDIA/Uttarakhand/22 Kirtinagar": {
@@ -3129,9 +2849,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872513,
-      "last_modified": "2026-11-27T23:37:24.441841",
-      "md5": "50d9e0f2e40ce55fd90a2fbd74115f97"
+      "size_bytes": 873350,
+      "last_modified": "2026-11-30T14:40:06.587496",
+      "md5": "dc2d0f0b040d4e31f27a644a3cb677a3"
     }
   },
   "INDIA/Uttarakhand/23 Pratapnagar": {
@@ -3179,9 +2899,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 881267,
-      "last_modified": "2026-11-27T23:37:25.369717",
-      "md5": "e38bda361beac946c99e335f21d968a0"
+      "size_bytes": 882104,
+      "last_modified": "2026-11-30T14:40:07.004184",
+      "md5": "6fc3446e30a61cecf246e4700d29f0cb"
     }
   },
   "INDIA/Uttarakhand/24 Jaunpur": {
@@ -3229,9 +2949,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879101,
-      "last_modified": "2026-11-27T23:37:26.298687",
-      "md5": "bdaa3641c4a5e0ca68ebb326dee0f924"
+      "size_bytes": 879938,
+      "last_modified": "2026-11-30T14:40:07.428809",
+      "md5": "978430645cd90bc7259ac613b91da1f5"
     }
   },
   "INDIA/Uttarakhand/25 Thauldhar": {
@@ -3279,9 +2999,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 870433,
-      "last_modified": "2026-11-27T23:37:27.441519",
-      "md5": "67ca38c0a95e8a186039275ecd783ade"
+      "size_bytes": 871270,
+      "last_modified": "2026-11-30T14:40:07.886709",
+      "md5": "c892a90286c4f544ea903dee141172d6"
     }
   },
   "INDIA/Uttarakhand/26 Chamba": {
@@ -3329,9 +3049,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 874293,
-      "last_modified": "2026-11-27T23:37:28.525976",
-      "md5": "5dcf19c478b5df6e83f7ec052b0be9f7"
+      "size_bytes": 875130,
+      "last_modified": "2026-11-30T14:40:08.394910",
+      "md5": "55b1cac61af383cba8d84216131febf1"
     }
   },
   "INDIA/Uttarakhand/27 Narendranagar": {
@@ -3379,9 +3099,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 870524,
-      "last_modified": "2026-11-27T23:37:29.547550",
-      "md5": "b58b6dec235252c5b23a4d479048dad4"
+      "size_bytes": 871361,
+      "last_modified": "2026-11-30T14:40:08.854897",
+      "md5": "b372dbd66f97079eadad024352fe7f89"
     }
   },
   "INDIA/Uttarakhand/28 Chakrata": {
@@ -3429,9 +3149,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 877548,
-      "last_modified": "2026-11-27T23:37:30.393716",
-      "md5": "3232523972a2ebd32a26b75f2d36a3bb"
+      "size_bytes": 878385,
+      "last_modified": "2026-11-30T14:40:09.303115",
+      "md5": "ce399c6eb6da9394d9f0b1107ae2963b"
     }
   },
   "INDIA/Uttarakhand/29 Kalsi": {
@@ -3479,9 +3199,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872469,
-      "last_modified": "2026-11-27T23:37:31.224794",
-      "md5": "6d1875e564f7f2539ce13839b8139944"
+      "size_bytes": 873306,
+      "last_modified": "2026-11-30T14:40:09.723976",
+      "md5": "1d4775457775be53e61123abe512dc9e"
     }
   },
   "INDIA/Uttarakhand/30 Vikasnagar": {
@@ -3529,9 +3249,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 861954,
-      "last_modified": "2026-11-27T23:37:32.157151",
-      "md5": "5f58b92b3761c7e841138975ed79c760"
+      "size_bytes": 862741,
+      "last_modified": "2026-11-30T14:40:10.145361",
+      "md5": "28ccad6f73f10cb44301a7feec8c4b02"
     }
   },
   "INDIA/Uttarakhand/31A Sahaspur": {
@@ -3579,9 +3299,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 867238,
-      "last_modified": "2026-11-27T23:37:32.974259",
-      "md5": "1285bbd95b237f6cbad9614842d1d5e5"
+      "size_bytes": 868025,
+      "last_modified": "2026-11-30T14:40:10.559442",
+      "md5": "f315c94f4f9cbfcfda4eba1dd68b0a0c"
     }
   },
   "INDIA/Uttarakhand/31B Sahaspur": {
@@ -3629,9 +3349,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 870395,
-      "last_modified": "2026-11-27T23:37:33.891923",
-      "md5": "2b184990da6c376cebe7945f2590c02f"
+      "size_bytes": 871232,
+      "last_modified": "2026-11-30T14:40:11.020754",
+      "md5": "217d3b20f4ac376427f278f65398c303"
     }
   },
   "INDIA/Uttarakhand/32 Raipur": {
@@ -3679,9 +3399,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 867257,
-      "last_modified": "2026-11-27T23:37:34.838513",
-      "md5": "5d776032933ae6a65cfeb70ae90d1eae"
+      "size_bytes": 868044,
+      "last_modified": "2026-11-30T14:40:11.420669",
+      "md5": "15417166738b14a7501e477fe70aeb9c"
     }
   },
   "INDIA/Uttarakhand/33 Doiwala": {
@@ -3729,9 +3449,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 860253,
-      "last_modified": "2026-11-27T23:37:35.685027",
-      "md5": "472922ab2ef2811779be5403397583d0"
+      "size_bytes": 861040,
+      "last_modified": "2026-11-30T14:40:11.889795",
+      "md5": "a29ebc3ad918b134181d2f05f09e31f1"
     }
   },
   "INDIA/Uttarakhand/34 Kot": {
@@ -3779,9 +3499,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872641,
-      "last_modified": "2026-11-27T23:37:36.536752",
-      "md5": "be4eb3cab252345cf92e91cc1d7275b2"
+      "size_bytes": 873477,
+      "last_modified": "2026-11-30T14:40:12.303191",
+      "md5": "d9d9f089ddfab22e8fea7df84562a071"
     }
   },
   "INDIA/Uttarakhand/35 Pauri": {
@@ -3829,9 +3549,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 868661,
-      "last_modified": "2026-11-27T23:37:37.385911",
-      "md5": "9079f9ad7e71840bb7c0b6700eba9cb0"
+      "size_bytes": 869497,
+      "last_modified": "2026-11-30T14:40:12.745275",
+      "md5": "1235d29c69f581dc7e595f99fbe183b1"
     }
   },
   "INDIA/Uttarakhand/36 Khirsu": {
@@ -3879,9 +3599,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872612,
-      "last_modified": "2026-11-27T23:37:38.307204",
-      "md5": "cbc07e05c8bdfe7b54ceedf5958f334e"
+      "size_bytes": 873448,
+      "last_modified": "2026-11-30T14:40:13.196680",
+      "md5": "e01bb6a8efb930e2e3c33519392dfd70"
     }
   },
   "INDIA/Uttarakhand/37 Kaljikhal": {
@@ -3929,9 +3649,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 870509,
-      "last_modified": "2026-11-27T23:37:39.159220",
-      "md5": "fcc46ffa549c5b82edbadc6c115fddd1"
+      "size_bytes": 871345,
+      "last_modified": "2026-11-30T14:40:13.746150",
+      "md5": "86c84cf83cb2329f4278c80420a54b62"
     }
   },
   "INDIA/Uttarakhand/38 Pabo": {
@@ -3979,9 +3699,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 870616,
-      "last_modified": "2026-11-27T23:37:40.002122",
-      "md5": "7c43e2b34e44169c6634ce456c3674cf"
+      "size_bytes": 871452,
+      "last_modified": "2026-11-30T14:40:14.188312",
+      "md5": "6887964da078abe91b7b3f7dcae8beb4"
     }
   },
   "INDIA/Uttarakhand/39 Thalisain": {
@@ -4029,9 +3749,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872918,
-      "last_modified": "2026-11-27T23:37:40.845486",
-      "md5": "329cca6b462797728b80df87f9b4ad35"
+      "size_bytes": 873754,
+      "last_modified": "2026-11-30T14:40:14.619881",
+      "md5": "950564bcbeebd82a9c3ac97e03b0f03a"
     }
   },
   "INDIA/Uttarakhand/40 Bironkhal": {
@@ -4079,9 +3799,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879334,
-      "last_modified": "2026-11-27T23:37:41.705119",
-      "md5": "032ad167b0dfd77187e996558d5f4e80"
+      "size_bytes": 880170,
+      "last_modified": "2026-11-30T14:40:15.045019",
+      "md5": "5031f2f59bc6e55203597b15135196a7"
     }
   },
   "INDIA/Uttarakhand/41 Nanidanda": {
@@ -4129,9 +3849,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872676,
-      "last_modified": "2026-11-27T23:37:42.556680",
-      "md5": "4828b143b009b48c8b6a33d1299e06ab"
+      "size_bytes": 873512,
+      "last_modified": "2026-11-30T14:40:15.486100",
+      "md5": "e36bff2352ca3608e458ff29f88892a5"
     }
   },
   "INDIA/Uttarakhand/42 Dwarikhal": {
@@ -4179,9 +3899,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 870443,
-      "last_modified": "2026-11-27T23:37:43.708652",
-      "md5": "aadfabd55ae6bf397b20ed541ba8986f"
+      "size_bytes": 871279,
+      "last_modified": "2026-11-30T14:40:15.927982",
+      "md5": "9527f95e16448f304e6cb2ad764e57fa"
     }
   },
   "INDIA/Uttarakhand/43 Dugadda": {
@@ -4229,9 +3949,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879452,
-      "last_modified": "2026-11-27T23:37:44.622454",
-      "md5": "050450c87416550e95e5a980eeda2d04"
+      "size_bytes": 880288,
+      "last_modified": "2026-11-30T14:40:16.340790",
+      "md5": "30b2a594ef794b7f7eb3142f4c7148cf"
     }
   },
   "INDIA/Uttarakhand/44 Jaiharikhal": {
@@ -4279,9 +3999,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 881111,
-      "last_modified": "2026-11-27T23:37:45.451595",
-      "md5": "fa6fc89d3f4af9fc979df5c9382d6e30"
+      "size_bytes": 881947,
+      "last_modified": "2026-11-30T14:40:16.761770",
+      "md5": "a146f9da71fd19f21284a0d125d68f56"
     }
   },
   "INDIA/Uttarakhand/45 Ekeshwar": {
@@ -4329,9 +4049,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879048,
-      "last_modified": "2026-11-27T23:37:46.299709",
-      "md5": "0a72a07e3e78fc41ee421a6716f5cba7"
+      "size_bytes": 879884,
+      "last_modified": "2026-11-30T14:40:17.240906",
+      "md5": "cf831d058e2c959fc3815352aedc7406"
     }
   },
   "INDIA/Uttarakhand/46 Pokhra": {
@@ -4379,9 +4099,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872802,
-      "last_modified": "2026-11-27T23:37:47.134587",
-      "md5": "ff7d2d9f01c8d1e72adc0ab720a25407"
+      "size_bytes": 873638,
+      "last_modified": "2026-11-30T14:40:17.654583",
+      "md5": "5448d2c3c6e071b7151b4d13132407d4"
     }
   },
   "INDIA/Uttarakhand/47 Rikhnikhal": {
@@ -4429,9 +4149,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 877406,
-      "last_modified": "2026-11-27T23:37:47.990700",
-      "md5": "002a32b878e3760dd170b0e191ffe48e"
+      "size_bytes": 878242,
+      "last_modified": "2026-11-30T14:40:18.123710",
+      "md5": "985d80f5ccbff706f67eb3411c543389"
     }
   },
   "INDIA/Uttarakhand/48 Yamkeshwar": {
@@ -4479,9 +4199,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872602,
-      "last_modified": "2026-11-27T23:37:48.843965",
-      "md5": "4daab05f3094e5abf116951fbcb38015"
+      "size_bytes": 873438,
+      "last_modified": "2026-11-30T14:40:18.539963",
+      "md5": "e565aa3f9c44f1568082a3845e90fd93"
     }
   },
   "INDIA/Uttarakhand/49 Munsyari": {
@@ -4529,9 +4249,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872990,
-      "last_modified": "2026-11-27T23:37:49.715005",
-      "md5": "277ef27ecee9f359168a17a0615c5405"
+      "size_bytes": 873826,
+      "last_modified": "2026-11-30T14:40:18.972854",
+      "md5": "332369d96748d0c8669f8d35083bb27b"
     }
   },
   "INDIA/Uttarakhand/50 Dharchula": {
@@ -4579,9 +4299,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 881516,
-      "last_modified": "2026-11-27T23:37:50.552746",
-      "md5": "eccdb21648ec0790ec9576b4162889a0"
+      "size_bytes": 882352,
+      "last_modified": "2026-11-30T14:40:19.385359",
+      "md5": "8a28e048ce352dd029195f75daa5e108"
     }
   },
   "INDIA/Uttarakhand/51 Berinag": {
@@ -4629,9 +4349,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879827,
-      "last_modified": "2026-11-27T23:37:51.408608",
-      "md5": "9fb4315b4309ae89fd0872900f8f9274"
+      "size_bytes": 880663,
+      "last_modified": "2026-11-30T14:40:19.836452",
+      "md5": "82852718bd762e5df377bf33bcf0adfc"
     }
   },
   "INDIA/Uttarakhand/52 Didihat": {
@@ -4679,9 +4399,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 881431,
-      "last_modified": "2026-11-27T23:37:52.395083",
-      "md5": "cf340254e9ce2fe8a2e7e8f08dde7c7d"
+      "size_bytes": 882267,
+      "last_modified": "2026-11-30T14:40:20.320206",
+      "md5": "8e97ebf723de0129480d190a4ec9d321"
     }
   },
   "INDIA/Uttarakhand/53 Kanalichina": {
@@ -4729,9 +4449,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879679,
-      "last_modified": "2026-11-27T23:37:53.300218",
-      "md5": "a3812930699e471e6c3c682b7920906b"
+      "size_bytes": 880515,
+      "last_modified": "2026-11-30T14:40:20.796570",
+      "md5": "f15051c0c10c9c341557b9bf2d55c271"
     }
   },
   "INDIA/Uttarakhand/54 Gangolihat": {
@@ -4779,9 +4499,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872894,
-      "last_modified": "2026-11-27T23:37:54.255050",
-      "md5": "a27570ba5116a969cb8d7eee8cee852f"
+      "size_bytes": 873730,
+      "last_modified": "2026-11-30T14:40:21.336574",
+      "md5": "e98fc400d4671e76f9ca2501f91a7f4c"
     }
   },
   "INDIA/Uttarakhand/55 Bin": {
@@ -4829,9 +4549,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 877531,
-      "last_modified": "2026-11-27T23:37:55.371745",
-      "md5": "751274e748fb34176e8579c1a9af8ce1"
+      "size_bytes": 878367,
+      "last_modified": "2026-11-30T14:40:21.762132",
+      "md5": "e6816e7ddd7d18df2983878836acbf22"
     }
   },
   "INDIA/Uttarakhand/56 Munakot": {
@@ -4879,9 +4599,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879620,
-      "last_modified": "2026-11-27T23:37:56.484462",
-      "md5": "ba319dcc66e9c57df39dfeb09ec4c712"
+      "size_bytes": 880456,
+      "last_modified": "2026-11-30T14:40:22.178921",
+      "md5": "2dc79bc889c983e0359678890b8dbb62"
     }
   },
   "INDIA/Uttarakhand/57 Kapkot": {
@@ -4929,9 +4649,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879542,
-      "last_modified": "2026-11-27T23:37:57.340064",
-      "md5": "e25f37a0942c2a540d671622895fcc0b"
+      "size_bytes": 880379,
+      "last_modified": "2026-11-30T14:40:22.606751",
+      "md5": "f0c9fda889fa232f4ed7db0e704c7b73"
     }
   },
   "INDIA/Uttarakhand/58 Garur": {
@@ -4979,9 +4699,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879492,
-      "last_modified": "2026-11-27T23:37:58.338015",
-      "md5": "b7a14d8a667ade6bc9627c3e6294404b"
+      "size_bytes": 880329,
+      "last_modified": "2026-11-30T14:40:23.038634",
+      "md5": "48aee3bf48f02915fa60ddbcac19cb3a"
     }
   },
   "INDIA/Uttarakhand/59 Bageshwar": {
@@ -5029,9 +4749,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 881162,
-      "last_modified": "2026-11-27T23:37:59.231760",
-      "md5": "5067db7b3a35a6b0b217ac0b784babe2"
+      "size_bytes": 881999,
+      "last_modified": "2026-11-30T14:40:23.613446",
+      "md5": "2d9175b39420bdc3569220816ffb70d7"
     }
   },
   "INDIA/Uttarakhand/60 Syalde": {
@@ -5079,9 +4799,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 870653,
-      "last_modified": "2026-11-27T23:38:00.074953",
-      "md5": "a393ed8692e881794cffb86cdab2c175"
+      "size_bytes": 871489,
+      "last_modified": "2026-11-30T14:40:24.028897",
+      "md5": "8786422493e6abafb9a3692532e78351"
     }
   },
   "INDIA/Uttarakhand/61 Chaukhutiya": {
@@ -5129,9 +4849,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872749,
-      "last_modified": "2026-11-27T23:38:01.067587",
-      "md5": "9de12707ad2157fc07e30839acc85314"
+      "size_bytes": 873585,
+      "last_modified": "2026-11-30T14:40:24.444612",
+      "md5": "848d8c7e600f9c5e8422b8b19c952023"
     }
   },
   "INDIA/Uttarakhand/62 Bhikiyasain": {
@@ -5179,9 +4899,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 881224,
-      "last_modified": "2026-11-27T23:38:02.228294",
-      "md5": "67222fd40ad7349f355c2e1646a02379"
+      "size_bytes": 882060,
+      "last_modified": "2026-11-30T14:40:24.861333",
+      "md5": "022132fa0b464e67d91329b73555966a"
     }
   },
   "INDIA/Uttarakhand/63 Tarikhet": {
@@ -5229,9 +4949,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 877737,
-      "last_modified": "2026-11-27T23:38:03.167831",
-      "md5": "10ff7a92bea44e50c14f474920308c68"
+      "size_bytes": 878573,
+      "last_modified": "2026-11-30T14:40:25.315632",
+      "md5": "cfd08f79cd14cf2b97fa0fb322943645"
     }
   },
   "INDIA/Uttarakhand/64 Sult": {
@@ -5279,9 +4999,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872478,
-      "last_modified": "2026-11-27T23:38:04.043707",
-      "md5": "d702a2c0fbe25289b212d5c6fdd2007e"
+      "size_bytes": 873314,
+      "last_modified": "2026-11-30T14:40:25.755252",
+      "md5": "8b6caf5c233ce8c1e5cc90c27292282c"
     }
   },
   "INDIA/Uttarakhand/65 Dwarahat": {
@@ -5329,9 +5049,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 870676,
-      "last_modified": "2026-11-27T23:38:04.910952",
-      "md5": "cfd25a505979ad0e09dc90875b796c93"
+      "size_bytes": 871512,
+      "last_modified": "2026-11-30T14:40:26.180354",
+      "md5": "b8957570835a5608cc48a68d3d30dd92"
     }
   },
   "INDIA/Uttarakhand/66 Takula": {
@@ -5379,9 +5099,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872851,
-      "last_modified": "2026-11-27T23:38:05.756888",
-      "md5": "9d873f77cc4b4d7eec9746f53bb4c388"
+      "size_bytes": 873687,
+      "last_modified": "2026-11-30T14:40:26.656325",
+      "md5": "569f971c911cccabb61fb53c41ce658f"
     }
   },
   "INDIA/Uttarakhand/67 Bhaisiachana": {
@@ -5429,9 +5149,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879730,
-      "last_modified": "2026-11-27T23:38:06.616204",
-      "md5": "db16d5829a05e395744fadeda669a3be"
+      "size_bytes": 880566,
+      "last_modified": "2026-11-30T14:40:27.087293",
+      "md5": "677a0076af186fdece8e3d023c4a7e70"
     }
   },
   "INDIA/Uttarakhand/68 Hawalbag": {
@@ -5479,9 +5199,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872734,
-      "last_modified": "2026-11-27T23:38:07.481415",
-      "md5": "22075c2f107eef769adbebaa651e2fd3"
+      "size_bytes": 873570,
+      "last_modified": "2026-11-30T14:40:27.495212",
+      "md5": "2c3fcaf815904b5e4f042bec4b8a4242"
     }
   },
   "INDIA/Uttarakhand/69 Lamgara": {
@@ -5529,9 +5249,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879245,
-      "last_modified": "2026-11-27T23:38:08.377845",
-      "md5": "634c52fdf648d1ac50a20ce20d890136"
+      "size_bytes": 880081,
+      "last_modified": "2026-11-30T14:40:27.963786",
+      "md5": "4131a644412ae50578f7dfb360651fff"
     }
   },
   "INDIA/Uttarakhand/70 Dhauladevi": {
@@ -5579,9 +5299,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 881487,
-      "last_modified": "2026-11-27T23:38:09.294764",
-      "md5": "9e7b449e44c0228c974f101d5f90e825"
+      "size_bytes": 882323,
+      "last_modified": "2026-11-30T14:40:28.409239",
+      "md5": "3bfef23146b367545d99d50df28fea4f"
     }
   },
   "INDIA/Uttarakhand/71 Pati": {
@@ -5629,9 +5349,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872897,
-      "last_modified": "2026-11-27T23:38:10.250552",
-      "md5": "40fc1fb9cf0ac911d0f994dbea653441"
+      "size_bytes": 873733,
+      "last_modified": "2026-11-30T14:40:28.861234",
+      "md5": "18b238f5b67b8cf6801962d4f77cc082"
     }
   },
   "INDIA/Uttarakhand/72 Barakot": {
@@ -5679,9 +5399,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 870766,
-      "last_modified": "2026-11-27T23:38:11.099471",
-      "md5": "6df2fb465dab0a6bd5d196a4434895cb"
+      "size_bytes": 871602,
+      "last_modified": "2026-11-30T14:40:29.270646",
+      "md5": "4c5df2855d78698815d52dcba939a312"
     }
   },
   "INDIA/Uttarakhand/73 Lohaghat": {
@@ -5729,9 +5449,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 870736,
-      "last_modified": "2026-11-27T23:38:11.974047",
-      "md5": "8c6a7e79f504e02ab373474f7f12b3eb"
+      "size_bytes": 871572,
+      "last_modified": "2026-11-30T14:40:29.678832",
+      "md5": "5fc775aec835dea3ec3d685c72e040b0"
     }
   },
   "INDIA/Uttarakhand/74A Champawat": {
@@ -5779,9 +5499,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 866999,
-      "last_modified": "2026-11-27T23:38:12.781812",
-      "md5": "1754de2dfdb541f5520fc4300b5a859d"
+      "size_bytes": 867814,
+      "last_modified": "2026-11-30T14:40:30.119946",
+      "md5": "6f7870152f3e88974859232de1b52272"
     }
   },
   "INDIA/Uttarakhand/74B Champawat": {
@@ -5829,9 +5549,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 877456,
-      "last_modified": "2026-11-27T23:38:13.624989",
-      "md5": "078bbe7f6ea31ae0a160a67e4327fb10"
+      "size_bytes": 878292,
+      "last_modified": "2026-11-30T14:40:30.595752",
+      "md5": "fb43e40fbf43e81e8593c0b33ff01f54"
     }
   },
   "INDIA/Uttarakhand/75 Betalghat": {
@@ -5879,9 +5599,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 874091,
-      "last_modified": "2026-11-27T23:38:14.581525",
-      "md5": "d973c6590830f698b805f1d6e4b82eb7"
+      "size_bytes": 874928,
+      "last_modified": "2026-11-30T14:40:31.028032",
+      "md5": "12651cb85ffe4b9c2f66566f9348a0bc"
     }
   },
   "INDIA/Uttarakhand/76 Ramgarh": {
@@ -5929,9 +5649,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 879545,
-      "last_modified": "2026-11-27T23:38:15.438432",
-      "md5": "0f83f52ff51645061a75e0ca7f310afd"
+      "size_bytes": 880382,
+      "last_modified": "2026-11-30T14:40:31.494627",
+      "md5": "bd835570f06160e16179601f6fa3b148"
     }
   },
   "INDIA/Uttarakhand/77 Kotabag": {
@@ -5979,9 +5699,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 877252,
-      "last_modified": "2026-11-27T23:38:16.256691",
-      "md5": "6fc4b03f1a2b14eb7cd1e04da882bb80"
+      "size_bytes": 878089,
+      "last_modified": "2026-11-30T14:40:31.921633",
+      "md5": "b77f7e804835982665213a5c0929519a"
     }
   },
   "INDIA/Uttarakhand/78 Bhimtal": {
@@ -6029,9 +5749,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 870406,
-      "last_modified": "2026-11-27T23:38:17.125346",
-      "md5": "21e6ebe7782c1724d3805927f59689e7"
+      "size_bytes": 871243,
+      "last_modified": "2026-11-30T14:40:32.353932",
+      "md5": "d1c50bc4f43a575fb512be082a53dedc"
     }
   },
   "INDIA/Uttarakhand/79 Dhari": {
@@ -6079,9 +5799,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 881103,
-      "last_modified": "2026-11-27T23:38:17.991558",
-      "md5": "ecd5ece6fb6107ab778d81478091436a"
+      "size_bytes": 881940,
+      "last_modified": "2026-11-30T14:40:32.844805",
+      "md5": "2eb10e69939e5974f6535984161f2775"
     }
   },
   "INDIA/Uttarakhand/80 Okhalkanda": {
@@ -6129,9 +5849,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 872636,
-      "last_modified": "2026-11-27T23:38:18.830162",
-      "md5": "6c0e00d855454a9abfe5d595198aaa78"
+      "size_bytes": 873473,
+      "last_modified": "2026-11-30T14:40:33.295325",
+      "md5": "dedf8d0bc188c6843dd121a6b7bacde2"
     }
   },
   "INDIA/Uttarakhand/81 Ramnagar": {
@@ -6179,9 +5899,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 860257,
-      "last_modified": "2026-11-27T23:38:19.642288",
-      "md5": "93a9b199a2f1fb913ccf417a396faf36"
+      "size_bytes": 861044,
+      "last_modified": "2026-11-30T14:40:33.730136",
+      "md5": "058373c5e688a245e20dcc6aa0549e1b"
     }
   },
   "INDIA/Uttarakhand/82 Haldwani": {
@@ -6229,9 +5949,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 860278,
-      "last_modified": "2026-11-27T23:38:20.462166",
-      "md5": "27604f8d9d174011cfde52e645e6e39e"
+      "size_bytes": 861065,
+      "last_modified": "2026-11-30T14:40:34.244515",
+      "md5": "a6b424bebf58aaace1bc0ff9bc168fb8"
     }
   },
   "INDIA/Uttarakhand/83 Jaspur": {
@@ -6279,9 +5999,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 864935,
-      "last_modified": "2026-11-27T23:38:21.303654",
-      "md5": "5d81f645cb339dcc7128fb4c2bbd97d8"
+      "size_bytes": 865722,
+      "last_modified": "2026-11-30T14:40:34.670570",
+      "md5": "8f3f46096873ef1ff275c191774f0b0b"
     }
   },
   "INDIA/Uttarakhand/84 Kashipur": {
@@ -6329,9 +6049,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 864917,
-      "last_modified": "2026-11-27T23:38:22.138998",
-      "md5": "d044f0851af0a441541dfddcf58552cf"
+      "size_bytes": 865704,
+      "last_modified": "2026-11-30T14:40:35.128581",
+      "md5": "a45d54c2f6c690bf2619fe7f44cb68e0"
     }
   },
   "INDIA/Uttarakhand/85 Bajpur": {
@@ -6379,9 +6099,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 864922,
-      "last_modified": "2026-11-27T23:38:22.968605",
-      "md5": "b9d474dbe9bbc2741810bc1d91c1b22c"
+      "size_bytes": 865709,
+      "last_modified": "2026-11-30T14:40:35.554335",
+      "md5": "28b37bb2a081fe856f069fb9ae593df3"
     }
   },
   "INDIA/Uttarakhand/86 Gadarpur": {
@@ -6429,9 +6149,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 864933,
-      "last_modified": "2026-11-27T23:38:23.811016",
-      "md5": "a8fd6668dfae422490394b3c33aaede8"
+      "size_bytes": 865720,
+      "last_modified": "2026-11-30T14:40:35.986215",
+      "md5": "44c86615779017ada732bd1281831709"
     }
   },
   "INDIA/Uttarakhand/87 Rudrapur": {
@@ -6479,9 +6199,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 864927,
-      "last_modified": "2026-11-27T23:38:24.770254",
-      "md5": "2247b2a15405349fb07a70482a6de4f2"
+      "size_bytes": 865714,
+      "last_modified": "2026-11-30T14:40:36.420583",
+      "md5": "aeb21ec1930b895b033f247afd911495"
     }
   },
   "INDIA/Uttarakhand/88 Sitarganj": {
@@ -6529,9 +6249,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 864948,
-      "last_modified": "2026-11-27T23:38:25.909647",
-      "md5": "c219653d5df101f1092d73f46862714c"
+      "size_bytes": 865735,
+      "last_modified": "2026-11-30T14:40:36.878652",
+      "md5": "f6f0703def6116855c1aab8a2b37162b"
     }
   },
   "INDIA/Uttarakhand/89 Khatima": {
@@ -6579,9 +6299,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 864925,
-      "last_modified": "2026-11-27T23:38:27.250217",
-      "md5": "9afeb8e16f3d1f9963a047463340460a"
+      "size_bytes": 865712,
+      "last_modified": "2026-11-30T14:40:37.328606",
+      "md5": "5f4c3beccfdb207cbc7b496126a2eb10"
     }
   },
   "INDIA/Uttarakhand/90 Bhagwanpur": {
@@ -6629,9 +6349,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 864965,
-      "last_modified": "2026-11-27T23:38:28.356309",
-      "md5": "6195e0b1eebf915404dae75b5560dad6"
+      "size_bytes": 865752,
+      "last_modified": "2026-11-30T14:40:37.811908",
+      "md5": "339eb68b3f1f07c6e5e6a58a486662d9"
     }
   },
   "INDIA/Uttarakhand/91 Roorkee": {
@@ -6679,9 +6399,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 864968,
-      "last_modified": "2026-11-27T23:38:29.461830",
-      "md5": "1103ae6a20549098846c9def4000447b"
+      "size_bytes": 865755,
+      "last_modified": "2026-11-30T14:40:38.455096",
+      "md5": "5b38b1f977a86d2f01780ad9245c3eab"
     }
   },
   "INDIA/Uttarakhand/92 Narsan": {
@@ -6729,9 +6449,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 864976,
-      "last_modified": "2026-11-27T23:38:30.311313",
-      "md5": "d6df8a6fff9ce494ec47ac5a56d32c92"
+      "size_bytes": 865763,
+      "last_modified": "2026-11-30T14:40:38.879886",
+      "md5": "56537282840ac787646fb5ab240c0e78"
     }
   },
   "INDIA/Uttarakhand/93 Bahadrabad": {
@@ -6779,9 +6499,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 864942,
-      "last_modified": "2026-11-27T23:38:31.467207",
-      "md5": "55a7067d59e1e936ab2c573b7f8c510c"
+      "size_bytes": 865729,
+      "last_modified": "2026-11-30T14:40:39.387310",
+      "md5": "bfe09e5b48d1ba1079e7e3a666bb58e7"
     }
   },
   "INDIA/Uttarakhand/94 Laksar": {
@@ -6829,9 +6549,9 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 865183,
-      "last_modified": "2026-11-27T23:38:32.680869",
-      "md5": "eccd981a22ee55d8994ec83556ebdfd8"
+      "size_bytes": 865970,
+      "last_modified": "2026-11-30T14:40:39.861689",
+      "md5": "aeb64a4343d6e0790b655963bcc0915b"
     }
   },
   "INDIA/Uttarakhand/95 Khanpur": {
@@ -6879,154 +6599,19 @@
       ]
     },
     "file_meta": {
-      "size_bytes": 864963,
-      "last_modified": "2026-11-27T23:38:33.876399",
-      "md5": "7d378fd37a0222e96bb3fe0e813c792b"
-    }
-  },
-  "INDIA/West_Bengal/PWD SOR 2018": {
-    "db_key": "INDIA/West_Bengal/PWD SOR 2018",
-    "path": [
-      "material_database",
-      "INDIA",
-      "West_Bengal",
-      "PWD SOR 2018.json"
-    ],
-    "country": "INDIA",
-    "region": "West_Bengal",
-    "status": "OK",
-    "record_count": 4,
-    "sheets": [
-      "Foundation",
-      "Miscellaneous",
-      "Sub Structure",
-      "Super Structure"
-    ],
-    "components": [
-      "Bearings",
-      "Boring",
-      "Bridge Repair",
-      "Clearing & Grubbing",
-      "Compaction",
-      "Deck Slab",
-      "Dismantling Brickwork",
-      "Dismantling CC Pavement",
-      "Dismantling Fencing",
-      "Dismantling Guard Rails",
-      "Dismantling Kerb Channels",
-      "Dismantling Kerb Stones",
-      "Dismantling Masonry",
-      "Dismantling Pavement",
-      "Dismantling Steelwork",
-      "Dismantling Stones",
-      "Dismantling Structures",
-      "Dismantling Water Pipe",
-      "Dismantling Woodwork",
-      "Drainage",
-      "Earthwork",
-      "Embankment",
-      "Erosion Control",
-      "Excavation",
-      "Filling",
-      "Foundation Concrete",
-      "Foundation reinforcement",
-      "Girder",
-      "Lab Testing",
-      "Maintenance",
-      "Material Testing",
-      "Pier/Pier Cap/Pedestal",
-      "Pile",
-      "Pile cap",
-      "Pile test",
-      "Removal Sewer Pipe",
-      "Removal Utility Poles",
-      "Removing Hume Pipes",
-      "Road Maintenance",
-      "Scraping Bricks",
-      "Scraping Plaster",
-      "Scraping Stone",
-      "Shear connectors",
-      "Site Clearance",
-      "Soil Investigation",
-      "Subgrade",
-      "Temporary works",
-      "Wearing course",
-      "Well foundation"
-    ],
-    "component_map": {
-      "Foundation": [
-        "Boring",
-        "Excavation",
-        "Filling",
-        "Foundation Concrete",
-        "Foundation reinforcement",
-        "Pile",
-        "Pile cap",
-        "Pile test",
-        "Temporary works",
-        "Well foundation"
-      ],
-      "Sub Structure": [
-        "Bearings",
-        "Pier/Pier Cap/Pedestal"
-      ],
-      "Super Structure": [
-        "Deck Slab",
-        "Girder",
-        "Shear connectors",
-        "Wearing course"
-      ],
-      "Miscellaneous": [
-        "Bridge Repair",
-        "Clearing & Grubbing",
-        "Compaction",
-        "Dismantling Brickwork",
-        "Dismantling CC Pavement",
-        "Dismantling Fencing",
-        "Dismantling Guard Rails",
-        "Dismantling Kerb Channels",
-        "Dismantling Kerb Stones",
-        "Dismantling Masonry",
-        "Dismantling Pavement",
-        "Dismantling Steelwork",
-        "Dismantling Stones",
-        "Dismantling Structures",
-        "Dismantling Water Pipe",
-        "Dismantling Woodwork",
-        "Drainage",
-        "Earthwork",
-        "Embankment",
-        "Erosion Control",
-        "Excavation",
-        "Lab Testing",
-        "Maintenance",
-        "Material Testing",
-        "Removal Sewer Pipe",
-        "Removal Utility Poles",
-        "Removing Hume Pipes",
-        "Road Maintenance",
-        "Scraping Bricks",
-        "Scraping Plaster",
-        "Scraping Stone",
-        "Site Clearance",
-        "Soil Investigation",
-        "Subgrade"
-      ]
-    },
-    "file_meta": {
-      "size_bytes": 1188487,
-      "last_modified": "2026-11-27T23:38:35.645665",
-      "md5": "8f41c5865f4ea016eaf4d643ac693dc4"
+      "size_bytes": 865750,
+      "last_modified": "2026-11-30T14:40:40.345400",
+      "md5": "7fbcae4fe723fcf05f203e2b51366cc1"
     }
   },
   "_meta": {
     "schema_version": 3,
-    "built_at": "2026-11-28T00:04:02.210041",
+    "built_at": "2026-11-30T14:40:45.906289",
     "root": [
       "material_database"
     ],
-    "total_files": 125,
-    "ok": 125,
+    "total_files": 120,
+    "ok": 120,
     "failed": 0
   }
 }

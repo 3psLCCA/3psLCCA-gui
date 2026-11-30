@@ -129,6 +129,45 @@ def _get_tools() -> list[dict]:
     except ImportError as e:
         tools.append(_error_card("Material Importer", str(e)))
 
+    # ── Excel Formula Check ────────────────────────────────────────────────
+    try:
+        from excel_formula_check_gui import ExcelFormulaCheckDialog
+        tools.append({
+            "key":    "excel_formula_check",
+            "icon":   "🧮",
+            "name":   "Excel Formula Check",
+            "desc":   (
+                "Find formula cells the Material Importer would import as empty.\n"
+                "Files last saved by a script (openpyxl) store formulas without their "
+                "answers. Scan a folder, then Recalculate in Excel to store the answers "
+                "(needs Excel on Windows). Also lists cells holding errors such as #VALUE!. "
+                "Run this before Batch Convert."
+            ),
+            "accent": _BLUE,
+            "open":   lambda parent: _open_dialog(ExcelFormulaCheckDialog, parent),
+        })
+    except ImportError as e:
+        tools.append(_error_card("Excel Formula Check", str(e)))
+
+    # ── Material JSON Check ────────────────────────────────────────────────
+    try:
+        from material_json_check_gui import MaterialJsonCheckDialog
+        tools.append({
+            "key":    "material_json_check",
+            "icon":   "📊",
+            "name":   "Material JSON Check",
+            "desc":   (
+                "Check every SOR JSON file in material_database/ for value types.\n"
+                "Writes dev_notes/material_database_summary.md: number of materials, "
+                "materials without a carbon emission factor or conversion factor, type "
+                "problems, and Excel files rejected by the importer. Run after Batch Convert."
+            ),
+            "accent": _GREEN,
+            "open":   lambda parent: _open_dialog(MaterialJsonCheckDialog, parent),
+        })
+    except ImportError as e:
+        tools.append(_error_card("Material JSON Check", str(e)))
+
     # ── Catalog Builder ────────────────────────────────────────────────────
     try:
         from catalog_builder_gui import CatalogBuilderDialog

@@ -222,7 +222,8 @@ class _BatchWorker(QThread):
             json_path = xlsx_path.with_suffix(".json")
             rel = xlsx_path.relative_to(folder)
             try:
-                from sor_json_generator import build_sor_json, parse_excel
+                from sor_json_generator import (SorValidationError, build_sor_json,
+                                                parse_excel)
                 buf = io.StringIO()
                 with redirect_stdout(buf):
                     parsed = parse_excel(str(xlsx_path))
@@ -232,6 +233,16 @@ class _BatchWorker(QThread):
                 )
                 self.progress.emit(f"✓ {rel}", False)
                 ok += 1
+            except SorValidationError as exc:
+                kept = " (the existing .json was not changed)" if json_path.exists() else ""
+                self.progress.emit(f"✗ {rel}: rejected, {len(exc.problems)} problem(s), "
+                                   f"no JSON written{kept}", True)
+                for line in exc.problems[:SorValidationError.SHOW]:
+                    self.progress.emit(f"      {line}", True)
+                if len(exc.problems) > SorValidationError.SHOW:
+                    self.progress.emit(
+                        f"      ... and {len(exc.problems) - SorValidationError.SHOW} more", True)
+                fail += 1
             except Exception as exc:
                 self.progress.emit(f"✗ {rel}: cannot open this file ({exc})", True)
                 fail += 1

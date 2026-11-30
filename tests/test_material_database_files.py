@@ -1,12 +1,16 @@
 """Every bundled SOR JSON in registry/material_database has the required fields.
 
-Two checks per file:
+Checks per file:
   1. The app's own schema check (material_catalog.check_integrity_by_path):
      all keys present, rate/conversion_factor numeric or null, component valid.
   2. The fields an SOR entry cannot do without have a value:
      name, unit and rate_src non-empty, rate a number.
+  3. Every value has its type (devtools/material_json_check.py).
+And once per run: dev_notes/material_database_summary.md is rewritten.
 """
+import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -16,6 +20,18 @@ from three_ps_lcca_gui.gui.components.structure.registry import material_catalog
 DB_ROOT = Path(material_catalog.__file__).parent / "material_database"
 FILES = sorted(DB_ROOT.rglob("*.json"))
 REQUIRED_TEXT = ("name", "unit", "rate_src")
+
+
+def _load_json_check():
+    path = Path(__file__).resolve().parent.parent / "devtools" / "material_json_check.py"
+    spec = importlib.util.spec_from_file_location("_material_json_check", path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod      # dataclasses look the module up here
+    spec.loader.exec_module(mod)
+    return mod
+
+
+json_check = _load_json_check()
 
 
 def _ids(paths):
@@ -58,3 +74,36 @@ def test_required_values(path):
             if isinstance(rate, bool) or not isinstance(rate, (int, float)):
                 problems.append(f"{ref}: rate is {rate!r}")
     assert not problems, f"{len(problems)} problem(s):\n" + "\n".join(problems[:20])
+
+
+@pytest.mark.parametrize("path", FILES, ids=_ids(FILES))
+def test_types(path):
+    """Types as in devtools/material_json_check.py, e.g. rate a number >= 0,
+    carbon_emission a number >= 0 or null, carbon units and source given
+    whenever carbon_emission is."""
+    s = json_check.check_file(path)
+    assert not s.read_error, s.read_error
+    assert not s.problems, f"{len(s.problems)} problem(s):\n" + "\n".join(s.problems[:20])
+
+
+XLSX_WITH_JSON = [p.with_suffix(".xlsx") for p in FILES if p.with_suffix(".xlsx").exists()]
+
+
+@pytest.mark.parametrize("xlsx", XLSX_WITH_JSON, ids=_ids(XLSX_WITH_JSON))
+def test_json_matches_excel_counts(xlsx):
+    """The JSON has as many materials, and as many carbon emission values, as
+    a count taken straight from its .xlsx (formula text read as a value).
+    Catches values lost in conversion, e.g. formulas with no stored answer
+    turning into null."""
+    s = json_check.check_file(xlsx.with_suffix(".json"))
+    diff = json_check.compare_with_excel(s)
+    assert not diff, "; ".join(diff)
+
+
+def test_write_summary():
+    """Writes dev_notes/material_database_summary.md (materials, materials
+    without emission, type problems, Excel files without JSON)."""
+    results, out = json_check.write_summary()
+    text = out.read_text(encoding="utf-8")
+    assert len(results) == len(FILES)
+    assert f"| Materials | {sum(r.materials for r in results)} |" in text

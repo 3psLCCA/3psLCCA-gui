@@ -70,9 +70,9 @@ from pathlib import Path
 from typing import Any
 
 try:
-    import pandas as pd
+    import openpyxl  # noqa: F401  (read in parse_excel)
 except ImportError:
-    sys.exit("pandas is required: pip install pandas openpyxl")
+    sys.exit("openpyxl is required: pip install openpyxl")
 
 # ---------------------------------------------------------------------------
 # Constants (mirrors excel_importer.py)
@@ -184,11 +184,10 @@ def _build_column_map(headers: list[str]) -> dict[str, int]:
     return col_map
 
 
-def _find_header_row(df: "pd.DataFrame") -> int | None:
+def _find_header_row(rows: list[list[str]]) -> int | None:
     """Return index of the first row that contains at least one CID# column."""
-    for row_idx in range(min(20, len(df))):
-        row_vals = [str(v).strip() for v in df.iloc[row_idx].tolist()]
-        if any(_parse_cid_header(v) is not None for v in row_vals):
+    for row_idx in range(min(20, len(rows))):
+        if any(_parse_cid_header(v) is not None for v in rows[row_idx]):
             return row_idx
     return None
 
@@ -212,73 +211,187 @@ def _to_num(s: str) -> float | None:
 # ---------------------------------------------------------------------------
 
 
+class SorValidationError(Exception):
+    """The Excel file has values that cannot be imported; no JSON is written.
+
+    .problems holds one line per failing cell, e.g.
+    "CAT#Foundation!F245 rate: '#VALUE!' is not a number".
+    """
+
+    SHOW = 25   # lines shown in str(); all are kept in .problems
+
+    def __init__(self, path: str, problems: list[str]):
+        self.path = path
+        self.problems = problems
+        super().__init__(self._text())
+
+    def _text(self) -> str:
+        n = len(self.problems)
+        lines = [f"{Path(self.path).name}: rejected, {n} problem(s) - no JSON written."]
+        lines += [f"  {p}" for p in self.problems[: self.SHOW]]
+        if n > self.SHOW:
+            lines.append(f"  ... and {n - self.SHOW} more")
+        return "\n".join(lines)
+
+
+# Expected type of each imported field; see check_types().
+#   text      any value, stored as text
+#   number    must be a number; may be empty / not_available (-> null)
+#   required  may not be empty
+NUMBER_FIELDS = {
+    # field:             (required, minimum, minimum allowed?)
+    "rate":              (True,  0.0, True),    # >= 0
+    "carbon_emission":   (False, 0.0, True),    # >= 0
+    "conversion_factor": (False, 0.0, False),   # >  0
+}
+REQUIRED_TEXT_FIELDS = ("unit",)
+# Needed whenever a carbon emission factor is given
+CARBON_DETAIL_FIELDS = ("carbon_emission_units_den", "carbon_emission_src")
+
+
+def _is_na(s: str) -> bool:
+    return s == "" or s.strip().lower() == "not_available"
+
+
+def check_types(record: dict[str, str], cells: dict[str, str],
+                skip: set[str] = frozenset()) -> list[str]:
+    """
+    Check one row (name already known to be non-empty).
+    cells maps field -> cell address, e.g. {"rate": "CAT#Foundation!F245"}.
+    skip: fields whose cell was already reported (e.g. holds #VALUE!).
+    Returns one problem line per failing value.
+    """
+    problems: list[str] = []
+
+    def where(field: str) -> str:
+        return f"{cells.get(field, '?')} {field}"
+
+    for field in REQUIRED_TEXT_FIELDS:
+        if field not in skip and record.get(field, "").strip() == "":
+            problems.append(f"{where(field)}: is empty (required)")
+
+    for field, (required, minimum, inclusive) in NUMBER_FIELDS.items():
+        if field in skip or (field not in record and not required):
+            continue
+        s = record.get(field, "")
+        if _is_na(s):
+            if required:
+                problems.append(f"{where(field)}: is empty (required number)")
+            continue
+        num = _to_num(s)
+        if num is None or num != num or num in (float("inf"), float("-inf")):
+            problems.append(f"{where(field)}: {s!r} is not a number")
+        elif num < minimum or (num == minimum and not inclusive):
+            op = ">=" if inclusive else ">"
+            problems.append(f"{where(field)}: {s} must be {op} {minimum:g}")
+
+    if not _is_na(record.get("carbon_emission", "")):
+        for field in CARBON_DETAIL_FIELDS:
+            if field not in skip and _is_na(record.get(field, "")):
+                problems.append(
+                    f"{where(field)}: is empty, but a carbon emission factor is given")
+    return problems
+
+
+def _cell_text(cell) -> str:
+    """Cell value as text, the way pandas.read_excel(dtype=str) gave it."""
+    v = cell.value
+    if v is None:
+        return ""
+    if cell.data_type == "n" and isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return _clean(v)
+
+
 def parse_excel(path: str) -> dict[str, list[dict]]:
     """
     Read all sheets.
     Returns { sheet_name: [record_dict, ...] }
     where each record_dict has internal keys (name, unit, rate, component, ...).
 
+    Raises SorValidationError, and nothing is imported, if any cell in the
+    workbook holds a formula with no stored value or an error value (#VALUE!,
+    #NAME?, ...), or any imported value fails check_types().
+
     Metadata sheet is optional — warns if absent, silently skipped if present.
     """
+    from openpyxl import load_workbook
+    from openpyxl.utils import get_column_letter
+
+    from excel_formula_check import unresolved_cells
+
     try:
-        all_sheets: dict[str, "pd.DataFrame"] = pd.read_excel(
-            path, sheet_name=None, header=None, dtype=str
-        )
+        problems = unresolved_cells(Path(path))
+        bad_cells = {p.split(": ", 1)[0] for p in problems}   # "Sheet!F245"
+        wb = load_workbook(path, read_only=True, data_only=True)
     except Exception as exc:
-        sys.exit(f"Could not open file: {exc}")
+        raise SorValidationError(path, [f"cannot open this file: {exc}"]) from exc
 
-    sheet_names_lower = {s.strip().lower(): s for s in all_sheets}
-    if METADATA_SHEET not in sheet_names_lower:
-        print(f"  [warn] 'Metadata' sheet not found in '{Path(path).name}' - skipping metadata")
+    try:
+        sheet_names_lower = {s.strip().lower(): s for s in wb.sheetnames}
+        if METADATA_SHEET not in sheet_names_lower:
+            print(f"  [warn] 'Metadata' sheet not found in '{Path(path).name}' - skipping metadata")
 
-    result: dict[str, list[dict]] = {}
+        result: dict[str, list[dict]] = {}
 
-    for sheet_name, df in all_sheets.items():
-        # Metadata sheet: skip silently (no data rows for SOR)
-        if sheet_name.strip().lower() == METADATA_SHEET:
-            print(f"  [skip] '{sheet_name}': metadata sheet")
-            continue
+        for sheet_name in wb.sheetnames:
+            # Metadata sheet: skip silently (no data rows for SOR)
+            if sheet_name.strip().lower() == METADATA_SHEET:
+                print(f"  [skip] '{sheet_name}': metadata sheet")
+                continue
 
-        if df.empty:
-            continue
+            ws = wb[sheet_name]
+            # (excel row number, [cell, ...]); rows start at 1, columns at A
+            all_rows = [(r_no, list(cells)) for r_no, cells in
+                        enumerate(ws.iter_rows(min_row=1, min_col=1), start=1)]
+            if not all_rows:
+                continue
 
-        header_row_idx = _find_header_row(df)
-        if header_row_idx is None:
-            print(f"  [skip] '{sheet_name}': no CID# headers found")
-            continue
+            texts = [[_cell_text(c) for c in cells] for _, cells in all_rows]
+            header_row_idx = _find_header_row(texts)
+            if header_row_idx is None:
+                print(f"  [skip] '{sheet_name}': no CID# headers found")
+                continue
 
-        headers = [str(c) for c in df.iloc[header_row_idx].tolist()]
-        col_map = _build_column_map(headers)
-        data_rows = df.iloc[header_row_idx + 1:].reset_index(drop=True)
+            col_map = _build_column_map(texts[header_row_idx])
+            has_carbon_src_col = "carbon_emission_src" in col_map
 
-        has_carbon_src_col = "carbon_emission_src" in col_map
+            rows: list[dict] = []
+            for (r_no, _), raw_values in zip(all_rows[header_row_idx + 1:],
+                                             texts[header_row_idx + 1:]):
+                if all(v == "" for v in raw_values):
+                    continue  # skip blank rows
 
-        rows: list[dict] = []
-        for _, row in data_rows.iterrows():
-            raw_values = row.tolist()
+                record: dict[str, str] = {}
+                cells: dict[str, str] = {}
+                for field, col_idx in col_map.items():
+                    record[field] = raw_values[col_idx] if col_idx < len(raw_values) else ""
+                    cells[field] = f"{sheet_name}!{get_column_letter(col_idx + 1)}{r_no}"
 
-            if all(_clean(v) == "" for v in raw_values):
-                continue  # skip blank rows
+                # If CID#Carbon_Emission_Src was absent from this sheet's headers,
+                # try to recover it from the scrap_rate column - the Excel data
+                # sometimes has the source string (e.g. "IFC") shifted left by one.
+                if not has_carbon_src_col:
+                    candidate = record.get("scrap_rate", "")
+                    if candidate.lower() in KNOWN_CARBON_SRCS:
+                        record["carbon_emission_src"] = candidate
+                        record["scrap_rate"] = ""
+                        if "scrap_rate" in cells:
+                            cells["carbon_emission_src"] = cells["scrap_rate"]
 
-            record: dict[str, str] = {}
-            for field, col_idx in col_map.items():
-                raw = raw_values[col_idx] if col_idx < len(raw_values) else None
-                record[field] = _clean(raw)
+                if record.get("name", "").strip():   # rows without a name are skipped
+                    # a cell already reported as unresolved is not reported again
+                    skip = {f for f, a in cells.items() if a in bad_cells}
+                    problems.extend(check_types(record, cells, skip))
+                rows.append(record)
 
-            # If CID#Carbon_Emission_Src was absent from this sheet's headers,
-            # try to recover it from the scrap_rate column - the Excel data
-            # sometimes has the source string (e.g. "IFC") shifted left by one.
-            if not has_carbon_src_col:
-                candidate = record.get("scrap_rate", "")
-                if candidate.lower() in KNOWN_CARBON_SRCS:
-                    record["carbon_emission_src"] = candidate
-                    record["scrap_rate"] = ""
+            result[sheet_name] = rows
+            print(f"  [ok]   '{sheet_name}': {len(rows)} data rows")
+    finally:
+        wb.close()
 
-            rows.append(record)
-
-        result[sheet_name] = rows
-        print(f"  [ok]   '{sheet_name}': {len(rows)} data rows")
-
+    if problems:
+        raise SorValidationError(path, problems)
     return result
 
 
@@ -366,7 +479,10 @@ def main(xlsx_path: str, out_path: str | None = None) -> None:
     dest = Path(out_path) if out_path else src.with_suffix(".json")
 
     print(f"Parsing: {src}")
-    parsed = parse_excel(str(src))
+    try:
+        parsed = parse_excel(str(src))
+    except SorValidationError as exc:
+        sys.exit(str(exc))
 
     total_rows = sum(len(v) for v in parsed.values())
     print(f"Total data rows: {total_rows}")
