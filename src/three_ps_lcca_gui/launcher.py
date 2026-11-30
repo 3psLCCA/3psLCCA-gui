@@ -115,10 +115,20 @@ _CHAINED = ("During handling of the above exception",
 _FATAL = ("Fatal Python error", "Windows fatal exception")
 
 
-def count_errors(log_path: Path) -> int:
+_WIN_EXCEPTION = "Windows fatal exception"
+
+
+def count_errors(log_path: Path, code: int | None = None) -> int:
     """Python tracebacks and native crash dumps in the log, including ones
     the app survived. A chained exception counts once; read line by line,
-    so a huge log does not have to fit in memory."""
+    so a huge log does not have to fit in memory.
+
+    With *code* 0 (the app closed by itself), "Windows fatal exception"
+    dumps are not counted: on Windows, faulthandler prints one for every
+    error exception raised, also ones Windows or Qt catch and handle (COM's
+    0x8001010d while a window is shown), and a real one would have ended
+    the app with another code."""
+    handled = code is not None and session_ok(code)
     count, previous = 0, ""
     try:
         with open(log_path, encoding="utf-8", errors="replace") as f:
@@ -129,11 +139,85 @@ def count_errors(log_path: Path) -> int:
                 if line == TRACEBACK and not previous.startswith(_CHAINED):
                     count += 1
                 elif line.startswith(_FATAL):
-                    count += 1
+                    if not (handled and line.startswith(_WIN_EXCEPTION)):
+                        count += 1
                 previous = line
     except (OSError, MemoryError):
         pass
     return count
+
+
+# ── The same problem is asked about once ─────────────────────────────────────
+
+ANSWERED_FILE = "answered-problems.txt"   # in the log folder, one key per line
+KEEP_ANSWERED = 100
+_ADDRESS = re.compile(r"0x[0-9a-fA-F]{6,}")   # thread ids, addresses: differ per run
+
+
+def _last_error_lines(log_path: Path) -> list:
+    """The lines of the last Python traceback or faulthandler dump in the
+    log (a dump's thread ids and addresses blanked), or []."""
+    block, in_block = [], False
+    try:
+        with open(log_path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.rstrip("\r\n")
+                if line == TRACEBACK or line.startswith(_FATAL):
+                    block, in_block = [line], True
+                elif in_block and (line.startswith((" ", "\t", "Current thread", "Thread 0x",
+                                                    "Stack (most recent"))
+                                   or not line.strip()):
+                    block.append(line)
+                elif in_block:
+                    if block[0] == TRACEBACK:
+                        block.append(line)      # the "SomeError: message" line
+                    in_block = False
+    except (OSError, MemoryError):
+        return []
+    return [_ADDRESS.sub("0x?", l) for l in block if l.strip()]
+
+
+def problem_key(log_path: Path, fields: dict | None = None) -> str:
+    """What a session's problem was, so the same problem is recognised in
+    the next session's log: the app version, how it ended and its last
+    error. A new version asks again."""
+    import hashlib
+    fields = fields if fields is not None else footer_fields(log_path)
+    version = ""
+    try:
+        with open(log_path, encoding="utf-8", errors="replace") as f:
+            for _ in range(20):
+                line = f.readline()
+                if line.startswith("app version"):
+                    version = line.partition(" : ")[2].strip()
+                    break
+    except OSError:
+        pass
+    parts = [version, fields.get("status", ""), fields.get("result", "")]
+    text = "\n".join(parts + _last_error_lines(log_path))
+    return hashlib.sha1(text.encode("utf-8", "replace")).hexdigest()[:16]
+
+
+def _answered(folder: Path) -> list:
+    try:
+        return (folder / ANSWERED_FILE).read_text(encoding="utf-8").split()
+    except (OSError, ValueError):
+        return []
+
+
+def _remember_answered(log_path: Path):
+    """The user answered the question about this session's problem (report
+    it or just launch the app): do not ask about the same problem again."""
+    try:
+        folder = log_path.parent
+        keys = [k for k in _answered(folder) if k]
+        key = problem_key(log_path)
+        if key in keys:
+            return
+        keys = (keys + [key])[-KEEP_ANSWERED:]
+        (folder / ANSWERED_FILE).write_text("\n".join(keys) + "\n", encoding="utf-8")
+    except Exception:
+        pass
 
 
 def summary(code: int, errors: int, log_path: Path) -> str:
@@ -613,7 +697,7 @@ def run_session(cmd, folder: Path) -> tuple[int, Path]:
                 return
             finished.append(code)
             try:
-                errors = count_errors(log_path)
+                errors = count_errors(log_path, code)
                 with _open_append(log_path) as f:
                     f.write(_footer(code, time.monotonic() - start, errors).encode("utf-8"))
             except Exception:
@@ -851,9 +935,12 @@ def _open_reporter(log_path: Path, status: str | None = None, result: str | None
                                     env=env, cwd=str(log_path.parent))
         except Exception:
             return False
-        if _wait_ready(proc, REPORTER_READY_SECONDS):
+        word = _wait_ready(proc, REPORTER_READY_SECONDS)
+        if word:
             _reporters.append(proc)
             _mark_offered(log_path)
+            if ask and word in ("ready", "declined"):   # the user answered
+                _remember_answered(log_path)
             return True
         if proc.poll() is None:
             proc.kill()
@@ -903,7 +990,7 @@ def report(code: int, log_path: Path):
     footer, so the console and the log agree."""
     errors = _footer_errors(log_path)
     if errors is None:
-        errors = count_errors(log_path)
+        errors = count_errors(log_path, code)
     _notify(code, summary(code, errors, log_path), log_path.parent, log_path)
 
 
@@ -951,12 +1038,15 @@ def delete_clean_logs(folder: Path) -> list:
 
 def last_unclean_session(folder: Path):
     """The last finished session's log when it did not close cleanly and
-    the user has not been asked about it yet; otherwise None."""
+    the user has not been asked about it, or about the same problem in an
+    earlier session; otherwise None."""
     finished = [(p, f) for p in folder.glob("session-*.log") if (f := footer_fields(p))]
     if not finished:
         return None
     path, fields = max(finished, key=lambda pf: (_mtime(pf[0]), pf[0].name))
     if closed_cleanly(fields) or OFFERED in fields:
+        return None
+    if problem_key(path, fields) in _answered(folder):
         return None
     return path
 
