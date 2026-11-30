@@ -1073,16 +1073,68 @@ def check_last_session(folder: Path):
         pass
 
 
+FONT_RETRY_SECONDS = 60     # a crash this soon after start counts as a start-up crash
+START_ATTEMPTS = 2          # app starts at most this often; then the reporter opens
+FONT_CACHE_CLEARED = "font cache cleared"   # a line after the footer
+
+
+def _font_cache() -> Path:
+    """The user's fontconfig cache: $XDG_CACHE_HOME/fontconfig, by default
+    ~/.cache/fontconfig."""
+    return platformdirs.user_cache_path() / "fontconfig"
+
+
+def _clear_font_cache(code: int | None, seconds: float) -> Path | None:
+    """Linux only. A crash at start-up is most often a font cache written by
+    the buggy fontconfig 2.18.0/2.18.1 (any conda program can have written
+    it, and every fontconfig version that reads it crashes in Qt). Delete
+    that cache, so the next start rebuilds it. Returns the deleted folder,
+    or None when the app should not be started again."""
+    if not sys.platform.startswith("linux") or _ENDING.is_set():
+        return None
+    if code not in (-11, -7) or seconds > FONT_RETRY_SECONDS:   # SIGSEGV, SIGBUS on Linux
+        return None
+    cache = _font_cache()
+    if not cache.is_dir():
+        return None
+    shutil.rmtree(cache, ignore_errors=True)
+    return None if cache.exists() else cache
+
+
+def _mark_font_cache_cleared(log_path: Path, cache: Path):
+    try:
+        with _open_append(log_path) as f:
+            f.write(f"{FONT_CACHE_CLEARED} : {cache}, app started again\n".encode("utf-8"))
+    except Exception:
+        pass
+
+
 def main() -> int:
     _quiet_crash_dialogs()
     cmd = app_command(sys.argv[1:])
     try:
         folder = log_dir()
         check_last_session(folder)
-        code, log = run_session(cmd, folder)
+        for attempt in range(1, START_ATTEMPTS + 1):
+            start = time.monotonic()
+            code, log = run_session(cmd, folder)
+            if attempt == START_ATTEMPTS:
+                break
+            cache = _clear_font_cache(code, time.monotonic() - start)
+            if cache is None:
+                break
+            # the crashed session's log is kept; log names have one-second
+            # steps, so wait for the next second
+            _mark_font_cache_cleared(log, cache)
+            time.sleep(1.1)
     except Exception:
         # No writable log: still start the app, just without a log.
-        code = run_unlogged(cmd)
+        for attempt in range(1, START_ATTEMPTS + 1):
+            start = time.monotonic()
+            code = run_unlogged(cmd)
+            if attempt == START_ATTEMPTS or _clear_font_cache(
+                    code, time.monotonic() - start) is None:
+                break
         if not session_ok(code):
             _notify(code, f"3PS LCCA {describe_exit(code)}.\n"
                           "No log could be saved for this session.", None)
