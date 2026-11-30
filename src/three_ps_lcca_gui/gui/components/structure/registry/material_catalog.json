@@ -127,6 +127,64 @@
       "md5": "0942e7e8d1f6480210359cc8df54f2de"
     }
   },
+  "INDIA/Assam/PWRD SOR 2020-21": {
+    "db_key": "INDIA/Assam/PWRD SOR 2020-21",
+    "path": [
+      "material_database",
+      "INDIA",
+      "Assam",
+      "PWRD SOR 2020-21.json"
+    ],
+    "country": "INDIA",
+    "region": "Assam",
+    "status": "OK",
+    "record_count": 4,
+    "sheets": [
+      "Foundation",
+      "Miscellaneous",
+      "Sub Structure",
+      "Super Structure"
+    ],
+    "components": [
+      "Dismantling",
+      "Drainage",
+      "Earthwork",
+      "Foundation",
+      "Materials",
+      "Protection Works",
+      "Road Works",
+      "Site Clearance",
+      "Substructure",
+      "Superstructure",
+      "Transportation"
+    ],
+    "component_map": {
+      "Foundation": [
+        "Foundation"
+      ],
+      "Sub Structure": [
+        "Substructure"
+      ],
+      "Super Structure": [
+        "Superstructure"
+      ],
+      "Miscellaneous": [
+        "Dismantling",
+        "Drainage",
+        "Earthwork",
+        "Materials",
+        "Protection Works",
+        "Road Works",
+        "Site Clearance",
+        "Transportation"
+      ]
+    },
+    "file_meta": {
+      "size_bytes": 810719,
+      "last_modified": "2026-11-30T15:07:48.234728",
+      "md5": "72bba11f3bdd78764a1038a69d7111df"
+    }
+  },
   "INDIA/Bihar/RCD SOR 2025": {
     "db_key": "INDIA/Bihar/RCD SOR 2025",
     "path": [
@@ -350,6 +408,72 @@
       "size_bytes": 310507,
       "last_modified": "2026-11-30T14:39:06.307540",
       "md5": "0043b152c7586cda98e509c9f3d60c00"
+    }
+  },
+  "INDIA/Delhi/CPWD SOR 2023": {
+    "db_key": "INDIA/Delhi/CPWD SOR 2023",
+    "path": [
+      "material_database",
+      "INDIA",
+      "Delhi",
+      "CPWD SOR 2023.json"
+    ],
+    "country": "INDIA",
+    "region": "Delhi",
+    "status": "OK",
+    "record_count": 4,
+    "sheets": [
+      "Foundation",
+      "Miscellaneous",
+      "Sub Structure",
+      "Super Structure"
+    ],
+    "components": [
+      "CrashBarrier",
+      "Deck Slab",
+      "Excavation",
+      "ExpansionJoint",
+      "Foundation",
+      "Foundation Concrete",
+      "Girder",
+      "Miscellaneous",
+      "Pier",
+      "Pile",
+      "Pile cap",
+      "Railing",
+      "Substructure",
+      "Superstructure",
+      "Well Foundation"
+    ],
+    "component_map": {
+      "Foundation": [
+        "Excavation",
+        "Foundation",
+        "Foundation Concrete",
+        "Pile",
+        "Pile cap",
+        "Well Foundation"
+      ],
+      "Sub Structure": [
+        "Pier",
+        "Substructure"
+      ],
+      "Super Structure": [
+        "Deck Slab",
+        "Girder",
+        "Superstructure"
+      ],
+      "Miscellaneous": [
+        "CrashBarrier",
+        "ExpansionJoint",
+        "Miscellaneous",
+        "Railing"
+      ]
+    },
+    "file_meta": {
+      "size_bytes": 621682,
+      "last_modified": "2026-11-30T15:07:49.008765",
+      "md5": "bb79c6aedf6097e6cb5908d5ad20f95f"
     }
   },
   "INDIA/Goa/PWD SOR 2023": {
@@ -970,6 +1094,114 @@
       "md5": "b83b83da3c0815b9e2df181ef27bbc96"
     }
   },
+  "INDIA/Ladakh/PWD SOR 2024": {
+    "db_key": "INDIA/Ladakh/PWD SOR 2024",
+    "path": [
+      "material_database",
+      "INDIA",
+      "Ladakh",
+      "PWD SOR 2024.json"
+    ],
+    "country": "INDIA",
+    "region": "Ladakh",
+    "status": "OK",
+    "record_count": 4,
+    "sheets": [
+      "Foundation",
+      "Miscellaneous",
+      "Sub Structure",
+      "Super Structure"
+    ],
+    "components": [
+      "Bearing Repair",
+      "Bearing Replacement",
+      "Bearings",
+      "Brick Masonry",
+      "Bridge Deck Repair",
+      "Bridge Repair",
+      "Cement Mortar",
+      "Crack Prevention Course",
+      "Cross Bracings",
+      "Deck Slab",
+      "Diaphragm",
+      "Drainage Clearance",
+      "Earthen Shoulder Maintenance",
+      "Earthwork Restoration",
+      "Excavation",
+      "Girder",
+      "Joint Repair",
+      "Joint Replacement",
+      "Landslide Clearance",
+      "Open Foundation Concrete",
+      "Pavement Crack Sealing",
+      "Pavement Surface Dressing",
+      "Pier",
+      "Pier / Pedestal",
+      "Pile",
+      "Pile Cap",
+      "Pothole Repair",
+      "Reinforcement in Foundation",
+      "Sand Filling",
+      "Snow Clearance",
+      "Steel Liner",
+      "Stone Masonry",
+      "Surface Treatment",
+      "Well Foundation",
+      "Well Foundation Concrete",
+      "Well Sinking"
+    ],
+    "component_map": {
+      "Foundation": [
+        "Brick Masonry",
+        "Cement Mortar",
+        "Excavation",
+        "Open Foundation Concrete",
+        "Pile",
+        "Pile Cap",
+        "Reinforcement in Foundation",
+        "Sand Filling",
+        "Steel Liner",
+        "Stone Masonry",
+        "Well Foundation",
+        "Well Foundation Concrete",
+        "Well Sinking"
+      ],
+      "Sub Structure": [
+        "Bearings",
+        "Pier",
+        "Pier / Pedestal"
+      ],
+      "Super Structure": [
+        "Cross Bracings",
+        "Deck Slab",
+        "Diaphragm",
+        "Girder"
+      ],
+      "Miscellaneous": [
+        "Bearing Repair",
+        "Bearing Replacement",
+        "Bridge Deck Repair",
+        "Bridge Repair",
+        "Crack Prevention Course",
+        "Drainage Clearance",
+        "Earthen Shoulder Maintenance",
+        "Earthwork Restoration",
+        "Joint Repair",
+        "Joint Replacement",
+        "Landslide Clearance",
+        "Pavement Crack Sealing",
+        "Pavement Surface Dressing",
+        "Pothole Repair",
+        "Snow Clearance",
+        "Surface Treatment"
+      ]
+    },
+    "file_meta": {
+      "size_bytes": 640213,
+      "last_modified": "2026-11-30T15:07:49.500454",
+      "md5": "28d4fe54b9257eb34f16bc113f1a6054"
+    }
+  },
   "INDIA/Madhya_Pradesh/MPPWD SOR 2025": {
     "db_key": "INDIA/Madhya_Pradesh/MPPWD SOR 2025",
     "path": [
@@ -1365,6 +1597,50 @@
       "md5": "d6570680d1b71677404001a0f8a99448"
     }
   },
+  "INDIA/Puducherry/PWD SOR 2024-25": {
+    "db_key": "INDIA/Puducherry/PWD SOR 2024-25",
+    "path": [
+      "material_database",
+      "INDIA",
+      "Puducherry",
+      "PWD SOR 2024-25.json"
+    ],
+    "country": "INDIA",
+    "region": "Puducherry",
+    "status": "OK",
+    "record_count": 4,
+    "sheets": [
+      "Foundation",
+      "Miscellaneous",
+      "Sub Structure",
+      "Super Structure"
+    ],
+    "components": [
+      "Foundation",
+      "Miscellenous",
+      "Substructure",
+      "Superstructure"
+    ],
+    "component_map": {
+      "Foundation": [
+        "Foundation"
+      ],
+      "Sub Structure": [
+        "Substructure"
+      ],
+      "Super Structure": [
+        "Superstructure"
+      ],
+      "Miscellaneous": [
+        "Miscellenous"
+      ]
+    },
+    "file_meta": {
+      "size_bytes": 249842,
+      "last_modified": "2026-11-30T15:07:49.887166",
+      "md5": "55a6a325e58c993b6672a28b7b49f8ec"
+    }
+  },
   "INDIA/Punjab/PWD CSR 2020": {
     "db_key": "INDIA/Punjab/PWD CSR 2020",
     "path": [
@@ -1638,6 +1914,74 @@
       "size_bytes": 345261,
       "last_modified": "2026-11-30T14:39:52.108002",
       "md5": "a8ee2f35dede6603aade5387d8b8d713"
+    }
+  },
+  "INDIA/Telangana/CSOR 2025-26": {
+    "db_key": "INDIA/Telangana/CSOR 2025-26",
+    "path": [
+      "material_database",
+      "INDIA",
+      "Telangana",
+      "CSOR 2025-26.json"
+    ],
+    "country": "INDIA",
+    "region": "Telangana",
+    "status": "OK",
+    "record_count": 4,
+    "sheets": [
+      "Foundation",
+      "Miscellaneous",
+      "Sub Structure",
+      "Super Structure"
+    ],
+    "components": [
+      "Bearings",
+      "CrashBarrier",
+      "Deck Slab",
+      "Excavation",
+      "ExpansionJoint",
+      "Foundation",
+      "Girder",
+      "Miscellaneous",
+      "Pier",
+      "Pier / Abutment",
+      "Pier / Pedestal",
+      "Pier Cap",
+      "Pile",
+      "Pile Cap",
+      "Railing",
+      "Well Foundation"
+    ],
+    "component_map": {
+      "Foundation": [
+        "Excavation",
+        "Foundation",
+        "Pile",
+        "Pile Cap",
+        "Well Foundation"
+      ],
+      "Sub Structure": [
+        "Bearings",
+        "Pier",
+        "Pier / Abutment",
+        "Pier / Pedestal",
+        "Pier Cap"
+      ],
+      "Super Structure": [
+        "Deck Slab",
+        "Girder"
+      ],
+      "Miscellaneous": [
+        "CrashBarrier",
+        "ExpansionJoint",
+        "Miscellaneous",
+        "Railing"
+      ]
+    },
+    "file_meta": {
+      "size_bytes": 632190,
+      "last_modified": "2026-11-30T15:07:51.059887",
+      "md5": "b8bb381de81d01294682ff357298d68b"
     }
   },
   "INDIA/Tripura/PWD SOR 2023": {
@@ -6604,14 +6948,149 @@
       "md5": "7fbcae4fe723fcf05f203e2b51366cc1"
     }
   },
+  "INDIA/West_Bengal/PWD SOR 2018": {
+    "db_key": "INDIA/West_Bengal/PWD SOR 2018",
+    "path": [
+      "material_database",
+      "INDIA",
+      "West_Bengal",
+      "PWD SOR 2018.json"
+    ],
+    "country": "INDIA",
+    "region": "West_Bengal",
+    "status": "OK",
+    "record_count": 4,
+    "sheets": [
+      "Foundation",
+      "Miscellaneous",
+      "Sub Structure",
+      "Super Structure"
+    ],
+    "components": [
+      "Bearings",
+      "Boring",
+      "Bridge Repair",
+      "Clearing & Grubbing",
+      "Compaction",
+      "Deck Slab",
+      "Dismantling Brickwork",
+      "Dismantling CC Pavement",
+      "Dismantling Fencing",
+      "Dismantling Guard Rails",
+      "Dismantling Kerb Channels",
+      "Dismantling Kerb Stones",
+      "Dismantling Masonry",
+      "Dismantling Pavement",
+      "Dismantling Steelwork",
+      "Dismantling Stones",
+      "Dismantling Structures",
+      "Dismantling Water Pipe",
+      "Dismantling Woodwork",
+      "Drainage",
+      "Earthwork",
+      "Embankment",
+      "Erosion Control",
+      "Excavation",
+      "Filling",
+      "Foundation Concrete",
+      "Foundation reinforcement",
+      "Girder",
+      "Lab Testing",
+      "Maintenance",
+      "Material Testing",
+      "Pier/Pier Cap/Pedestal",
+      "Pile",
+      "Pile cap",
+      "Pile test",
+      "Removal Sewer Pipe",
+      "Removal Utility Poles",
+      "Removing Hume Pipes",
+      "Road Maintenance",
+      "Scraping Bricks",
+      "Scraping Plaster",
+      "Scraping Stone",
+      "Shear connectors",
+      "Site Clearance",
+      "Soil Investigation",
+      "Subgrade",
+      "Temporary works",
+      "Wearing course",
+      "Well foundation"
+    ],
+    "component_map": {
+      "Foundation": [
+        "Boring",
+        "Excavation",
+        "Filling",
+        "Foundation Concrete",
+        "Foundation reinforcement",
+        "Pile",
+        "Pile cap",
+        "Pile test",
+        "Temporary works",
+        "Well foundation"
+      ],
+      "Sub Structure": [
+        "Bearings",
+        "Pier/Pier Cap/Pedestal"
+      ],
+      "Super Structure": [
+        "Deck Slab",
+        "Girder",
+        "Shear connectors",
+        "Wearing course"
+      ],
+      "Miscellaneous": [
+        "Bridge Repair",
+        "Clearing & Grubbing",
+        "Compaction",
+        "Dismantling Brickwork",
+        "Dismantling CC Pavement",
+        "Dismantling Fencing",
+        "Dismantling Guard Rails",
+        "Dismantling Kerb Channels",
+        "Dismantling Kerb Stones",
+        "Dismantling Masonry",
+        "Dismantling Pavement",
+        "Dismantling Steelwork",
+        "Dismantling Stones",
+        "Dismantling Structures",
+        "Dismantling Water Pipe",
+        "Dismantling Woodwork",
+        "Drainage",
+        "Earthwork",
+        "Embankment",
+        "Erosion Control",
+        "Excavation",
+        "Lab Testing",
+        "Maintenance",
+        "Material Testing",
+        "Removal Sewer Pipe",
+        "Removal Utility Poles",
+        "Removing Hume Pipes",
+        "Road Maintenance",
+        "Scraping Bricks",
+        "Scraping Plaster",
+        "Scraping Stone",
+        "Site Clearance",
+        "Soil Investigation",
+        "Subgrade"
+      ]
+    },
+    "file_meta": {
+      "size_bytes": 1480910,
+      "last_modified": "2026-11-30T15:07:52.403641",
+      "md5": "5556b8e0ecbd8ab171569f4e03eee456"
+    }
+  },
   "_meta": {
     "schema_version": 3,
-    "built_at": "2026-11-30T14:40:45.906289",
+    "built_at": "2026-11-30T15:08:08.381791",
     "root": [
       "material_database"
     ],
-    "total_files": 120,
-    "ok": 120,
+    "total_files": 126,
+    "ok": 126,
     "failed": 0
   }
 }

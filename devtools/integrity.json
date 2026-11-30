@@ -10,9 +10,9 @@
       "regen_at": "2026-07-15T20:34:51.909267"
     },
     "gui/components/structure/registry/material_catalog.json": {
-      "md5": "a36f6a4a491c0c86407b4205555d7c55",
-      "size_bytes": 153969,
-      "regen_at": "2026-11-30T14:40:46.066087"
+      "md5": "3ab122571e01827ae8e81ea09139f7d6",
+      "size_bytes": 165365,
+      "regen_at": "2026-11-30T15:08:08.539032"
     },
     "data/wpi_db.json": {
       "md5": "71723a5c1ceff85418c80879e18028e2",
