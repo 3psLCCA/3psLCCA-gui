@@ -1,19 +1,18 @@
-$AppName = "threePSLCCA"
+param(
+    [string]$InstallDir
+)
 
-# If user is admin?
-$currentUser = [Security.Principal.WindowsIdentity]::GetCurrent()
-$principal = New-Object Security.Principal.WindowsPrincipal($currentUser)
-$isAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if ($isAdmin) {
-    $StartMenuDir = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\$AppName"
-    $DesktopPath = Join-Path $env:Public "Desktop"
-    $UninstallKey = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$AppName"
-}else {
+$AppName = "3psLCCA"   # shortcut name; must match create_shortcuts.ps1
+
+# Same rule as create_shortcuts.ps1: .nonadmin marks a "Just Me" install.
+if (Test-Path (Join-Path $InstallDir ".nonadmin")) {
     $StartMenuDir = Join-Path $env:AppData "Microsoft\Windows\Start Menu\Programs\$AppName"
     $DesktopPath = [Environment]::GetFolderPath("Desktop")
-    $UninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$AppName"
+} else {
+    $StartMenuDir = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\$AppName"
+    $DesktopPath = Join-Path $env:Public "Desktop"
 }
 
+# Missing shortcuts are fine; they may have been deleted by the user.
 Remove-Item "$StartMenuDir" -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item "$DesktopPath\$AppName.lnk" -Force -ErrorAction SilentlyContinue
-Remove-Item $UninstallKey -Recurse -Force -ErrorAction SilentlyContinue

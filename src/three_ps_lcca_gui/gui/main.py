@@ -266,7 +266,7 @@ def main():
 
     app = QApplication(sys.argv)
     _watch_for_hangs(app)
-    app.setApplicationName("OS Bridge LCCA")
+    app.setApplicationName("3psLCCA")
     app.setOrganizationName("OSBridge")
 
     # Set Window Icon
