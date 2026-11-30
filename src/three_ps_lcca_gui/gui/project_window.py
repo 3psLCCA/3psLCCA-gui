@@ -62,6 +62,7 @@ from three_ps_lcca_gui.gui.components.rollback_dialog import RollbackDialog
 from three_ps_lcca_gui.gui.components.blob_manager import BlobManagerDialog
 from three_ps_lcca_gui.gui.components.checkpoint_dialog import SaveCheckpointDialog, CheckpointManagerDialog
 from three_ps_lcca_gui.gui._CONFIG import DEV_MODE, FLUSH_MODE
+from three_ps_lcca_gui.launcher import report_running_session
 try:
     from three_ps_lcca_gui.gui._CONFIG import COMPARISON_MODE
 except ImportError:
@@ -628,6 +629,12 @@ class ProjectWindow(QMainWindow):
         self.menuHelp.addAction(action_glossary)
 
         self.menuHelp.addSeparator()
+
+        # Works while a calculation is loading (it runs in its own thread):
+        # opens the report window on this session's log.
+        action_report = QAction("Report a Problem", self)
+        action_report.triggered.connect(self._report_issue)
+        self.menuHelp.addAction(action_report)
 
         action_contact = QAction("Contact Us", self)
         action_contact.triggered.connect(
@@ -1370,6 +1377,13 @@ class ProjectWindow(QMainWindow):
             )
         except Exception as e:
             QMessageBox.warning(self, "Export Failed", str(e))
+
+    def _report_issue(self):
+        if not report_running_session():
+            QMessageBox.information(
+                self, "Report a Problem",
+                "The report window could not be opened.\n"
+                "Please email contact-osdag@fossee.in and describe the problem.")
 
     def _show_project_info(self):
         if not self.project_id:
