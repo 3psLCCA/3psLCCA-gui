@@ -29,8 +29,8 @@ from PySide6.QtWidgets import (
     QWidget,
     QStyle,
 )
-from PySide6.QtCore import Qt, Signal, QThread, QSize, QRect, QStandardPaths, QTimer, QVariantAnimation, QEasingCurve
-from PySide6.QtGui import QPainter, QColor
+from PySide6.QtCore import Qt, Signal, QThread, QSize, QRect, QStandardPaths, QTimer, QVariantAnimation, QEasingCurve, QUrl
+from PySide6.QtGui import QPainter, QColor, QDesktopServices
 
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
 from three_ps_lcca_gui.gui.theme import (
@@ -608,7 +608,7 @@ class ReportSectionDialog(QDialog):
         )
         # Attempt to open the PDF
         if os.path.exists(pdf_path):
-            os.startfile(pdf_path)
+            QDesktopServices.openUrl(QUrl.fromLocalFile(pdf_path))
         self.accept()
 
     def _on_pdf_error(self, error_msg: str, tex_path: str):
