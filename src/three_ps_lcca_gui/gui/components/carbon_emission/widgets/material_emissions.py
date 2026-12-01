@@ -125,6 +125,69 @@ def is_carbon_valid(item) -> bool:
         return False
 
 
+def _num(raw):
+    """Float value of a stored field, or None when blank or not a number."""
+    if raw in _NA:
+        return None
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _item_name(v: dict) -> str:
+    return (v.get("material_name") or "").strip() or "(unnamed material)"
+
+
+def _names(names: list, limit: int = 3) -> str:
+    """'A', 'A, B', or 'A, B, C and 2 more' for warning text."""
+    if len(names) <= limit:
+        return ", ".join(names)
+    return f"{', '.join(names[:limit])} and {len(names) - limit} more"
+
+
+def _excluded(names: list) -> str:
+    return "it is excluded from the calculation" if len(names) == 1 else "these are excluded from the calculation"
+
+
+def _issues(result: dict) -> dict:
+    """Material names grouped by what is wrong with them, from _compute()."""
+    iss = {k: [] for k in ("ef_missing", "cf_bad", "no_unit", "mismatch", "manual",
+                           "zero", "neg_ef", "neg_qty")}
+    # Excluded items, by what actually keeps them out
+    for _cat, _ci, _cn, _idx, item, reason, _an in result["excluded_items"]:
+        v = item.get("values", {})
+        name = _item_name(v)
+        if reason == REASON_INCOMPLETE:
+            cf = _num(v.get("conversion_factor"))
+            if cf is not None and cf <= 0:
+                iss["cf_bad"].append(name)
+            if not _num(v.get("carbon_emission")):
+                iss["ef_missing"].append(name)
+        elif reason == REASON_SUSPICIOUS:
+            cu = v.get("carbon_unit") or ""
+            if "/" not in cu or not cu.split("/")[-1].strip():
+                iss["no_unit"].append(name)
+            else:
+                iss["mismatch"].append(name)
+        else:
+            iss["manual"].append(name)
+    # Included items whose numbers look wrong
+    for _cat, _ci, _cn, _idx, item, carbon, _an in result["included_items"]:
+        v = item.get("values", {})
+        name = _item_name(v)
+        if (_num(v.get("carbon_emission")) or 0) < 0:
+            iss["neg_ef"].append(name)
+        qty = _num(v.get("quantity"))
+        if qty is not None and qty < 0:
+            iss["neg_qty"].append(name)
+        if carbon == 0:
+            iss["zero"].append(name)
+    iss["all_manual"] = (result["total_count"] > 0 and not result["included_items"]
+                         and len(iss["manual"]) == result["total_count"])
+    return iss
+
+
 def calc_carbon(item: dict) -> float:
     """Carbon = quantity × conversion_factor × carbon_emission"""
     v = item.get("values", {})
@@ -821,31 +884,59 @@ class MaterialEmissions(QWidget):
 
         if result["total_count"] == 0:
             warnings.append(
-                "No materials are available for emission calculations \u2014 add material entries in the Construction Works Data section first"
+                "No materials are available for emission calculations - "
+                "add material entries in the Construction Works Data section first"
             )
-        elif result["total_carbon"] == 0.0:
-            warnings.append(
-                f"Total material carbon emission is 0 kgCO\u2082e \u2014 "
-                f"{result['included_count']} of {result['total_count']} materials are included but no positive carbon values were found; check emission factors and material quantities"
-            )
+            return {"errors": [], "warnings": warnings}
 
-        missing = sum(
-            1 for *_, reason, _ in result["excluded_items"] if reason == REASON_INCOMPLETE
-        )
-        suspicious = sum(
-            1
-            for *_, reason, _ in result["excluded_items"]
-            if reason == REASON_SUSPICIOUS
-        )
-        if missing:
+        iss = _issues(result)
+        ef_missing, cf_bad, no_unit, mismatch = iss["ef_missing"], iss["cf_bad"], iss["no_unit"], iss["mismatch"]
+        zero, neg_ef, neg_qty = iss["zero"], iss["neg_ef"], iss["neg_qty"]
+
+        if iss["all_manual"]:
+            n = result["total_count"]
             warnings.append(
-                f"{missing} material item{'s' if missing != 1 else ''} excluded from carbon calculations - "
-                f"emission factor data is missing or not assigned; set the emission factor in the Construction Works Data section"
+                f"All {n} material{'s are' if n != 1 else ' is'} excluded from the calculation, "
+                "so material emission is 0 kgCO\u2082e - please verify"
             )
-        if suspicious:
+        if ef_missing:
             warnings.append(
-                f"{suspicious} material item{'s' if suspicious != 1 else ''} excluded - "
-                f"the unit conversion factor is flagged as suspicious and has not been confirmed; review and confirm the conversion factor in the material entry"
+                f"Emission factor is missing or 0 for {_names(ef_missing)} - "
+                f"{_excluded(ef_missing)}; set it with the Edit button"
+            )
+        if cf_bad:
+            warnings.append(
+                f"Conversion factor is 0 or negative for {_names(cf_bad)} - "
+                f"{_excluded(cf_bad)}; set it with the Edit button"
+            )
+        if no_unit:
+            warnings.append(
+                f"Carbon unit is missing for {_names(no_unit)} - "
+                f"{_excluded(no_unit)}; set it with the Edit button"
+            )
+        if mismatch:
+            warnings.append(
+                f"Conversion factor does not match the material unit and the emission factor unit "
+                f"for {_names(mismatch)} - {_excluded(mismatch)} until it is checked with the Edit button"
+            )
+        if zero:
+            warnings.append(
+                f"{_names(zero)} add{'s' if len(zero) == 1 else ''} 0 kgCO\u2082e - "
+                "quantity is 0 or not a number; please verify it in the Construction Works Data section"
+            )
+        if neg_ef:
+            warnings.append(
+                f"Emission factor is negative for {_names(neg_ef)} - please verify the value"
+            )
+        if neg_qty:
+            warnings.append(
+                f"Quantity is negative for {_names(neg_qty)} - "
+                "please verify it in the Construction Works Data section"
+            )
+        if result["total_carbon"] < 0:
+            warnings.append(
+                f"Total material emission is negative ({fmt_comma(result['total_carbon'])} kgCO\u2082e) "
+                "- please verify the values"
             )
 
         return {"errors": [], "warnings": warnings}

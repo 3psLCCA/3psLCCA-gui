@@ -235,7 +235,7 @@ def analyze_conversion_sympy(
       0. CF ≤ 0                  → always suspicious.
       1. Same unit code          → CF should be 1; flag if not.
       2. Same dimension, diff unit → expected CF = mat_si/denom_si; flag if >1% off.
-      3. Material is Mass        → kg_factor = mat_si; not suspicious on its own.
+      3. Material is Mass        → kg_factor = mat_si; flag if CF = 1 (placeholder).
       4. Denominator is Mass     → CF converts qty → mass; flag if CF = 1 (placeholder).
       5. Different non-mass dims → flag only if CF = 1 (likely placeholder).
       6. Unknown units           → string-equality fallback.
@@ -308,10 +308,17 @@ def analyze_conversion_sympy(
         return res
 
     # ── Case 3: material is mass (kg, tonne, …) ───────────────────────────────
+    # The factor is per a non-mass unit here (same dimension was Case 2), so
+    # CF converts mass → that unit; CF=1 is a placeholder, as in Cases 4 and 5.
     if mat_dim == "Mass":
+        suspicious = abs(cf - 1.0) < 1e-6
         res.update(
             kg_factor=mat_si,
-            comment=f"Material already in mass; kg_factor={mat_si:g}.",
+            is_suspicious=suspicious,
+            comment=(
+                f"Material already in mass; kg_factor={mat_si:g}."
+                + (f" CF=1 from Mass to {denom_dim} may be a placeholder." if suspicious else "")
+            ),
         )
         return res
 
