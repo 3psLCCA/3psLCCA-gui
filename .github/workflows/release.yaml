@@ -11,7 +11,7 @@ permissions:
   contents: write
   
 jobs:
-  build-and-publish-conda:
+  build-and-release:
 
     strategy:
       fail-fast: false
@@ -208,76 +208,6 @@ jobs:
 
         echo "[SUCCESS] Build artifacts found:"
         ls -lh dist/$SUBDIR/
-    
-    - name: Publish to Anaconda Cloud
-      
-      if: success()
-      env:
-        ANACONDA_TOKEN: ${{ secrets.ANACONDA_TOKEN }}
-      run: |
-        set -e
-
-        if [ -z "$ANACONDA_TOKEN" ]; then
-          echo "[ERROR] ERROR: ANACONDA_TOKEN secret not set"
-          exit 1
-        fi
-
-        SUBDIR="${{ matrix.subdir }}"
-
-        echo "Uploading packages from dist/$SUBDIR"
-
-        if ls "dist/$SUBDIR"/* >/dev/null 2>&1; then
-
-          echo "Files to upload:"
-          ls -lh "dist/$SUBDIR"
-
-          if ls dist/$SUBDIR/*.conda >/dev/null 2>&1; then
-            anaconda -t "$ANACONDA_TOKEN" upload \
-              dist/$SUBDIR/*.conda \
-              --force
-          fi
-
-          if ls dist/$SUBDIR/*.tar.bz2 >/dev/null 2>&1; then
-            anaconda -t "$ANACONDA_TOKEN" upload \
-              dist/$SUBDIR/*.tar.bz2 \
-              --force
-          fi
-
-          echo "[SUCCESS] Upload successful"
-
-        else
-          echo "[ERROR] No packages found in dist/$SUBDIR"
-          exit 1
-        fi
-    
-    - name: Wait for Anaconda indexing
-      run: |
-        VERSION="${{ env.VERSION }}"
-        MAX_ATTEMPTS=20
-        ATTEMPT=1
-
-        until conda search swas02::three-ps-lcca-gui=$VERSION; do
-          if [ $ATTEMPT -ge $MAX_ATTEMPTS ]; then
-            echo "Package not indexed after 10 minutes"
-            exit 1
-          fi
-
-          echo "Waiting for package indexing..."
-          sleep 30
-          ATTEMPT=$((ATTEMPT+1))
-        done
-        
-    
-    - name: Upload build artifacts to GitHub
-      uses: actions/upload-artifact@v4
-      if: always()  # Upload even if publish fails
-      with:
-        name: conda-packages-${{ matrix.subdir }}-${{ env.VERSION }}
-        path: |
-          dist/${{ matrix.subdir }}/*.conda
-          dist/${{ matrix.subdir }}/*.tar.bz2
-        retention-days: 1
-      continue-on-error: true
 
     - name: Test in clean environment
       
@@ -285,10 +215,12 @@ jobs:
       run: |
         VERSION="${{ env.VERSION }}"
         set -e
-        echo "=== Testing in clean conda environment ==="
+        echo "=== Testing in clean conda environment (local dist) ==="
+        DIST_DIR=$(pwd -W 2>/dev/null || pwd)/dist
+        LOCAL_CHANNEL="file:///${DIST_DIR#/}"
         
-        # Create test environment
-        conda create -n test-env -c swas02 "swas02::three-ps-lcca-gui=$VERSION" -y
+        # Create test environment from the locally built package
+        conda create -n test-env -c "$LOCAL_CHANNEL" -c conda-forge -c osdag -c zehen-249 -c swas02 "three-ps-lcca-gui==$VERSION" -y
         conda activate test-env
         
         echo "[SUCCESS] Installation successful"
@@ -341,276 +273,144 @@ jobs:
 
 
         echo "[SUCCESS] Command-line tools found"
-        
 
-  publish-installer:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            subdir: linux-64
+    # Publish only after the clean-environment test passed, so a broken
+    # build never overwrites the package on Anaconda (upload uses --force).
+    - name: Publish to Anaconda Cloud
 
-          - os: windows-latest
-            subdir: win-64
+      if: success()
+      env:
+        ANACONDA_TOKEN: ${{ secrets.ANACONDA_TOKEN }}
+      run: |
+        set -e
 
-          # - os: macos-13
-          #   subdir: osx-64
+        if [ -z "$ANACONDA_TOKEN" ]; then
+          echo "[ERROR] ERROR: ANACONDA_TOKEN secret not set"
+          exit 1
+        fi
 
-          # - os: macos-14
-          #   subdir: osx-arm64 
+        SUBDIR="${{ matrix.subdir }}"
 
-    runs-on: ${{ matrix.os }}
-    needs: build-and-publish-conda
-    
-    defaults:
-      run:
-        shell: bash -l {0}
+        echo "Uploading packages from dist/$SUBDIR"
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-        continue-on-error: false
-  
-      - name: Set up Conda
-        uses: conda-incubator/setup-miniconda@v3
-        with:
-          miniforge-version: "latest"
-          channels: conda-forge,osdag,zehen-249,swas02
-          channel-priority: false
+        if ls "dist/$SUBDIR"/* >/dev/null 2>&1; then
 
-      - name: Install conda-constructor 
-        
-        run: |
-          set -e  # Exit on any error
-          echo "Installing conda-constructor..."
-          # nsis >= 3.11: CVE-2025-43715 fix; Windows only (no Linux package)
-          NSIS=""
-          if [ "$RUNNER_OS" = "Windows" ]; then NSIS="nsis>=3.11"; fi
-          conda install --override-channels -c conda-forge "constructor>=3.17.2" $NSIS "conda-standalone>=22.11.1" -y
-          echo "[SUCCESS] Tools installed successfully"
-          conda --version
-          constructor --version
-          conda list "^(constructor|nsis|conda-standalone)$"
+          echo "Files to upload:"
+          ls -lh "dist/$SUBDIR"
 
-      - name: refactor-nsis-template
-        if: matrix.os == 'windows-latest'
-        run: |
-          set -e
-          echo "Refactoring NSIS template..."
-
-          NSIS_TEMPLATE_PATH=$(grep -R -l "^!define MUI_HEADERIMAGE$" "$(conda info --base)/envs" | head -n 1)
-          echo "Found template: $NSIS_TEMPLATE_PATH"
-          if [ -f "$NSIS_TEMPLATE_PATH" ]; then
-            echo "Found NSIS template at: $NSIS_TEMPLATE_PATH"
-            # Backup original
-            cp "$NSIS_TEMPLATE_PATH" "${NSIS_TEMPLATE_PATH}.backup"
-            
-            # Comment out lines related to default images
-            sed -i "s/^\(!define MUI_HEADERIMAGE\)/; \1/g" "$NSIS_TEMPLATE_PATH"
-            sed -i "s/^\(!define MUI_HEADERIMAGE_BITMAP {{ headerimage }}\)/; \1/g" "$NSIS_TEMPLATE_PATH"
-            sed -i "s/^\(!define MUI_HEADERIMAGE_UNBITMAP {{ headerimage }}\)/; \1/g" "$NSIS_TEMPLATE_PATH"
-            sed -i "s/^\(!define MUI_WELCOMEFINISHPAGE_BITMAP {{ welcomeimage }}\)/; \1/g" "$NSIS_TEMPLATE_PATH"
-            sed -i "s/^\(!define MUI_UNWELCOMEFINISHPAGE_BITMAP {{ welcomeimage }}\)/; \1/g" "$NSIS_TEMPLATE_PATH"
-            
-            echo "[SUCCESS] NSIS template refactored successfully"
-          else
-            echo "[ERROR] ERROR: NSIS template not found at expected location: $NSIS_TEMPLATE_PATH"
-            exit 1
+          if ls dist/$SUBDIR/*.conda >/dev/null 2>&1; then
+            anaconda -t "$ANACONDA_TOKEN" upload \
+              dist/$SUBDIR/*.conda \
+              --force
           fi
-          
-      - name: Extract version from tag
-        
-        run: |
-          set -e  # Exit on any error
-          TAG="$GITHUB_REF_NAME"
-          echo "Full tag: $TAG"
-          
 
-          # must match the conda package version: v2026.11.3-beta -> 2026.11.3beta
-          VERSION=${TAG#v}
-          VERSION=${VERSION//-/}
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
-          echo "[SUCCESS] Extracted version: $VERSION"
-
-      - name: Set version in construct.yaml
-        
-        run: |
-          set -e
-          VERSION="${{ env.VERSION }}"
-          echo "Updating construct.yaml with version: $VERSION"
-          
-          if [ -f "installer/construct.yaml" ]; then
-            # Backup original
-            cp installer/construct.yaml installer/construct.yaml.backup
-            
-            # Update constructor version
-            sed -i "s/^version:.*/version: \"$VERSION\"/" installer/construct.yaml
-
-            # Update package spec version
-            sed -i "s|swas02::three-ps-lcca-gui=.*|swas02::three-ps-lcca-gui=$VERSION|g" installer/construct.yaml
-            
-            echo "[SUCCESS] construct.yaml updated successfully"
-            grep "version:" installer/construct.yaml | head -1
-          else
-            echo "[ERROR] ERROR: construct.yaml not found!"
-            exit 1
+          if ls dist/$SUBDIR/*.tar.bz2 >/dev/null 2>&1; then
+            anaconda -t "$ANACONDA_TOKEN" upload \
+              dist/$SUBDIR/*.tar.bz2 \
+              --force
           fi
-      - name: Create and publish installer
-        
-        run: |
-          set -e
-          echo "Creating installer with constructor..."
-          constructor installer --output-dir dist/${{ matrix.subdir }}/
+
+          echo "[SUCCESS] Upload successful"
+
+        else
+          echo "[ERROR] No packages found in dist/$SUBDIR"
+          exit 1
+        fi
+
+    - name: Install conda-constructor
+      
+      run: |
+        set -e  # Exit on any error
+        echo "Installing conda-constructor..."
+        # nsis >= 3.11: CVE-2025-43715 fix; Windows only (no Linux package)
+        NSIS=""
+        if [ "$RUNNER_OS" = "Windows" ]; then NSIS="nsis>=3.11"; fi
+        conda install --override-channels -c conda-forge "constructor>=3.17.2" $NSIS "conda-standalone>=22.11.1" -y
+        echo "[SUCCESS] Tools installed successfully"
+        conda --version
+        constructor --version
+        conda list "^(constructor|nsis|conda-standalone)$"
+
+    - name: refactor-nsis-template
+      if: matrix.os == 'windows-latest'
+      run: |
+        set -e
+        echo "Refactoring NSIS template..."
+
+        # constructor's own template, not the first match in every env
+        NSIS_TEMPLATE_PATH=$(python -c "import constructor, pathlib; print((pathlib.Path(constructor.__file__).resolve().parent / 'nsis' / 'main.nsi.tmpl').as_posix())")
+        echo "Found template: $NSIS_TEMPLATE_PATH"
+        if [ -f "$NSIS_TEMPLATE_PATH" ]; then
+          echo "Found NSIS template at: $NSIS_TEMPLATE_PATH"
+          # Backup original
+          cp "$NSIS_TEMPLATE_PATH" "${NSIS_TEMPLATE_PATH}.backup"
           
-          echo "[SUCCESS] Installer build successful"
-          ls -lh dist/${{ matrix.subdir }}/ 2>/dev/null || echo "No installer found"
-
-      - name: Upload Installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: installer-${{ matrix.subdir }}
-          path: dist/${{ matrix.subdir }}/*
-          retention-days: 1
-
-
-  # publish-installer-linux:
-  #   runs-on: ubuntu-latest
-  #   needs: build-and-publish-conda
-    
-  #   defaults:
-  #     run:
-  #       shell: bash -l {0}
-
-  #   steps:
-  #     - name: Checkout code
-  #       uses: actions/checkout@v4
-  #       with:
-  #         fetch-depth: 0
-  #       continue-on-error: false
-  
-  #     - name: Set up Conda
-  #       uses: conda-incubator/setup-miniconda@v2
-  #       with:
-  #         auto-update-conda: true
-  #         channels: conda-forge,osdag,zehen-249
-  #         channel-priority: false
-  #         miniconda-version: "latest"
-
-  #     - name: Install conda-constructor 
-        
-  #       run: |
-  #         set -e  # Exit on any error
-  #         echo "Installing conda-constructor..."
-  #         conda install constructor -y
-  #         echo "[SUCCESS] Tools installed successfully"
-  #         conda --version
-  #         constructor --version
-
-  #     - name: Extract version from tag
-        
-  #       run: |
-  #         set -e  # Exit on any error
-  #         TAG="$GITHUB_REF_NAME"
-  #         echo "Full tag: $TAG"
+          # Comment out lines related to default images
+          sed -i "s/^\(!define MUI_HEADERIMAGE\)/; \1/g" "$NSIS_TEMPLATE_PATH"
+          sed -i "s/^\(!define MUI_HEADERIMAGE_BITMAP {{ headerimage }}\)/; \1/g" "$NSIS_TEMPLATE_PATH"
+          sed -i "s/^\(!define MUI_HEADERIMAGE_UNBITMAP {{ headerimage }}\)/; \1/g" "$NSIS_TEMPLATE_PATH"
+          sed -i "s/^\(!define MUI_WELCOMEFINISHPAGE_BITMAP {{ welcomeimage }}\)/; \1/g" "$NSIS_TEMPLATE_PATH"
+          sed -i "s/^\(!define MUI_UNWELCOMEFINISHPAGE_BITMAP {{ welcomeimage }}\)/; \1/g" "$NSIS_TEMPLATE_PATH"
           
-  #         # Validate tag format
-  #         if [[ ! $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  #           echo "[ERROR] ERROR: Tag format invalid. Expected v1.0.0, got: $TAG"
-  #           exit 1
-  #         fi
-          
-  #         VERSION=${TAG#v}
-  #         echo "VERSION=$VERSION" >> $GITHUB_ENV
-  #         echo "[SUCCESS] Extracted version: $VERSION"
+          echo "[SUCCESS] NSIS template refactored successfully"
+        else
+          echo "[ERROR] ERROR: NSIS template not found at expected location: $NSIS_TEMPLATE_PATH"
+          exit 1
+        fi
 
-  #     - name: Set version in construct.yaml
+    - name: Set version in construct.yaml
+      
+      run: |
+        set -e
+        VERSION="${{ env.VERSION }}"
+        DIST_DIR=$(pwd -W 2>/dev/null || pwd)/dist
+        LOCAL_CHANNEL="file:///${DIST_DIR#/}"
+        echo "Updating construct.yaml with version: $VERSION (local channel: $LOCAL_CHANNEL)"
         
-  #       run: |
-  #         set -e
-  #         VERSION="${{ env.VERSION }}"
-  #         echo "Updating construct.yaml with version: $VERSION"
+        if [ -f "installer/construct.yaml" ]; then
+          # Backup original
+          cp installer/construct.yaml installer/construct.yaml.backup
           
-  #         if [ -f "installer/construct.yaml" ]; then
-  #           # Backup original
-  #           cp installer/construct.yaml installer/construct.yaml.backup
-            
-  #           # Update constructor version
-  #           sed -i "s/^version:.*/version: \"$VERSION\"/" installer/construct.yaml
+          # Update constructor version
+          sed -i "s/^version:.*/version: \"$VERSION\"/" installer/construct.yaml
 
-  #           # Update package spec version
-  #           sed -i "s|zehen-249::three-ps-lcca-gui=.*|zehen-249::three-ps-lcca-gui=$VERSION|g" installer/construct.yaml
-            
-  #           echo "[SUCCESS] construct.yaml updated successfully"
-  #           grep "version:" installer/construct.yaml | head -1
-  #         else
-  #           echo "[ERROR] ERROR: construct.yaml not found!"
-  #           exit 1
-  #         fi
-
-  #     - name: Wait for Anaconda indexing
-        
-  #       run: |
-  #         MAX_ATTEMPTS=20
-  #         ATTEMPT=1
-
-  #         until conda search zehen-249::three-ps-lcca-gui=$VERSION; do
-  #           if [ $ATTEMPT -ge $MAX_ATTEMPTS ]; then
-  #             echo "Package not indexed after 10 minutes"
-  #             exit 1
-  #           fi
-
-  #           echo "Waiting for package indexing..."
-  #           sleep 30
-  #           ATTEMPT=$((ATTEMPT+1))
-  #         done
-
-  #     - name: Create and publish installer
-        
-  #       run: |
-  #         set -e
-  #         echo "Creating installer with constructor..."
-  #         constructor installer --output-dir dist/installer/linux-64/
+          # Use the locally built package instead of re-downloading from Anaconda Cloud
+          sed -i "s|^channels:|channels:\n  - $LOCAL_CHANNEL|" installer/construct.yaml
+          sed -i "s|swas02::three-ps-lcca-gui=.*|three-ps-lcca-gui==$VERSION|g" installer/construct.yaml
           
-  #         echo "[SUCCESS] Linux Installer build successful"
-  #         ls -lh dist/installer/linux-64/ 2>/dev/null || echo "No installer found"
+          echo "[SUCCESS] construct.yaml updated successfully"
+          grep "version:" installer/construct.yaml | head -1
+        else
+          echo "[ERROR] ERROR: construct.yaml not found!"
+          exit 1
+        fi
 
-  #     - name: Upload Linux installer
-  #       uses: actions/upload-artifact@v4
-  #       with:
-  #         name: linux-installer
-  #         path: dist/installer/linux-64/*
-  #         retention-days: 1
+    - name: Create installer
+      
+      run: |
+        set -e
+        echo "Creating installer with constructor..."
+        mkdir -p dist/installer/${{ matrix.subdir }}
+        constructor installer --output-dir dist/installer/${{ matrix.subdir }}/
+        
+        echo "[SUCCESS] Installer build successful"
+        ls -lh dist/installer/${{ matrix.subdir }}/ 2>/dev/null || echo "No installer found"
 
-  publish-release-assets:
-    runs-on: ubuntu-latest
-    if: always()
-    needs:
-      - build-and-publish-conda
-      - publish-installer
+    # Only when a step failed: keep the built package for debugging.
+    - name: Keep built package on failure
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: conda-package-${{ matrix.subdir }}
+        path: dist/${{ matrix.subdir }}/*.conda
+        retention-days: 3
 
-    steps:
-      - name: Download installer
-        uses: actions/download-artifact@v4
-        with:
-          path: release-assets
-
-      # - name: Download Linux installer
-      #   uses: actions/download-artifact@v4
-      #   with:
-      #     name: linux-installer
-      #     path: release-assets/linux
-
-      - name: Show assets
-        run: find release-assets -type f
-
-      - name: Upload release assets
-        uses: softprops/action-gh-release@v2
-        with:
-          files: release-assets/**/*
-          token: ${{ secrets.GITHUB_TOKEN }}
+    - name: Upload release assets
+      uses: softprops/action-gh-release@v2
+      with:
+        files: dist/installer/${{ matrix.subdir }}/*
+        fail_on_unmatched_files: true   # no installer built -> fail, not a silent warning
+        token: ${{ secrets.GITHUB_TOKEN }}
 
   workflow-summary:
     name: Workflow Summary 
@@ -619,10 +419,7 @@ jobs:
     if: always()
 
     needs:
-    - build-and-publish-conda
-    - publish-installer
-    # - publish-installer-linux
-    - publish-release-assets
+    - build-and-release
 
     defaults:
       run:
@@ -637,9 +434,7 @@ jobs:
         echo ""
         echo "| Job | Status |"
         echo "|------|--------|"
-        echo "| Conda Package | ${{ needs.build-and-publish-conda.result }} |"
-        echo "| Windows Installer | ${{ needs.publish-installer.result }} |"
-        echo "| Release Assets | ${{ needs.publish-release-assets.result }} |"
+        echo "| Build & Release | ${{ needs.build-and-release.result }} |"
         echo ""
         echo "Generated: $(date -u)"
         } >> "$GITHUB_STEP_SUMMARY"
