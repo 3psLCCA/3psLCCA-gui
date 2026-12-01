@@ -532,7 +532,11 @@ class SustainabilityCircularPlotter:
         for pillar, stage in zip(_PILLAR_ORDER, _STAGE_ORDER):
             legend_els.append(Patch(facecolor=COLORS["pillars"][pillar], label=pillar))
             legend_els.append(Patch(facecolor=COLORS["stages"].get(stage, get_token("surface_mid")), label=stage))
-        self.ax.legend(handles=legend_els, loc="upper center", bbox_to_anchor=(0.5, -0.05), ncol=3, frameon=False, fontsize=FS_SM, labelcolor=tc)
+        # Two rows: anchored to the figure's bottom edge so the second row
+        # (stages) is not cut off below the figure.
+        self.ax.legend(handles=legend_els, loc="lower center", bbox_to_anchor=(0.5, 0.0),
+                       bbox_transform=self.fig.transFigure,
+                       ncol=3, frameon=False, fontsize=FS_SM, labelcolor=tc)
 
         self.ax.axis("off")
         self.ax.set_xlim(-2.15, 2.15)
