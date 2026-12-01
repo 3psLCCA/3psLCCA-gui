@@ -1637,6 +1637,8 @@ class MaterialDialog(QDialog):
         self._restore_suggestions()
 
     def _on_type_filter_changed(self):
+        if not self.is_edit:
+            self._clear_fields()
         self._restore_suggestions()
 
     def _restore_suggestions(self):
@@ -2267,15 +2269,31 @@ class MaterialDialog(QDialog):
             self.save_btn.setText("Add to Table")
             self.save_btn.setStyleSheet("")
             self.save_btn.setEnabled(True)
-            self._skip_suggestions = True
-            self.name_in.clear()
-            self.qty_in.clear()
-            self.rate_in.clear()
-            self.src_in.clear()
-            self._skip_suggestions = False
+            self._clear_fields()
             self.name_in.setFocus()
 
         QTimer.singleShot(800, _restore)
+
+    def _clear_fields(self):
+        """Return every input to its new-dialog state (after Add to Table,
+        or when the search category changes)."""
+        prev_skip = self._skip_suggestions
+        self._skip_suggestions = True
+        # Clearing in code does not emit textEdited, so the DB-filled
+        # values (ID, carbon, lock) must be reset here, not by the name box.
+        # Units first: _reset_sor_state recomputes the conversion factor.
+        self.unit_in.setCurrentIndex(self.unit_in.findData(_PLACEHOLDER))
+        self.carbon_denom_cb.setCurrentIndex(
+            self.carbon_denom_cb.findData(_PLACEHOLDER))
+        self._reset_sor_state()
+        self.name_in.clear()
+        self.qty_in.clear()
+        self.carbon_src_in.clear()
+        self.scrap_in.clear()
+        self.recycling_perc_in.clear()
+        self.carbon_chk.setChecked(False)
+        self.recycle_chk.setChecked(False)
+        self._skip_suggestions = prev_skip
 
     # ── Output ────────────────────────────────────────────────────────────
 
