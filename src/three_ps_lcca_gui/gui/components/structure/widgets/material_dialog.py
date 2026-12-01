@@ -2272,7 +2272,9 @@ class MaterialDialog(QDialog):
             self._clear_fields()
             self.name_in.setFocus()
 
-        QTimer.singleShot(800, _restore)
+        # The dialog as context: closing it within the pause cancels the
+        # timer instead of touching deleted widgets.
+        QTimer.singleShot(800, self, _restore)
 
     def _clear_fields(self):
         """Return every input to its new-dialog state (after Add to Table,

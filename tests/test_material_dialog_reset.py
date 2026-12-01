@@ -79,10 +79,31 @@ def dialog(qapp):
 
 def test_add_to_table_resets_every_field(dialog, fresh):
     dialog._reset_for_next("Asphaltic Plug joint")
-    QTest.qWait(1000)                       # reset runs after the "✓ Added" pause
+    # The reset runs after the 800 ms "✓ Added" pause. Wait for it rather than
+    # a fixed time: late in a full run the first event-loop pass also deletes
+    # earlier tests' widgets, which can take longer than the margin.
+    for _ in range(100):
+        QTest.qWait(50)
+        if dialog.save_btn.text() == "Add to Table":
+            break
     assert _state(dialog) == fresh
     assert not dialog.carbon_chk.isChecked()
     assert dialog.save_btn.isEnabled() and dialog.save_btn.text() == "Add to Table"
+
+
+def test_closing_during_added_pause_is_safe(qapp):
+    """Closing the dialog before the reset fires must not touch deleted widgets."""
+    import sys
+    errors, hook = [], sys.excepthook
+    sys.excepthook = lambda *exc: errors.append(exc[1])
+    try:
+        d = MaterialDialog("Excavation")
+        d._reset_for_next("Asphaltic Plug joint")
+        d.deleteLater()
+        QTest.qWait(1200)
+    finally:
+        sys.excepthook = hook
+    assert errors == []
 
 
 def test_category_change_resets_every_field(dialog, fresh):
