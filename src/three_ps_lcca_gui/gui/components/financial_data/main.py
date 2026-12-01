@@ -2,6 +2,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QHBoxLayout,
+    QLineEdit,
     QPushButton,
     QSpinBox,
     QWidget,
@@ -78,10 +79,19 @@ SUGGESTED_VALUES = {
     "discount_rate": 6.70,
     "inflation_rate": 5.15,
     "interest_rate": 7.75,
-    "investment_ratio": 0.5,
-    # ── Carbon & Currency ─────────────────────────────────────────────────
-    "social_cost_of_carbon": 86.40,
-    "currency_conversion": 88.73,
+    # ── Sources ───────────────────────────────────────────────────────────
+    "discount_rate_source": (
+        "CEIC Data. Long-Term Interest Rate – India. "
+        "https://www.ceicdata.com/en/indicator/india/long-term-interest-rate, 2026."
+    ),
+    "inflation_rate_source": (
+        "World Bank. Inflation, consumer prices (annual %) – India (Indicator: FP.CPI.TOTL.ZG). "
+        "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG?locations=IN, 2026."
+    ),
+    "interest_rate_source": (
+        "National Asset Reconstruction Company Ltd. (NABFID). NABFID Lending Rate. "
+        "https://nabfid.org/nabfid-lending-rate, 2026."
+    ),
 }
 
 
@@ -118,6 +128,8 @@ class FinancialData(ScrollableForm):
                 continue
             if isinstance(widget, (QDoubleSpinBox, QSpinBox)):
                 widget.setValue(val)
+            elif isinstance(widget, QLineEdit):
+                widget.setText(val)
             widget.setStyleSheet("")
 
         self._on_field_changed()

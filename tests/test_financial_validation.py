@@ -137,8 +137,14 @@ def test_all_max(page):
 
 
 def test_suggested_values_clean(page):
+    page.investment_ratio.setValue(0.3)
     page.load_suggested_values()
-    assert actual_values(page) == pytest.approx((6.70, 5.15, 7.75, 0.5))
+    # investment ratio has no suggested value - it is left as the user set it
+    assert actual_values(page) == pytest.approx((6.70, 5.15, 7.75, 0.3))
+    assert "ceicdata.com" in page.discount_rate_source.text()
+    assert "FP.CPI.TOTL.ZG" in page.inflation_rate_source.text()
+    assert "nabfid.org" in page.interest_rate_source.text()
+    assert page.investment_ratio_source.text() == ""
     res = page.validate()
     assert res == {"errors": [], "warnings": []} or (res["errors"] == [] and res["warnings"] == [])
 
