@@ -25,7 +25,6 @@ FINANCIAL_FIELDS = [
         unit="(%)",
         required=True,
         doc_slug=["Financial_data", "Discount_rate"],
-        default=0.0,
     ),
     FieldDef("discount_rate_source", "Source: Discount Rate", "", "text"),
     FieldDef(
@@ -37,7 +36,6 @@ FINANCIAL_FIELDS = [
         unit="(%)",
         required=True,
         doc_slug=["Financial_data", "Inflation_rate"],
-        default=0.0,
     ),
     FieldDef("inflation_rate_source", "Source: Inflation Rate", "", "text"),
     FieldDef(
@@ -49,7 +47,6 @@ FINANCIAL_FIELDS = [
         unit="(%)",
         required=True,
         doc_slug=["Financial_data", "Interest_rate"],
-        default=0.0,
     ),
     FieldDef("interest_rate_source", "Source: Interest Rate", "", "text"),
     FieldDef(
@@ -60,14 +57,13 @@ FINANCIAL_FIELDS = [
         options=(0.0, 1.0, 4),
         required=True,
         doc_slug=["Financial_data", "Investment_ratio"],
-        default=0.0,
     ),
     FieldDef("investment_ratio_source", "Source: Investment Ratio", "", "text"),
 ]
 
 FINANCIAL_WARN_RULES = {
-    "discount_rate": (0.0, 30.0,
-                      None,
+    "discount_rate": (0.01, 30.0,
+                      "Discount Rate is 0 - please verify the value",
                       "Discount Rate exceeds 30% - values this high are uncommon; confirm the rate reflects the project's real discount rate (not a nominal rate)"),
     "inflation_rate": (0.0, 25.0,
                        None,
@@ -164,7 +160,37 @@ class FinancialData(ScrollableForm):
         clear_field_styles(FINANCIAL_FIELDS, self)
 
     def validate(self):
-        return validate_form(FINANCIAL_FIELDS, self, warn_rules=FINANCIAL_WARN_RULES)
+        result = validate_form(FINANCIAL_FIELDS, self, warn_rules=FINANCIAL_WARN_RULES)
+        result["warnings"].extend(self._rate_warnings())
+        return result
+
+    def _rate_warnings(self) -> list[str]:
+        """Cross-field checks: how the rates relate to each other."""
+        discount = self.discount_rate.value()
+        inflation = self.inflation_rate.value()
+        interest = self.interest_rate.value()
+        ratio = self.investment_ratio.value()
+        warnings = []
+        # The core discounts with (1 + inflation) / (1 + discount) per year,
+        # so inflation above discount means a negative real discount rate.
+        if inflation > discount:
+            warnings.append(
+                f"Inflation Rate ({inflation:g}%) is higher than Discount Rate "
+                f"({discount:g}%), giving a negative real discount rate - "
+                "please verify the values"
+            )
+        # Interest only matters when part of the cost is financed.
+        if ratio > 0 and interest == 0:
+            warnings.append(
+                f"Interest Rate is 0 while part of the cost is financed "
+                f"(Investment Ratio {ratio:g}) - please verify the value"
+            )
+        elif ratio > 0 and interest < inflation:
+            warnings.append(
+                f"Interest Rate ({interest:g}%) is lower than Inflation Rate "
+                f"({inflation:g}%) - please verify the values"
+            )
+        return warnings
 
     def get_data(self) -> dict:
         return {"chunk": "financial_data", "data": self.get_data_dict()}
