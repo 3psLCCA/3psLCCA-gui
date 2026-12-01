@@ -302,7 +302,7 @@ def get_machinery_emissions_data() -> dict:
                         "rate":   float,  # fuel/energy consumption rate
                         "hrs":    float,  # hours per day
                         "days":   int,    # number of days used
-                        "ef":     float,  # emission factor (kgCO2e), e.g. 2.69 for Diesel, 0.71 for Grid
+                        "ef":     float,  # emission factor (kgCO2e), e.g. 2.66 for Diesel, 0.675 for Grid
                     },
                     # ... more rows
                 ]

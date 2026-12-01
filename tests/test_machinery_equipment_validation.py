@@ -15,7 +15,7 @@ GRID = "Electricity (Grid)"
 
 def row(**kw):
     r = {"name": "Excavator", "source": "Diesel", "rate": 10.0, "hrs": 8.0,
-         "days": 30, "ef": 2.69}
+         "days": 30, "ef": 2.66}
     r.update(kw)
     return r
 
@@ -71,7 +71,7 @@ def bridge(monkeypatch):
 # ---------------------------------------------------------------- constants
 def test_constants():
     assert m.ENERGY_SOURCES == ["Diesel", GRID, SOLAR, "Other"]
-    assert m.EF_DEFAULTS == {"Diesel": 2.69, GRID: 0.71, SOLAR: 0.0, "Other": 0.0}
+    assert m.EF_DEFAULTS == {"Diesel": 2.66, GRID: 0.675, SOLAR: 0.0, "Other": 0.0}
     assert m.NAME_MAX_LEN == 100
 
 
@@ -372,7 +372,7 @@ def test_construction_days(monkeypatch, data, exp):
 # ---------------------------------------------------------------- _clean_row
 def test_clean_row_empty():
     r = m._clean_row({})
-    assert r == {"name": "", "source": "Diesel", "rate": 0.0, "hrs": 0.0, "days": 0, "ef": 2.69}
+    assert r == {"name": "", "source": "Diesel", "rate": 0.0, "hrs": 0.0, "days": 0, "ef": 2.66}
     assert type(r["rate"]) is float and type(r["hrs"]) is float
     assert type(r["days"]) is int and type(r["ef"]) is float and type(r["name"]) is str
 
@@ -585,7 +585,7 @@ def test_page_defaults_validate_clean(page):
 
 
 def test_page_load_collect_roundtrip(page):
-    rows = [row(name="A"), row(name="B", source=GRID, ef=0.71, rate=2.5, hrs=24, days=1),
+    rows = [row(name="A"), row(name="B", source=GRID, ef=0.675, rate=2.5, hrs=24, days=1),
             row(name="C", source=SOLAR, ef=0.0)]
     page._detailed_table.load({"rows": copy.deepcopy(rows)})
     got = page._detailed_table.collect()["rows"]
@@ -696,8 +696,21 @@ def test_dialog_source_change_does_not_touch_others(dlg):
     after = dlg.values()
     for k in ("name", "rate", "hrs", "days"):
         assert after[k] == before[k]
-    assert after["source"] == GRID and after["ef"] == pytest.approx(0.71)
+    assert after["source"] == GRID and after["ef"] == pytest.approx(0.675)
 
+
+
+@pytest.mark.parametrize("src,suffix", [("Diesel", " kg CO₂e/litre"), (GRID, " kg CO₂e/kWh"),
+                                        (SOLAR, " kg CO₂e/kWh"), ("Other", " kg CO₂e/unit")])
+def test_dialog_ef_suffix_follows_source(dlg, src, suffix):
+    dlg._source.setCurrentText(src)
+    assert dlg._ef.suffix() == suffix
+
+
+def test_dialog_ef_keeps_three_decimals(dlg):
+    dlg._source.setCurrentText(GRID)
+    assert dlg._ef.decimals() == 3 and dlg._ef.value() == pytest.approx(0.675)
+    assert m.fmt_ef(0.675) == "0.675"
 
 def test_page_validate_uses_current_rows_after_delete(page):
     page._detailed_table.load({"rows": [row(name="Dup"), row(name="Dup")]})
@@ -710,6 +723,6 @@ def test_page_load_none_values_cleaned(page):
     page._detailed_table.load({"rows": [{"name": "A", "source": "Diesel", "rate": None, "hrs": None, "days": None}]})
     got = page._detailed_table.collect()["rows"]
     assert len(got) == 1
-    assert got[0]["rate"] == 0 and got[0]["days"] == 0 and got[0]["ef"] == pytest.approx(2.69)
+    assert got[0]["rate"] == 0 and got[0]["days"] == 0 and got[0]["ef"] == pytest.approx(2.66)
     w = page.validate()["warnings"]
     assert sum(1 for x in w if x.startswith('Equipment "A": ')) == 1

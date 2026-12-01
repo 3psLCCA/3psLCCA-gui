@@ -72,8 +72,8 @@ ENERGY_SOURCES = [
 ]
 
 EF_DEFAULTS = {
-    "Diesel": 2.69,
-    "Electricity (Grid)": 0.71,
+    "Diesel": 2.66,
+    "Electricity (Grid)": 0.675,
     "Electricity (Solar/Renewable)": 0.0,
     "Other": 0.0,
 }
@@ -85,6 +85,20 @@ RATE_SUFFIX = {
     "Other": " units/hr",
 }
 
+# Emission Factor suffix in the Add / Edit dialog (the table header stays kgCO₂e/unit)
+EF_SUFFIX = {
+    "Diesel": " kg CO₂e/litre",
+    "Electricity (Grid)": " kg CO₂e/kWh",
+    "Electricity (Solar/Renewable)": " kg CO₂e/kWh",
+    "Other": " kg CO₂e/unit",
+}
+EF_DECIMALS = 3  # 0.675 kg CO₂e/kWh needs 3 (as Traffic's DECIMAL_PLACES_CUSTOM)
+
+
+def fmt_ef(val: float) -> str:
+    return f"{val:.{EF_DECIMALS}f}"
+
+
 CONSUMPTION_UNIT = {
     "Diesel": "litres",
     "Electricity (Grid)": "kWh",
@@ -93,60 +107,60 @@ CONSUMPTION_UNIT = {
 }
 
 DEFAULT_MACHINERY_DATA = [
-    {"name": "Backhoe loader (JCB)", "source": "Diesel", "rate": 5.0, "ef": 2.69},
+    {"name": "Backhoe loader (JCB)", "source": "Diesel", "rate": 5.0, "ef": 2.66},
     {
         "name": "Bar bending machine",
         "source": "Electricity (Grid)",
         "rate": 3.0,
-        "ef": 0.71,
+        "ef": 0.675,
     },
     {
         "name": "Bar cutting machine",
         "source": "Electricity (Grid)",
         "rate": 4.0,
-        "ef": 0.71,
+        "ef": 0.675,
     },
-    {"name": "Bitumen boiler", "source": "Diesel", "rate": 1.0, "ef": 2.69},
-    {"name": "Bitumen sprayer", "source": "Diesel", "rate": 5.0, "ef": 2.69},
-    {"name": "Concrete pump", "source": "Diesel", "rate": 12.0, "ef": 2.69},
-    {"name": "Crane (crawler)", "source": "Diesel", "rate": 12.0, "ef": 2.69},
-    {"name": "Crane (mobile)", "source": "Diesel", "rate": 8.0, "ef": 2.69},
-    {"name": "Dewatering pump", "source": "Diesel", "rate": 2.0, "ef": 2.69},
-    {"name": "DG set", "source": "Diesel", "rate": 4.0, "ef": 2.69},
-    {"name": "Grouting mixer", "source": "Electricity (Grid)", "rate": 1.0, "ef": 0.71},
-    {"name": "Grouting pump", "source": "Electricity (Grid)", "rate": 5.0, "ef": 0.71},
-    {"name": "Hydraulic excavator", "source": "Diesel", "rate": 14.0, "ef": 2.69},
+    {"name": "Bitumen boiler", "source": "Diesel", "rate": 1.0, "ef": 2.66},
+    {"name": "Bitumen sprayer", "source": "Diesel", "rate": 5.0, "ef": 2.66},
+    {"name": "Concrete pump", "source": "Diesel", "rate": 12.0, "ef": 2.66},
+    {"name": "Crane (crawler)", "source": "Diesel", "rate": 12.0, "ef": 2.66},
+    {"name": "Crane (mobile)", "source": "Diesel", "rate": 8.0, "ef": 2.66},
+    {"name": "Dewatering pump", "source": "Diesel", "rate": 2.0, "ef": 2.66},
+    {"name": "DG set", "source": "Diesel", "rate": 4.0, "ef": 2.66},
+    {"name": "Grouting mixer", "source": "Electricity (Grid)", "rate": 1.0, "ef": 0.675},
+    {"name": "Grouting pump", "source": "Electricity (Grid)", "rate": 5.0, "ef": 0.675},
+    {"name": "Hydraulic excavator", "source": "Diesel", "rate": 14.0, "ef": 2.66},
     {
         "name": "Hydraulic stressing jack",
         "source": "Electricity (Grid)",
         "rate": 3.0,
-        "ef": 0.71,
+        "ef": 0.675,
     },
     {
         "name": "Needle Vibrator",
         "source": "Electricity (Grid)",
         "rate": 1.0,
-        "ef": 0.71,
+        "ef": 0.675,
     },
-    {"name": "Paver finisher", "source": "Diesel", "rate": 7.0, "ef": 2.69},
-    {"name": "Road roller", "source": "Diesel", "rate": 4.0, "ef": 2.69},
+    {"name": "Paver finisher", "source": "Diesel", "rate": 7.0, "ef": 2.66},
+    {"name": "Road roller", "source": "Diesel", "rate": 4.0, "ef": 2.66},
     {
         "name": "Rotary piling rig/Hydraulic piling rig",
         "source": "Diesel",
         "rate": 15.0,
-        "ef": 2.69,
+        "ef": 2.66,
     },
     {
         "name": "Site office (If Grid electricity is used)",
         "source": "Electricity (Grid)",
         "rate": 4.0,
-        "ef": 0.71,
+        "ef": 0.675,
     },
     {
         "name": "Welding machine",
         "source": "Electricity (Grid)",
         "rate": 4.0,
-        "ef": 0.71,
+        "ef": 0.675,
     },
 ]
 
@@ -319,8 +333,8 @@ def check_equipment(row: dict, other_names, max_days: int | None
         problems.append(("error", "ef", "Emission Factor must be greater than zero."))
     elif src in EF_DEFAULTS and src != "Other" and ef != EF_DEFAULTS[src]:
         problems.append(("warning", "ef",
-                         f"Emission Factor {fmt(ef)} differs from the default "
-                         f"{fmt(EF_DEFAULTS[src])} for {src}."))
+                         f"Emission Factor {fmt_ef(ef)} differs from the default "
+                         f"{fmt_ef(EF_DEFAULTS[src])} for {src}."))
 
     if not math.isfinite(_consumption(row) * ef):
         problems.append(("error", "rate", "The calculated emissions are too large."))
@@ -372,11 +386,11 @@ class _EquipmentDialog(QDialog):
         self._source.addItems(ENERGY_SOURCES)
         self._source.setCurrentIndex(max(0, self._source.findText(row["source"])))
 
-        def spin(cls, lo, hi, value, suffix):
+        def spin(cls, lo, hi, value, suffix, decimals=DECIMAL_PLACES):
             w = cls()
             w.setRange(lo, hi)
             if cls is QDoubleSpinBox:
-                w.setDecimals(DECIMAL_PLACES)
+                w.setDecimals(decimals)
             w.setValue(value)
             w.setSuffix(suffix)
             return w
@@ -384,7 +398,8 @@ class _EquipmentDialog(QDialog):
         self._rate = spin(QDoubleSpinBox, 0.0, 1e9, row["rate"], RATE_SUFFIX.get(row["source"], " units/hr"))
         self._hrs = spin(QDoubleSpinBox, 0.0, 24.0, row["hrs"], " hrs/day")
         self._days = spin(QSpinBox, 0, 9999, row["days"], " days")
-        self._ef = spin(QDoubleSpinBox, 0.0, 999.0, row["ef"], " kg CO₂e/unit")
+        self._ef = spin(QDoubleSpinBox, 0.0, 999.0, row["ef"],
+                        EF_SUFFIX.get(row["source"], " kg CO₂e/unit"), EF_DECIMALS)
 
         layout.addRow("Equipment Name:", self._name)
         layout.addRow("Energy Source:", self._source)
@@ -436,6 +451,7 @@ class _EquipmentDialog(QDialog):
 
     def _on_source_changed(self, src: str):
         self._rate.setSuffix(RATE_SUFFIX.get(src, " units/hr"))
+        self._ef.setSuffix(EF_SUFFIX.get(src, " kg CO₂e/unit"))
         self._ef.setValue(EF_DEFAULTS.get(src, 0.0))
 
     def values(self) -> dict:
@@ -537,7 +553,7 @@ class _DetailedTable(QWidget):
                 (fmt(r["rate"]), _R),
                 (fmt(r["hrs"]), _R),
                 (str(r["days"]), _R),
-                (fmt(r["ef"]), _R),
+                (fmt_ef(r["ef"]), _R),
                 (f"{fmt_comma(use)} {unit}", _R),
                 (fmt_comma(use * r["ef"]), _R),
                 ("", _L),
