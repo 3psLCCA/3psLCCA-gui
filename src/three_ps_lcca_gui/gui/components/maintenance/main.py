@@ -247,10 +247,6 @@ SUGGESTED_VALUES = {
     "bearing_exp_joint_cost": 12.5,
     "bearing_exp_joint_freq": 25,
     "bearing_exp_joint_duration": 2,
-    # ── End of Life ───────────────────────────────────────────────────────
-    "demolition_cost": 10.0,
-    "demolition_carbon_cost": 10.0,
-    "demolition_duration": 1,
 }
 
 
