@@ -720,7 +720,10 @@ def test_app_and_python_folders_become_placeholders():
     app = Path(reporter.__file__).resolve().parent / "gui" / "main.py"
     assert reporter.redact(f'File "{app}", line 1') == \
         'File "<app>{0}three_ps_lcca_gui{0}gui{0}main.py", line 1'.format(os.sep)
-    assert reporter.redact(sys.executable).startswith("<python>")
+    # A file inside sys.prefix, not sys.executable: the Microsoft Store Python
+    # runs from an alias in %LOCALAPPDATA%\Microsoft\WindowsApps, outside its prefix.
+    exe = os.path.join(sys.prefix, "python.exe" if os.name == "nt" else "bin/python")
+    assert reporter.redact(exe).startswith("<python>")
 
 
 def test_locale_has_no_country(tmp_path):
