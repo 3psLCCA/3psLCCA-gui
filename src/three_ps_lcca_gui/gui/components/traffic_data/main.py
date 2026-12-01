@@ -2,6 +2,7 @@
 gui/components/traffic_data/main.py
 """
 
+import warnings as py_warnings
 from pathlib import Path
 
 from PySide6.QtWidgets import (
@@ -22,6 +23,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from PySide6.QtCore import Qt, QTimer
+from three_ps_lcca_core.core.road_user_cost.vehicle_operation_cost.core import (
+    MODEL_MAP as VOC_MODELS,
+)
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
 from ..utils.common_requested_data import get_currency
 
@@ -268,7 +272,8 @@ TRAFFIC_FIELDS = [
         warn=(
             0.01,
             1000,
-            "Additional Reroute Distance is 0 or unusually high - please verify the value",
+            "Rerouting Distance is 0 - please verify the value",
+            "Rerouting Distance is above 1000 km - please verify the value",
         ),
         doc_slug=["Traffic_data", "Additional_reroute_distance"],
     ),
@@ -282,7 +287,8 @@ TRAFFIC_FIELDS = [
         warn=(
             0.01,
             1000,
-            "Additional Travel Time is 0 or unusually high - please verify the value",
+            "Rerouting Time is 0 - please verify the value",
+            "Rerouting Time is above 1000 min - please verify the value",
         ),
         doc_slug=["Traffic_data", "Additional_travel_time"],
     ),
@@ -297,7 +303,8 @@ TRAFFIC_FIELDS = [
         warn=(
             0.01,
             10000,
-            "Crash Rate is 0 or unusually high - please verify the value",
+            "Crash Rate is 0 - please verify the value",
+            "Crash Rate is above 10,000 - please verify the value",
         ),
         doc_slug=["Traffic_data", "Crash_rate"],
     ),
@@ -312,7 +319,7 @@ TRAFFIC_FIELDS = [
         warn=(
             0.001,
             1.0,
-            "Work Zone Multiplier is 0 - work zone accident scaling will be disabled",
+            "Work Zone Multiplier is close to 0 - please verify the value",
         ),
         doc_slug=["Traffic_data", "Workzone_multiplier"],
     ),
@@ -324,7 +331,7 @@ TRAFFIC_FIELDS = [
         "int",
         (0, 24),
         required=True,
-        warn=(1, 24, "Number of Peak Hours must be between 1 and 24"),
+        warn=(1, 24, "Number of Peak Hours is 0 - please verify the value"),
         doc_slug=["Traffic_data", "Number_of_peak_hours"],
     ),
 ]
@@ -357,6 +364,45 @@ PROJECT_MODE_FIELDS = [
     Section("Traffic Data"),
     FieldDef("mode", "Select Standard / Region", "", "combo", options=["INDIA", "GLOBAL"], combo_placeholder=""),
 ]
+
+
+# Work Zone Multiplier: the generic "required" error, and what it means here
+_WZM_REQUIRED = "'Work Zone Multiplier' is required - enter a value above the minimum"
+_WZM_MSG = "Work Zone Multiplier is 0 - enter a value between 0 and 1"
+
+# Core models buses as one vehicle type
+_CORE_VEHICLE = {"o_buses": "buses", "d_buses": "buses"}
+
+
+def _vehicles_without_speed(lane_code, width, roughness, rise, fall, vehicle_data) -> list[str]:
+    """Labels of vehicles with traffic whose speed on this road, from the
+    core's IRC SP:30 formulas, is 0 or less. The core divides by that speed."""
+    slow = []
+    for key, label in _VEHICLES:
+        veh = vehicle_data.get(key, {})
+        core_key = _CORE_VEHICLE.get(key, key)
+        model = VOC_MODELS.get(core_key)
+        if veh.get("vehicles_per_day", 0) <= 0 or model is None:
+            continue
+        inp = {
+            "vehicle_type": core_key,
+            "carriageway_width": width,
+            "rg_roughness_factor": roughness,
+            "fl_fall_factor": fall,
+            "rs_rise_factor": rise,
+            "lane_type": lane_code,
+            "rf_rise_and_fall_factor": rise + fall,
+            "power_weight_ratio_pwr": veh.get("pwr") or _DEFAULT_PWR.get(key),
+        }
+        with py_warnings.catch_warnings():
+            py_warnings.simplefilter("ignore")  # core warns on negative results
+            try:
+                speed = model.compute_voc(inp)["velocity"]["value"]
+            except ZeroDivisionError:
+                speed = 0.0
+        if speed <= 0:
+            slow.append(label)
+    return slow
 
 
 # ── Vehicle Table ─────────────────────────────────────────────────────────────
@@ -1147,97 +1193,32 @@ class TrafficData(ScrollableForm):
         mode = self.mode.currentText()
 
         if mode == "INDIA":
-            result = validate_form(TRAFFIC_FIELDS, self)
-            errors = result["errors"]
-            warnings = result["warnings"]
-
-            # Carriageway must be selected
-            if hasattr(self, "alternate_road_carriageway"):
-                if self.alternate_road_carriageway.currentText() == _NONE_LANE:
-                    errors.append("Alternate Road Carriageway type is not selected - choose the carriageway configuration available for traffic diversion during construction")
-                    self.alternate_road_carriageway.setProperty("validationState", "error")
-                else:
-                    self.alternate_road_carriageway.setProperty("validationState", "")
-                
-                self.alternate_road_carriageway.style().unpolish(self.alternate_road_carriageway)
-                self.alternate_road_carriageway.style().polish(self.alternate_road_carriageway)
-
-                if hasattr(self, "carriage_width_in_m") and self.carriage_width_in_m.value() == 0.0:
-                    errors.append("Carriageway Width of the Alternate Road cannot be 0 - enter the usable width of the diversion road in metres")
-                    self.carriage_width_in_m.setProperty("validationState", "error")
-                else:
-                    self.carriage_width_in_m.setProperty("validationState", "")
-                
-                self.carriage_width_in_m.style().unpolish(self.carriage_width_in_m)
-                self.carriage_width_in_m.style().polish(self.carriage_width_in_m)
-
             vehicle_data = self._vehicle_table.collect_to_dict()
             total_vpd = sum(v["vehicles_per_day"] for v in vehicle_data.values())
 
             if total_vpd == 0:
-                # ADT = 0 - user opts out of road user cost; skip all transport checks
-                warnings.append(
-                    "All Vehicles per Day values are 0 - road user cost calculations will be skipped; enter vehicle counts if road user costs should be included in the analysis"
-                )
+                # ADT = 0: road user cost is skipped, so nothing else on the
+                # road side is used - show only this one warning
+                clear_field_styles(TRAFFIC_FIELDS, self)
+                self._set_state(self.alternate_road_carriageway, "")
+                self._set_state(self.carriage_width_in_m, "")
+                self._set_state(self.hourly_capacity, "")
                 self._vehicle_table.set_validation_state("")
+                errors = []
+                warnings = [
+                    "All Vehicles per Day values are 0 - road user cost calculations will be skipped; enter vehicle counts if road user costs should be included in the analysis"
+                ]
             else:
-                # Per-vehicle accident % must sum to 100 (±0.1)
-                total_acc = sum(v["accident_percentage"] for v in vehicle_data.values())
-                if abs(total_acc - 100.0) > 0.1:
-                    errors.append(
-                        f"Vehicle accident percentages must sum to 100% - current total is {total_acc:.1f}%; adjust the per-vehicle percentages so all rows together add up to 100%"
-                    )
-                    self._vehicle_table.set_validation_state("error")
-                else:
-                    self._vehicle_table.set_validation_state("")
+                result = validate_form(TRAFFIC_FIELDS, self)
+                errors = [
+                    _WZM_MSG if e == _WZM_REQUIRED else e for e in result["errors"]
+                ]
+                warnings = result["warnings"]
+                errors.extend(self._road_errors(vehicle_data))
+                errors.extend(self._accident_errors(vehicle_data))
+                errors.extend(self._peak_errors())
 
-                # Accident severity distribution must sum to 100%
-                total_sev = (
-                    self.severity_minor.value()
-                    + self.severity_major.value()
-                    + self.severity_fatal.value()
-                )
-                if abs(total_sev - 100.0) > 1e-4:
-                    errors.append(
-                        f"Accident severity proportions (Minor + Major + Fatal) must sum to 100% - current total is {total_sev:.1f}%; adjust the three severity fields to add up to exactly 100%"
-                    )
-
-                # PWR must be > 0 for hcv/mcv when their VPD > 0
-                _veh_label = dict(_VEHICLES)
-                for key in _HAS_PWR:
-                    veh = vehicle_data.get(key, {})
-                    if veh.get("vehicles_per_day", 0) > 0 and veh.get("pwr", 0.0) <= 0:
-                        errors.append(
-                            f"Passenger Weight Ratio (PWR) for {_veh_label.get(key, key)} must be greater than 0 when that vehicle type has traffic - enter a valid PWR value or set its Vehicles per Day to 0"
-                        )
-
-                # Road Hourly Capacity must be > 0
-                if hasattr(self, "hourly_capacity") and self.hourly_capacity.value() == 0:
-                    errors.append("Hourly Road Capacity cannot be 0 - enter the maximum number of vehicles the road can carry per hour")
-                    self.hourly_capacity.setProperty("validationState", "error")
-                else:
-                    self.hourly_capacity.setProperty("validationState", "")
-                
-                self.hourly_capacity.style().unpolish(self.hourly_capacity)
-                self.hourly_capacity.style().polish(self.hourly_capacity)
-
-                # Peak hour validation
-                n_peak = self.num_peak_hours.value() if hasattr(self, "num_peak_hours") else 0
-                if n_peak > 0:
-                    peak_data = self._peak_table.collect_to_dict()
-                    peak_fractions = list(peak_data.values())
-                    zero_peaks = [i + 1 for i, v in enumerate(peak_fractions) if v == 0.0]
-                    if zero_peaks:
-                        hrs = ", ".join(f"Peak Hour {h}" for h in zero_peaks)
-                        errors.append(f"Peak hour traffic proportion cannot be 0 for: {hrs} - enter the fraction of daily traffic that occurs during each peak hour")
-                    total_peak = sum(peak_fractions)
-                    if total_peak > 1.0 + 1e-6:
-                        errors.append(
-                            f"Peak hour proportions total {total_peak * 100:.1f}%, which exceeds 100% \u2014 reduce the peak hour values so their combined share does not exceed 100% of daily traffic"
-                        )
-
-            # WPI values must not be zero (checked regardless of ADT)
-            errors.extend(self._wpi_table.validate())
+            errors.extend(self._wpi_errors())
 
         else:  # GLOBAL
             result = validate_form(OUTSIDE_INDIA_FIELDS, self)
@@ -1256,6 +1237,112 @@ class TrafficData(ScrollableForm):
             self.road_user_cost_per_day.style().polish(self.road_user_cost_per_day)
 
         return {"errors": errors, "warnings": warnings}
+
+    # ── Validation parts (INDIA, vehicles per day > 0) ────────────────────────
+
+    @staticmethod
+    def _set_state(widget, state: str):
+        widget.setProperty("validationState", state)
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+
+    def _road_errors(self, vehicle_data: dict) -> list[str]:
+        """Rerouting road: configuration, width, capacity, and the vehicle
+        speeds the core works out for this road."""
+        lane_name = self.alternate_road_carriageway.currentText()
+        width = self.carriage_width_in_m.value()
+        capacity = self.hourly_capacity.value()
+        selected = lane_name != _NONE_LANE
+        # Without a configuration, width and capacity are 0 too: one error
+        self._set_state(self.alternate_road_carriageway, "" if selected else "error")
+        self._set_state(self.carriage_width_in_m, "error" if selected and width <= 0 else "")
+        self._set_state(self.hourly_capacity, "error" if selected and capacity <= 0 else "")
+        if not selected:
+            return ["Rerouting Road Configuration is not selected - choose the lane configuration of the rerouting road"]
+
+        errors = []
+        if width <= 0:
+            errors.append("Carriageway Width is 0 - enter the width of the rerouting road in metres")
+        if capacity <= 0:
+            errors.append("Road Hourly Capacity is 0 - enter how many vehicles (PCU) the rerouting road carries per hour")
+        if width > 0:
+            rise, fall = self.road_rise_m_per_km.value(), self.road_fall_m_per_km.value()
+            roughness = self.road_roughness_mm_per_km.value()
+            slow = _vehicles_without_speed(
+                _BY_NAME[lane_name]["code"], width, roughness, rise, fall, vehicle_data)
+            if slow:
+                errors.append(
+                    f"Road Rise + Fall ({rise + fall:g} m/km) and Road Roughness ({roughness:g} mm/km) "
+                    f"give a speed of 0 or less for {', '.join(slow)} on the {lane_name} road - "
+                    "lower these values"
+                )
+        return errors
+
+    def _accident_errors(self, vehicle_data: dict) -> list[str]:
+        errors = []
+        # Per-vehicle accident % must sum to 100 (±0.1)
+        total_acc = sum(v["accident_percentage"] for v in vehicle_data.values())
+        if abs(total_acc - 100.0) > 0.1:
+            errors.append(
+                f"Vehicle accident percentages must total 100% - now {total_acc:.1f}%; adjust the Accident column of the vehicle table"
+            )
+            self._vehicle_table.set_validation_state("error")
+        else:
+            self._vehicle_table.set_validation_state("")
+
+        # Minor + Major + Fatal auto-balance, so a wrong total means not entered
+        total_sev = (
+            self.severity_minor.value()
+            + self.severity_major.value()
+            + self.severity_fatal.value()
+        )
+        if total_sev == 0:
+            errors.append(
+                "Accident Severity Distribution is not entered - Minor + Major + Fatal must total 100%"
+            )
+        elif abs(total_sev - 100.0) > 1e-4:
+            errors.append(
+                f"Accident Severity Distribution (Minor + Major + Fatal) must total 100% - now {total_sev:.1f}%"
+            )
+
+        # PWR must be > 0 for HCV/MCV that have traffic
+        labels = dict(_VEHICLES)
+        for key, _ in _VEHICLES:
+            veh = vehicle_data.get(key, {})
+            if key in _HAS_PWR and veh.get("vehicles_per_day", 0) > 0 and veh.get("pwr", 0.0) <= 0:
+                errors.append(
+                    f"Power to Weight Ratio (PWR) for {labels[key]} is 0 - enter the PWR, or set its Vehicles / Day to 0"
+                )
+        return errors
+
+    def _peak_errors(self) -> list[str]:
+        n_peak = self.num_peak_hours.value()
+        if n_peak <= 0:
+            return []
+        errors = []
+        fractions = list(self._peak_table.collect_to_dict().values())
+        zero = [i + 1 for i, v in enumerate(fractions) if v == 0.0]
+        if zero:
+            hrs = ", ".join(f"Peak Hour {h}" for h in zero)
+            errors.append(f"Traffic proportion is 0 for {hrs} - enter the share of daily traffic in each peak hour")
+        # The table caps the total at 100% (typing and loading), so only
+        # "under 100% with no off-peak hours left" can go wrong
+        total = sum(fractions)
+        if n_peak == 24 and total < 1.0 - 1e-6:
+            errors.append(
+                f"With 24 peak hours there are no off-peak hours, so the peak hour proportions must total 100% - now {total * 100:.1f}%"
+            )
+        return errors
+
+    def _wpi_errors(self) -> list[str]:
+        profile = self._wpi_selector.current_profile()
+        if profile is None:
+            return ["No WPI profile is selected - choose a profile in the Wholesale Price Index (WPI) section"]
+        zeros = len(self._wpi_table.validate())
+        if zeros:
+            values = "1 value" if zeros == 1 else f"{zeros} values"
+            return [f"WPI profile '{profile.name}' has {values} of 0 - choose another profile or edit this one"]
+        return []
 
     def _on_validate_clicked(self):
         result = self.validate()
