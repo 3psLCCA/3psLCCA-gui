@@ -126,7 +126,7 @@ class _EmissionsTable(TooltipTableMixin, QTableWidget):
         for col, (label, align) in enumerate([
             ("Vehicle Type",                         _L),
             ("Vehicles / Day",                       _R),
-            ("Emission Factor\n(kgCO₂e/veh-km/day)", _R),
+            ("Emission Factor\n(kgCO₂e/km)", _R),
             ("Emissions\n(kgCO₂e/day)",              _R),
         ]):
             item = QTableWidgetItem(label)
