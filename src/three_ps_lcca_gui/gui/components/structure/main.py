@@ -637,66 +637,73 @@ class StructureTabView(QWidget):
             if hasattr(tab, "freeze"):
                 tab.freeze(frozen)
 
-    def validate(self) -> dict:
-        """
-        Called by OutputsPage when Validate is clicked.
+    def open_fix(self, target: str):
+        """Results "Fix Warnings" for a "Construction Works Data — <target>"
+        card: "Trash" opens the Trash view (the tab is already selected
+        for a tab card)."""
+        if target == "Trash" and self.content_stack.currentIndex() != 1:
+            self.toggle_trash_view()
 
-        Collects all structure data, computes component-wise and page-wise
-        totals, then returns warnings when:
-          - the grand total is zero (nothing entered / all trashed), or
-          - items are sitting in Trash (excluded from calculations).
+    def validate_tabs(self) -> dict[str, dict]:
+        """
+        Called by OutputsPage when Validate is clicked; one entry per tab
+        with issues, keyed by tab name (as in the sidebar), plus one
+        "Trash" entry for all tabs.
+
+        Warns when a tab's cost is zero, saying why (empty / all in the
+        Trash / every rate 0), and, once, how many items are in the Trash
+        and in which tabs (excluded from calculations).
         """
         if not self.controller or not self.controller.engine:
-            return {"errors": [], "warnings": []}
+            return {}
 
-        page_totals: dict[str, float] = {}
-        grand_total = 0.0
-        trash_count = 0
-
+        per_tab = {}
+        trash_by_tab = []
+        total = 0
         for page_name, chunk_id in _PAGES:
             chunk_data = self.controller.engine.fetch_chunk(chunk_id) or {}
             page_total = 0.0
+            trash_count = 0
+            active_count = 0
 
             for comp_name, items in chunk_data.items():
-                comp_total = 0.0
                 for item in items:
                     if item.get("state", {}).get("in_trash", False):
                         trash_count += 1
                         continue
+                    active_count += 1
                     v = item.get("values", {})
                     qty = float(v.get("quantity") or 0)
                     rate = float(v.get("rate") or 0)
-                    comp_total += qty * rate
-                page_total += comp_total
+                    page_total += qty * rate
 
-            page_totals[page_name] = page_total
-            grand_total += page_total
+            if page_total == 0.0:
+                if active_count:
+                    msg = "Total cost is 0 - every material has rate 0"
+                elif trash_count == 1:
+                    msg = "No active materials - the 1 material is in the Trash"
+                elif trash_count:
+                    msg = f"No active materials - all {trash_count} are in the Trash"
+                else:
+                    msg = "No materials added"
+                per_tab[page_name] = {"errors": [], "warnings": [msg]}
+            if trash_count > 0:
+                trash_by_tab.append(f"{page_name}: {trash_count}")
+                total += trash_count
 
+        if trash_by_tab:
+            per_tab["Trash"] = {"errors": [], "warnings": [
+                f"1 material in the Trash is excluded from cost calculations"
+                if total == 1 else
+                f"{total} materials in the Trash are excluded from cost calculations",
+                *trash_by_tab,
+            ]}
+        return per_tab
+
+    def validate(self) -> dict:
         warnings = []
-
-        if grand_total == 0.0:
-            breakdown = "  |  ".join(f"{name}: 0" for name, _ in _PAGES)
-            warnings.append(
-                f"Total construction cost is 0 - no material quantities or rates have been entered, "
-                f"or all items are in the Trash and excluded from the analysis. Tab breakdown: {breakdown}"
-            )
-        else:
-            # Show page-wise breakdown only when total is suspicious (any page is zero)
-            zero_pages = [name for name, total in page_totals.items() if total == 0.0]
-            if zero_pages:
-                warnings.append(
-                    "No materials entered in the following structure tabs (cost is 0): "
-                    + ", ".join(zero_pages)
-                    + " - add items or check if entries are in the Trash"
-                )
-
-        if trash_count > 0:
-            warnings.append(
-                f"{trash_count} item{'s' if trash_count != 1 else ''} "
-                f"in the Trash - excluded from all cost calculations. "
-                f"Open the Trash view to review and restore them if needed."
-            )
-
+        for name, res in self.validate_tabs().items():
+            warnings.extend(f"{name}: {msg}" for msg in res["warnings"])
         return {"errors": [], "warnings": warnings}
 
     def get_data(self) -> dict:

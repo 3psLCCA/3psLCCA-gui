@@ -49,9 +49,9 @@ class CarbonEmissionTabView(QWidget):
             if hasattr(tab, "freeze"):
                 tab.freeze(frozen)
 
-    def validate(self) -> dict:
-        all_errors = []
-        all_warnings = []
+    def validate_tabs(self) -> dict[str, dict]:
+        """Return per-tab validation dicts keyed by tab title."""
+        per_tab = {}
         for i in range(self.tab_view.count()):
             tab = self.tab_view.widget(i)
             if not hasattr(tab, "validate"):
@@ -59,15 +59,23 @@ class CarbonEmissionTabView(QWidget):
             result = tab.validate()
             name = self.tab_view.tabText(i)
             if isinstance(result, dict):
-                all_errors.extend(f"{name}: {msg}" for msg in result.get("errors", []))
-                all_warnings.extend(f"{name}: {msg}" for msg in result.get("warnings", []))
+                errors = list(result.get("errors", []))
+                warnings = list(result.get("warnings", []))
             else:
                 from three_ps_lcca_gui.gui.components.utils.form_builder.form_definitions import ValidationStatus
                 status, issues = result
-                if status == ValidationStatus.ERROR:
-                    all_errors.extend(f"{name}: {msg}" for msg in issues)
-                elif status == ValidationStatus.WARNING:
-                    all_warnings.extend(f"{name}: {msg}" for msg in issues)
+                errors = list(issues) if status == ValidationStatus.ERROR else []
+                warnings = list(issues) if status == ValidationStatus.WARNING else []
+            if errors or warnings:
+                per_tab[name] = {"errors": errors, "warnings": warnings}
+        return per_tab
+
+    def validate(self) -> dict:
+        all_errors = []
+        all_warnings = []
+        for name, res in self.validate_tabs().items():
+            all_errors.extend(f"{name}: {msg}" for msg in res["errors"])
+            all_warnings.extend(f"{name}: {msg}" for msg in res["warnings"])
         return {"errors": all_errors, "warnings": all_warnings}
 
     def get_data(self) -> dict:

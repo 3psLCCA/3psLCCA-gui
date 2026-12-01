@@ -1472,19 +1472,25 @@ class OutputsPage(ScrollableForm):
         all_errors = {}
         all_warnings = {}
 
-        for name, page in self._pages.items():
-            res = page.validate()
+        def _record(key: str, res):
             if isinstance(res, dict):
                 if res.get("errors"):
-                    all_errors[name] = res["errors"]
+                    all_errors[key] = res["errors"]
                 if res.get("warnings"):
-                    all_warnings[name] = res["warnings"]
+                    all_warnings[key] = res["warnings"]
             else:
                 status, issues = res
                 if status == ValidationStatus.ERROR:
-                    all_errors[name] = issues
+                    all_errors[key] = issues
                 elif status == ValidationStatus.WARNING:
-                    all_warnings[name] = issues
+                    all_warnings[key] = issues
+
+        for name, page in self._pages.items():
+            if hasattr(page, "validate_tabs"):
+                for tab_name, res in page.validate_tabs().items():
+                    _record(f"{name} — {tab_name}", res)
+            else:
+                _record(name, page.validate())
 
         if all_errors or all_warnings:
             self.show_results(all_errors, all_warnings)

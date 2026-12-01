@@ -1159,14 +1159,22 @@ class ProjectWindow(QMainWindow):
             self.sidebar.setCurrentItem(items[0])
 
     def _navigate_to_page(self, page_name: str):
-        """Navigate sidebar + content stack to a named page."""
-        widget = self._get_or_create_widget(page_name)
-        if widget:
-            self.content_stack.setCurrentWidget(widget)
-        items = self.sidebar.findItems(
-            page_name, Qt.MatchExactly | Qt.MatchRecursive)
+        """Navigate sidebar + content stack to a named page or 'Parent — Tab'."""
+        parent, _, target = page_name.partition(" — ")
+        flags = Qt.MatchExactly | Qt.MatchRecursive
+        # a target with no sidebar item (e.g. "Trash") opens its page
+        items = (target and self.sidebar.findItems(target, flags)) \
+            or self.sidebar.findItems(parent, flags)
         if items:
             self.sidebar.setCurrentItem(items[0])
+            self._select_sidebar(items[0])
+        else:
+            widget = self._get_or_create_widget(parent)
+            if widget:
+                self.content_stack.setCurrentWidget(widget)
+        page = self.widget_map.get(parent)
+        if target and hasattr(page, "open_fix"):
+            page.open_fix(target)
 
     def _on_compare_requested(self, project_id: str):
         if not COMPARISON_MODE:
