@@ -99,7 +99,8 @@ def _lookup(df, iso3, run, dmgfuncpar, climate, ssp, rcp, disc):
     key = (iso3, run, dmgfuncpar, climate, ssp, rcp, disc["prtp"], disc["eta"], disc["dr"])
     try:
         row = df.loc[key]
-        lo, med, hi = row["16.7%"], row["50%"], row["83.3%"]
+        # the DB stores missing percentiles as the text "NA" - treat any non-number as missing
+        lo, med, hi = (pd.to_numeric(row[c], errors="coerce") for c in ("16.7%", "50%", "83.3%"))
         if pd.isna(lo) or pd.isna(med) or pd.isna(hi):
             return None, "na"
         return (float(lo), float(med), float(hi)), "ok"
@@ -232,7 +233,7 @@ RICKE_FIELDS: list[FieldDef | Section] = [
         warn=(
             0.0001,
             None,
-            "USD to Local Currency Conversion Rate is 0 - the Ricke et al. social cost of carbon will result in 0 in the local currency; enter the current USD-to-local exchange rate",
+            "USD Conversion Rate is 0 - please verify the value",
         ),
     ),
     Section("Inflation Adjustment (CPI)"),
@@ -246,7 +247,7 @@ RICKE_FIELDS: list[FieldDef | Section] = [
         warn=(
             0.0001,
             None,
-            "CPI Ratio is 0 - no inflation adjustment will be applied to the SCC value",
+            "CPI Ratio is 0 - please verify the value",
         ),
     ),
 ]
@@ -465,12 +466,12 @@ class RickeWidget(ScrollableForm):
             if cpi_applied:
                 scc_text = f"{final:,.{DECIMAL_PLACES}f} {currency} / tCO₂   (CPI-adjusted from {displayed:,.{DECIMAL_PLACES}f} in 2018 USD)"
                 ci_text  = (
-                    f"66.7% Confidence Interval:  {adj_lo:,.{DECIMAL_PLACES}f}  –  {adj_hi:,.{DECIMAL_PLACES}f} {currency} / tCO₂  (adjusted)\n"
-                    f"                             {lo:,.{DECIMAL_PLACES}f}  –  {hi:,.{DECIMAL_PLACES}f} USD / tCO₂  (2018 USD)"
+                    f"Likely Range (16.7th–83.3rd percentile):  {adj_lo:,.{DECIMAL_PLACES}f}  –  {adj_hi:,.{DECIMAL_PLACES}f} {currency} / tCO₂  (adjusted)\n"
+                    f"                                          {lo:,.{DECIMAL_PLACES}f}  –  {hi:,.{DECIMAL_PLACES}f} USD / tCO₂  (2018 USD)"
                 )
             else:
-                scc_text = f"{final:,.{DECIMAL_PLACES}f} {currency} / tCO₂   (2018 USD)"
-                ci_text  = f"66.7% Confidence Interval:  {lo:,.{DECIMAL_PLACES}f}  –  {hi:,.{DECIMAL_PLACES}f} {currency} / tCO₂"
+                scc_text = f"{final:,.{DECIMAL_PLACES}f} {currency} / tCO₂   (converted from {displayed:,.{DECIMAL_PLACES}f} in 2018 USD)"
+                ci_text  = f"Likely Range (16.7th–83.3rd percentile):  {adj_lo:,.{DECIMAL_PLACES}f}  –  {adj_hi:,.{DECIMAL_PLACES}f} {currency} / tCO₂"
 
             self._lbl_scc.setText(scc_text)
             self._lbl_scc.setStyleSheet(f"color: {get_token('success')}; font-size: {FS_MD}pt; font-weight: {FW_SEMIBOLD};")

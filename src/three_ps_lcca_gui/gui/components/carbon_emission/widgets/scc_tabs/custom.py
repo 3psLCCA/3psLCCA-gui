@@ -27,8 +27,9 @@ CUSTOM_FIELDS: list[FieldDef | Section] = [
         unit="(Currency/kgCO₂e)",
         warn=(
             0.0001,
-            None,
-            "Social Cost of Carbon is 0 - no carbon pricing will be applied to emissions; enter a positive custom SCC value in the field above",
+            100.0,
+            "Social Cost of Carbon is 0 - please verify the value",
+            "Social Cost of Carbon is above 100 per kg CO₂e - please verify the value is per kg, not per tonne",
         ),
     ),
     FieldDef("source", "Source", "Reference or basis for this SCC value (e.g. government report, paper, agency guideline).", "text"),
