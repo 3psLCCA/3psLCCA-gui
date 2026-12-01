@@ -18,6 +18,10 @@ source:
 build:
   number: 0
   noarch: false
+  # Platform in the build string so the Linux and Windows files get different
+  # names on the GitHub release (py312_linux_64_0 / py312_win_64_0).
+  # '-' is not allowed in a build string, hence linux_64.
+  string: py{{ py }}_{{ target_platform | replace("-", "_") }}_{{ PKG_BUILDNUM }}
   script:  "{{ PYTHON }} -m pip install . --no-deps -vv"
 
   entry_points:

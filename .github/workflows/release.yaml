@@ -405,11 +405,15 @@ jobs:
         path: dist/${{ matrix.subdir }}/*.conda
         retention-days: 3
 
+    # The .conda name has the platform in its build string (meta.yaml),
+    # so the Linux and Windows packages do not replace each other here.
     - name: Upload release assets
       uses: softprops/action-gh-release@v2
       with:
-        files: dist/installer/${{ matrix.subdir }}/*
-        fail_on_unmatched_files: true   # no installer built -> fail, not a silent warning
+        files: |
+          dist/installer/${{ matrix.subdir }}/*
+          dist/${{ matrix.subdir }}/*.conda
+        fail_on_unmatched_files: true   # no installer or package built -> fail, not a silent warning
         token: ${{ secrets.GITHUB_TOKEN }}
 
   workflow-summary:
