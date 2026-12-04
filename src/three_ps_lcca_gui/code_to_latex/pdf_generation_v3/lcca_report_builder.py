@@ -110,7 +110,7 @@ REPORT_SCHEMA = [
     {
         "title": "Table of contents",
         "key": KEY_SHOW_TOC,
-        "render": lambda ctrl, config, paths, logo: front_matter()
+        "render": lambda ctrl, config, paths, logo: front_matter(lcca_layout=True)
     },
     {
         "title": "Introduction",
@@ -591,10 +591,8 @@ def _appendix_c_wpi(controller) -> str:
     return "\n\n".join([
         r"\clearpage",
         r"\begin{landscape}",
-        # A landscape page's header never sees the marks set on it, so name the
-        # appendix in the header directly; the environment's group restores
-        # the normal header afterwards.
-        Command("fancyhead", NoEscape(r"\small " + escape_latex(title)),
+        # Set the landscape page's footer title directly within its group.
+        Command("fancyfoot", NoEscape(r"\small " + escape_latex(title)),
                 options="L").dumps(),
         appendix_counter("C"),
         appendix_heading(title),
@@ -655,6 +653,7 @@ def build_structured_code_to_latex_report_document(controller=None,plot_paths: d
     return build_report_v3_document(
         lcca_report_body(controller, plot_paths, config=config, logo_path=logo_path),
         logo_path=logo_path,
+        project_name=str(_chunk(controller, "general_info").get("project_name") or "Unnamed Project"),
     )
 
 
@@ -773,6 +772,7 @@ def compile_report_pdf(
     output_dir: str | Path,
     filename: str,
     keep_artifacts: bool = False,
+    *, title_case_toc: bool = False,
 ) -> tuple[Path, Path]:
     """Compile any report (LCCA or Bill of Quantities) to <output_dir>/<filename>.pdf.
 
@@ -815,6 +815,12 @@ def compile_report_pdf(
 
             lot_path = tex_path.with_suffix(".lot")
             _run_pdflatex("-draftmode")
+            if title_case_toc and (toc_path := tex_path.with_suffix(".toc")).exists():
+                # These words occur in printed headings, never in link destinations.
+                words = (r" (geometry|description|inputs?|data|construction|maintenance|traffic|"
+                         r"recycling|results|cycle|cost|conclusions|methodology)\b")
+                toc = toc_path.read_text(encoding="utf-8")
+                toc_path.write_text(re.sub(words, lambda match: match[0].title(), toc), encoding="utf-8")
             _dedupe_lot_entries(lot_path)
             _run_pdflatex()
             _dedupe_lot_entries(lot_path)
@@ -862,4 +868,4 @@ def compile_lcca_report_pdf(
             _log(f"[structured_code_to_latex_report] chart generation failed: {exc}")
         return build_structured_code_to_latex_report_document(controller, plot_paths, config=config)
 
-    return compile_report_pdf(controller, _build_tex, output_dir, filename, keep_artifacts)
+    return compile_report_pdf(controller, _build_tex, output_dir, filename, keep_artifacts, title_case_toc=True)
