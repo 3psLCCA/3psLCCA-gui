@@ -360,6 +360,8 @@ def _subsubsection_with_intro(
 ) -> str:
     content = _part(controller, title, exporter, wide=wide, size=size)
     if content and content.strip():
+        if any(r"\label{" + label + "}" not in content for label in re.findall(r"\\ref\{([^{}]+)\}", intro)):
+            intro = ""
         return heading + "\n" + intro + "\n\n" + content
     return ""
 
@@ -561,7 +563,7 @@ def _lcca_results_section(controller, plot_paths: dict | None) -> str:
         clearpage(),
         section("LCCA results"),
         subsection("Life cycle cost results"),
-        table_intro,
+        table_intro if r"\label{tab:lcca_results}" in results_table else "",
         results_table,
     ]
 

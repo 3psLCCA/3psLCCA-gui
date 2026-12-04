@@ -195,6 +195,10 @@ def build_report_v3_document(body: str, logo_path: str = "", *, project_name: st
     return "\n".join([
         *V3_PREAMBLE,
         *([
+            cmd("ExplSyntaxOn"),
+            cmd("DeclareCaptionTextFormat", "reportfullstop", r"#1\regex_match:nnF{[.!?][\s\}]*\Z}{#1}{.}"),
+            cmd("ExplSyntaxOff"),
+            cmd("captionsetup", "textformat=reportfullstop"),
             cmd("fancyhead", cmd("adjustbox", r"max width=0.85\headwidth",
                                  r"\small " + escape_latex(project_name)), options="L"),
             cmd("fancyfoot", r"\small\nouppercase{\leftmark}", options="L"),
