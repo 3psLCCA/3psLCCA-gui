@@ -66,7 +66,7 @@ DISCLAIMER_REPORT = (
     "for any use of the results."
 )
 
-_PERSON_FIELDS = ("Name", "Organization", "Address", "Email", "Phone")
+_PERSON_FIELDS = ("Name", "Organisation", "Address", "Email", "Phone")
 _COVER_GEOMETRY = "left=2.6cm,right=2.2cm,top={top},bottom=1.4cm"
 
 
