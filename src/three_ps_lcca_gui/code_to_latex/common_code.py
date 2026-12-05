@@ -45,7 +45,8 @@ def latex_layout(name: str) -> str:
     return LATEX_TABLE_LAYOUTS[name]
 
 def fields_to_latex(
-    fields: list, data: dict, caption: str, label: str, unit_overrides: dict = None, *, parameter_summary: bool = False
+    fields: list, data: dict, caption: str, label: str, unit_overrides: dict = None, *,
+    parameter_summary: bool = False, table_note: str = "",
 ) -> str:
     """Build a pylatex table from a list of Section/FieldDef entries and a data dict.
 
@@ -57,6 +58,7 @@ def fields_to_latex(
         label:          LaTeX label string, e.g. "tab:bridge_data"
         unit_overrides: optional {field_key: unit_string} to replace FieldDef.unit at render time
         parameter_summary: style for a flat list of parameters, with column headings and row dividers
+        table_note:     optional plain-text note below the table
     """
     tabular = Tabular(NoEscape(latex_layout("field_table")))
     tabular.append(NoEscape(r"\toprule"))
@@ -91,6 +93,9 @@ def fields_to_latex(
                 tabular.append(NoEscape(r"\midrule"))
 
     tabular.append(NoEscape(r"\bottomrule"))
+    if table_note:
+        tabular.add_row([MultiColumn(2, align=NoEscape("@{}l@{}"),
+                                    data=NoEscape(r"\footnotesize " + escape_latex(table_note)))])
 
     table = Table(position="h!")
     table.append(NoEscape(r"\centering"))
