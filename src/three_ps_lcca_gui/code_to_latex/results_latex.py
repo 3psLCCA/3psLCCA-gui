@@ -91,7 +91,7 @@ def results_to_latex(controller) -> str:
     # ── Caption and header (repeated on continued pages) ──────────────────────
     def head(t):
         t.append(NoEscape(r"\toprule"))
-        t.add_row(["Description", f"Present Value ({currency})"])
+        t.add_row(["Description", f"Base year value ({currency})"])
         t.append(NoEscape(r"\midrule"))
 
     longtable_head(table, "Life Cycle Cost Analysis Results", "tab:lcca_results", head)

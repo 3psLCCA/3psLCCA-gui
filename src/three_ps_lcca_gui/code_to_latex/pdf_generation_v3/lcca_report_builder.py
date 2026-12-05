@@ -555,23 +555,21 @@ def _lcca_results_section(controller, plot_paths: dict | None) -> str:
 
     table_intro = (
         r"\noindent Table~\ref{tab:lcca_results} presents a comprehensive summary of the life cycle cost analysis "
-        r"results, expressed as present values. The costs are organised by life cycle stage --- "
-        r"Initial Stage, Use Stage, Reconstruction, and End-of-Life --- and further broken down "
+        r"results, expressed as base-year values. The costs are organised by life cycle stage --- "
+        r"Initial Stage, Use Stage, and End-of-Life Stage --- and further broken down "
         r"by sustainability pillar: Economic, Environmental, and Social."
     )
 
     parts = [
         clearpage(),
         section("LCCA results"),
-        subsection("Life cycle cost results"),
         table_intro if r"\label{tab:lcca_results}" in results_table else "",
         results_table,
     ]
 
     if active_figs and figures.strip():
-        fig_refs = ", ".join(
-            rf"Figure~\ref{{{label}}}" for _, _, label in active_figs
-        )
+        fig_refs = rf"Figure~\ref{{{active_figs[0][2]}}}"
+        fig_refs += rf"-\ref{{{active_figs[-1][2]}}}" if len(active_figs) > 1 else ""
         fig_intro = (
             rf"\noindent The life cycle cost results are further illustrated through the following figures. "
             rf"{fig_refs} present the distribution of costs across the three sustainability pillars "
