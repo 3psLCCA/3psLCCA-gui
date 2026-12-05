@@ -34,10 +34,11 @@ def get_all_structure_chunks() -> dict:
 
 
 def longtable_sections(col_spec: str, n_cols: int, caption: str, label: str,
-                       headers: list, sections: list) -> str:
+                       headers: list, sections: list, *, table_note: str = "") -> str:
     """Build a longtable from pre-built section rows.
 
     sections: list of (header_text, [[cell, ...], ...])
+    table_note: optional note beneath the final rule
     """
     table = LongTable(col_spec)
     header_row = [NoEscape(r"\textbf{" + str(h) + "}") if isinstance(h, NoEscape) else bold(h) for h in headers]
@@ -56,6 +57,10 @@ def longtable_sections(col_spec: str, n_cols: int, caption: str, label: str,
     table.append(NoEscape(r"\endfoot"))
 
     table.append(NoEscape(r"\bottomrule"))
+    if table_note:
+        measure = rf"\settowidth{{\dimen0}}{{\begin{{tabular}}{{{col_spec}}}{'&' * (n_cols - 1)}\end{{tabular}}}}"
+        note = NoEscape(measure + rf"\parbox[t]{{\dimen0}}{{\raggedright\footnotesize {escape_latex(table_note)}}}")
+        table.add_row([MultiColumn(n_cols, align=NoEscape("@{}l@{}"), data=note)])
     table.append(NoEscape(r"\endlastfoot"))
 
     first = True

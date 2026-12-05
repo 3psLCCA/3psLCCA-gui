@@ -63,6 +63,10 @@ def _get_included_table(included: dict) -> str:
         "Materials Included in Carbon Emissions Calculation",
         "tab:material_emissions_included",
         _INC_HEADERS, sections,
+        table_note=NoEscape(
+            r"\textbf{Note:} The conversion factor converts the listed quantity to the unit used by the emission factor. "
+            r"Total emissions are calculated as quantity $\times$ conversion factor $\times$ emission factor."
+        ),
     )
 
 
