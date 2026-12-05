@@ -216,7 +216,8 @@ REPORT_SCHEMA = [
                         "key": KEY_SHOW_SOCIAL_CARBON,
                         "render": lambda ctrl, config, paths, logo: _subsubsection_with_intro(
                             subsubsection("Social Cost of Carbon"),
-                            r"\noindent The social cost of carbon (SCC) quantifies the monetary value of environmental damage caused by each unit of CO\textsubscript{2}e emitted. "
+                            r"\noindent The social cost of carbon (SCC) quantifies the monetary value of environmental damage "
+                            r"caused by each unit of greenhouse gas (GHG) emissions measured in terms of CO\textsubscript{2}e. "
                             r"The following section presents the SCC values and parameters adopted in this assessment.",
                             ctrl, "Social Cost Data", social_cost_data_to_latex,
                         )
