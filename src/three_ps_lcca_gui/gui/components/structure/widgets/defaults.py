@@ -44,3 +44,8 @@ PAGE_DEFAULT_SHEET: dict[str, str] = {
     "str_super_structure": "Super Structure",
     "str_misc":            "Miscellaneous",
 }
+
+COMPONENT_DISPLAY_TITLES = {
+    ("str_misc", "Railing & Crash Barrier & Median"): "Railings, etc.",
+    ("str_misc", "Asphalt, Utilities and Other Materials"): "Surfacing and Other Materials",
+}

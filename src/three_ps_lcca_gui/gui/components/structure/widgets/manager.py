@@ -24,6 +24,7 @@ import datetime
 import traceback
 
 from .base_table import StructureTableWidget, _make_msgbox, _muted
+from .defaults import COMPONENT_DISPLAY_TITLES
 from .material_dialog import MaterialDialog
 from ...utils.definitions import UNIT_DISPLAY
 from ...utils.validation_helpers import freeze_widgets
@@ -398,6 +399,7 @@ class StructureManagerWidget(QWidget):
         g_layout.setSpacing(0)
 
         table = StructureTableWidget(self, name, framed=False)
+        table.title = COMPONENT_DISPLAY_TITLES.get((self.chunk_name, " ".join(name.split())), name)
         self.sections[name] = table
 
         menu = QMenu(group)

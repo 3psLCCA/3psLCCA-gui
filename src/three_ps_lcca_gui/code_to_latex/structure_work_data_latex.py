@@ -1,7 +1,9 @@
+import re
 from collections import defaultdict
 
 from pylatex import LongTable, MultiColumn, NoEscape
 from pylatex.utils import bold, italic, escape_latex
+from ..gui.components.structure.widgets.defaults import COMPONENT_DISPLAY_TITLES
 
 from ..gui.components.utils.common_requested_data import get_chunk, get_currency
 from ..gui.components.utils.definitions import STRUCTURE_CHUNKS, UNIT_DISPLAY
@@ -247,7 +249,7 @@ def _structure_table(chunk: dict, caption: str, label: str, currency: str) -> st
             table.append(_MIDRULE)
         first = False
 
-        table.add_row([MultiColumn(_N_COLS, align="l", data=bold(component_name))])
+        table.add_row([MultiColumn(_N_COLS, align="l", data=bold(COMPONENT_DISPLAY_TITLES.get((label.removeprefix("tab:"), " ".join(component_name.split())), component_name)))])
         table.append(_MIDRULE)
 
         for item in items:
@@ -259,8 +261,11 @@ def _structure_table(chunk: dict, caption: str, label: str, currency: str) -> st
             rate   = v.get("rate")
             total  = (qty * rate) if (qty is not None and rate is not None) else None
 
+            name = v.get("material_name", "")
+            if name and label == "tab:str_misc":
+                name = re.sub(r"(?<=\d)mm\b", " mm", name)
             table.add_row([
-                _mat_cell(v.get("material_name", ""), source),
+                _mat_cell(name, source),
                 _fmt(qty),
                 UNIT_DISPLAY.get(v.get("unit", ""), v.get("unit")) or _CENTER_DASH,
                 _fmt(rate),
