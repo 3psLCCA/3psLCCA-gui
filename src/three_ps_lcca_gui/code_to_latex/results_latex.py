@@ -94,7 +94,7 @@ def results_to_latex(controller) -> str:
         t.add_row(["Description", f"Base year value ({currency})"])
         t.append(NoEscape(r"\midrule"))
 
-    longtable_head(table, "Life Cycle Cost Analysis Results", "tab:lcca_results", head)
+    longtable_head(table, "Life cycle cost analysis results", "tab:lcca_results", head)
 
     # ── Continued footer (every page except last) ─────────────────────────────
     table.append(NoEscape(r"\midrule"))

@@ -295,10 +295,10 @@ def structure_work_data_to_latex(controller=None) -> str:
     tables = []
     for chunk_id, label in STRUCTURE_CHUNKS:
         captions = {
-            "str_foundation":      ("Structure Work Data: Foundation",      "tab:str_foundation"),
-            "str_sub_structure":   ("Structure Work Data: Sub-Structure",   "tab:str_sub_structure"),
-            "str_super_structure": ("Structure Work Data: Super Structure", "tab:str_super_structure"),
-            "str_misc":            ("Structure Work Data: Miscellaneous",   "tab:str_misc"),
+            "str_foundation":      ("Structure work data: foundation",      "tab:str_foundation"),
+            "str_sub_structure":   ("Structure work data: sub-structure",   "tab:str_sub_structure"),
+            "str_super_structure": ("Structure work data: super structure", "tab:str_super_structure"),
+            "str_misc":            ("Structure work data: miscellaneous",   "tab:str_misc"),
         }
         caption, tab_label = captions[chunk_id]
         tables.append(_structure_table(all_chunks[chunk_id], caption, tab_label, currency))

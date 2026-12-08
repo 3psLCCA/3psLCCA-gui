@@ -104,7 +104,7 @@ def _wpi_combined_table(base: dict, selected: dict, ratio: dict) -> str:
 
     table = Table(position="h!")
     table.append(NoEscape(r"\centering"))
-    table.add_caption("WPI Adjustment Factors — Combined. All values in INR.")
+    table.add_caption("WPI adjustment factors — combined. All values in INR.")
     table.append(NoEscape(r"\label{tab:wpi_combined}"))
     table.append(tabular)
 

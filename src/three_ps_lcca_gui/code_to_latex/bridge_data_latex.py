@@ -8,4 +8,4 @@ CHUNK = "bridge_data"
 
 def bridge_data_to_latex(controller: ProjectController) -> str:
     data = controller.get_chunk(CHUNK)
-    return fields_to_latex(BRIDGE_FIELDS, data, "Bridge Data Summary", "tab:bridge_data")
+    return fields_to_latex(BRIDGE_FIELDS, data, "Bridge data summary", "tab:bridge_data")

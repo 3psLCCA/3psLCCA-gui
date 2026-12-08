@@ -15,7 +15,7 @@ def _traffic_fields(data: dict) -> str:
     return fields_to_latex(
         TRAFFIC_FIELDS,
         display_data,
-        "Traffic and Road Data",
+        "Traffic and road data",
         "tab:traffic_and_road_data",
         unit_overrides={"crash_rate_accidents_per_million_km": r"(accidents / \(10^{6}\) km)"},
         table_note="PCU = passenger car unit.",
