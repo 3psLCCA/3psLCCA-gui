@@ -187,16 +187,18 @@ def collect_for_recycling(all_chunks: dict) -> tuple[defaultdict, defaultdict]:
 
 # ── Structure work table (private) ────────────────────────────────────────────
 
-def _legend(currency: str) -> NoEscape:
-    cur = escape_latex(currency)
+def _legend(databases: set[str]) -> NoEscape:
+    names = escape_latex("; ".join(sorted(databases)))
     return NoEscape(
-        r"\par\smallskip\footnotesize"
-        rf" All rates and totals in {cur}.\quad"
+        r"\par\smallskip{\raggedright\footnotesize\noindent"
         r"\textemdash\,Database value (default);\quad"
         r"$^{\#}$\,Manually entered;\quad"
         r"$^{\S}$\,Modified from database;\quad"
         r"$^{\dagger}$\,Imported from Excel;\quad"
         r"$^{\ddagger}$\,Imported from Excel and modified"
+        + (rf"\par\noindent\textbf{{Rate databases:}} {names}. "
+           "A Schedule of Rates (SOR) lists standard unit rates for construction work." if names else "")
+        + r"\par}"
     )
 
 
@@ -220,7 +222,7 @@ def _padded_text(value):
 
 
 def _structure_table(chunk: dict, caption: str, label: str, currency: str) -> str:
-    headers = ["Material", "Quantity", "Unit", "Rate/Unit", "Rate Source", f"Total ({currency})"]
+    headers = ["Material", "Quantity", "Unit", f"{currency}/Unit", "Rate Source", f"Total ({currency})"]
 
     table = LongTable(_COL_SPEC)
 
@@ -248,6 +250,7 @@ def _structure_table(chunk: dict, caption: str, label: str, currency: str) -> st
     table.append(_BOTTOMRULE)
     table.end_table_last_footer()
 
+    databases = set()
     first = True
     for component_name, items in chunk.items():
         if not first:
@@ -262,6 +265,8 @@ def _structure_table(chunk: dict, caption: str, label: str, currency: str) -> st
                 continue
             v      = item.get("values", {})
             source = item.get("meta", {}).get("source", "db")
+            if db_key := item.get("meta", {}).get("source_db_key"):
+                databases.add(db_key.removeprefix("INDIA/").replace("/", " / "))
             qty    = v.get("quantity")
             rate   = v.get("rate")
             total  = (qty * rate) if (qty is not None and rate is not None) else None
@@ -278,7 +283,7 @@ def _structure_table(chunk: dict, caption: str, label: str, currency: str) -> st
                 _fmt(total),
             ])
 
-    return table.dumps() + "\n" + str(_legend(currency))
+    return table.dumps() + "\n" + str(_legend(databases))
 
 
 # ── Entry point ───────────────────────────────────────────────────────────────
