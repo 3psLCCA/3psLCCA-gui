@@ -224,8 +224,9 @@ class _BasePlotter:
 # ─────────────────────────────────────────────────────────────────────────────
 
 class StageBarPlotter(_BasePlotter):
-    def __init__(self, data: list, currency: str = "INR"):
+    def __init__(self, data: list, currency: str = "INR", *, in_millions: bool = False):
         super().__init__(currency)
+        self._in_millions = in_millions
         self.labels     = [d[0] for d in data]
         self.raw_values = [d[1] for d in data]
         self.values     = [float(v) for v in self.raw_values]
@@ -258,7 +259,8 @@ class StageBarPlotter(_BasePlotter):
         pad   = total_span * 0.15
         for i, raw in enumerate(self.raw_values):
             val = self.values[i]
-            val_str = fmt_currency(raw, self.currency, decimals=2, style="short", use_short_suffix=False)
+            val_str = (f"{val / 1e6:,.2f}" if self._in_millions else
+                       fmt_currency(raw, self.currency, decimals=2, style="short", use_short_suffix=False))
             if val >= total_span * 0.08:
                 self.ax.text(x[i], val + pad * 0.05, val_str,
                     ha="center", va="bottom", fontsize=FS_MD, fontweight="bold", color=tc, zorder=4)
@@ -281,6 +283,9 @@ class StageBarPlotter(_BasePlotter):
 
         self._setup_axes_style(tc, gc, x, self.labels)
         self._setup_y_formatter()
+        if self._in_millions:
+            self.ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v / 1e6:g}"))
+            self.ax.tick_params(axis="both", labelsize=FS_SM + 2)
         if self.values:
             self.ax.set_ylim(min(0, min_v) - pad * 0.2, max(0, max_v) + pad)
 
@@ -294,8 +299,9 @@ class StageBarPlotter(_BasePlotter):
 # ─────────────────────────────────────────────────────────────────────────────
 
 class SustainabilityBarPlotter(_BasePlotter):
-    def __init__(self, data: list, currency: str = "INR"):
+    def __init__(self, data: list, currency: str = "INR", *, in_millions: bool = False):
         super().__init__(currency)
+        self._in_millions = in_millions
         self.data       = data
         self.stages     = [d["stage"] for d in data]
         self.categories = ["Economic", "Environmental", "Social"]
@@ -346,9 +352,16 @@ class SustainabilityBarPlotter(_BasePlotter):
         total_span = max(y_max - y_min, 1.0)
         pad = total_span * 0.15
 
+        def format_value(value):
+            if self._in_millions:
+                scaled = value / 1e6
+                return f"{scaled:.3g}" if 0 < abs(scaled) < 0.005 else f"{scaled:,.2f}"
+            return fmt_currency(value, self.currency, decimals=2, style="short", use_short_suffix=False)
+
         # Reset trackers for actual bar rendering
         pos_bottom = np.zeros(len(self.stages))
         neg_bottom = np.zeros(len(self.stages))
+        report_labels = [[] for _ in self.stages]
 
         for cat in draw_order:
             vals     = np.array(self.values[cat])
@@ -361,8 +374,10 @@ class SustainabilityBarPlotter(_BasePlotter):
                 pos_bottom += pos_vals
                 # Show value inside segment only if tall enough relative to total span (> 10% of chart)
                 for i, (v, b) in enumerate(zip(pos_vals, seg_bot)):
-                    if v >= 0.10 * total_span and pos_bottom[i] >= 0.15 * total_span:
-                        seg_text = fmt_currency(v, self.currency, decimals=2, style="short", use_short_suffix=False)
+                    if self._in_millions and v > 0:
+                        report_labels[i].append((b + v / 2, v, cat))
+                    elif v >= 0.10 * total_span and pos_bottom[i] >= 0.15 * total_span:
+                        seg_text = format_value(v)
                         self.ax.text(
                             x[i], b + v / 2, seg_text,
                             ha="center", va="center", fontsize=FS_SM, fontweight="bold",
@@ -374,8 +389,10 @@ class SustainabilityBarPlotter(_BasePlotter):
                     color=PILLAR_COLORS[cat], edgecolor="none", width=0.45, zorder=3)
                 neg_bottom += neg_vals
                 for i, (v, b) in enumerate(zip(neg_vals, seg_bot)):
-                    if abs(v) >= 0.10 * total_span:
-                        seg_text = fmt_currency(v, self.currency, decimals=2, style="short", use_short_suffix=False)
+                    if self._in_millions and v < 0:
+                        report_labels[i].append((b + v / 2, v, cat))
+                    elif abs(v) >= 0.10 * total_span:
+                        seg_text = format_value(v)
                         self.ax.text(
                             x[i], b + v / 2, seg_text,
                             ha="center", va="center", fontsize=FS_SM, fontweight="bold",
@@ -383,6 +400,7 @@ class SustainabilityBarPlotter(_BasePlotter):
                         )
 
         # Smart Annotator for Bar Totals
+        total_labels = {}
         for i in range(len(self.stages)):
             pos_v = pos_bottom[i]
             neg_v = neg_bottom[i]
@@ -390,13 +408,13 @@ class SustainabilityBarPlotter(_BasePlotter):
 
             # If bar is tall (>= 8% of chart span)
             if pos_v >= total_span * 0.08:
-                tot_str = fmt_currency(pos_v, self.currency, decimals=2, style="short", use_short_suffix=False)
-                self.ax.text(x[i], pos_v + pad * 0.05, tot_str,
+                tot_str = format_value(pos_v)
+                total_labels[i] = self.ax.text(x[i], pos_v + pad * 0.05, tot_str,
                     ha="center", va="bottom", fontsize=FS_MD, fontweight="bold", color=tc, zorder=4)
             elif net_v != 0:
                 # Smart Callout with leader line for tiny bar (prevents overlapping numbers)
-                val_str = fmt_currency(net_v, self.currency, decimals=2, style="short", use_short_suffix=False)
-                self.ax.annotate(
+                val_str = format_value(net_v)
+                total_labels[i] = self.ax.annotate(
                     val_str,
                     xy=(x[i], max(pos_v, 0)),
                     xytext=(x[i], max(pos_v, 0) + pad * 0.5),
@@ -404,13 +422,13 @@ class SustainabilityBarPlotter(_BasePlotter):
                     fontsize=FS_SM, fontweight="bold", color=tc,
                     bbox=dict(boxstyle="round,pad=0.3,rounding_size=0.3", fc=get_token("base"),
                               ec=get_token("surface_mid"), lw=1.0, alpha=0.95),
-                    arrowprops=dict(arrowstyle="-", color=get_token("surface_mid"), lw=1.0),
+                    arrowprops=None if self._in_millions else dict(arrowstyle="-", color=get_token("surface_mid"), lw=1.0),
                     clip_on=False, zorder=5,
                 )
 
         self._setup_axes_style(tc, gc, x, self.stages)
         self._setup_y_formatter()
-        self.ax.set_ylim(min(0, y_min) - pad * 0.2, max(0, y_max) + pad)
+        self.ax.set_ylim(min(0, y_min) - pad * 0.2, max(0, y_max) + pad * (1.8 if self._in_millions else 1))
 
         self._setup_spines(gc)
         self._setup_annotation(tc)
@@ -418,6 +436,36 @@ class SustainabilityBarPlotter(_BasePlotter):
             [Patch(facecolor=PILLAR_COLORS[cat], label=cat) for cat in self.categories],
             "Sustainability Pillars", tc,
         )
+        if self._in_millions:
+            self.fig.subplots_adjust(right=0.98)
+            self.ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v / 1e6:g}"))
+            self.ax.tick_params(axis="both", labelsize=FS_SM + 2)
+            legend = self.ax.get_legend()
+            legend.set_loc("upper center")
+            for text in [*self.ax.texts, *legend.get_texts()]:
+                text.set_fontsize(text.get_fontsize() + 2)
+            # List values below their stage when the segment cannot fit a readable label.
+            line_pt = FS_SM + 3
+            min_span = line_pt * np.ptp(self.ax.get_ylim()) / (self.fig.get_figheight() * 72 * self.ax.get_position().height)
+            stage_labels = []
+            for i, labels in enumerate(report_labels):
+                stage_label = [self.stages[i]]
+                for y, v, cat in labels:
+                    if abs(v) >= min_span:
+                        self.ax.text(x[i], y, format_value(v), ha="center", va="center",
+                                     fontsize=FS_SM + 2, fontweight="bold", color=_lbl_color(PILLAR_COLORS[cat]), zorder=4)
+                    elif cat == "Environmental" and v > 0:
+                        top = y + v / 2
+                        self.ax.annotate(f"{cat}: {format_value(v)}", (x[i], top),
+                                         xytext=(0, 2), textcoords="offset points", ha="center",
+                                         va="bottom", fontsize=FS_SM + 2, color=tc, zorder=5)
+                        if i in total_labels:
+                            label = total_labels[i]
+                            label.set_y(max(label.get_position()[1], top + 1.4 * min_span))
+                    else:
+                        stage_label.append(f"{cat}: {format_value(v)}")
+                stage_labels.append("\n".join(stage_label))
+            self.ax.set_xticklabels(stage_labels)
         return self.fig
 
 

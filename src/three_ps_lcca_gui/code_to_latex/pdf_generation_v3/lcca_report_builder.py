@@ -509,10 +509,10 @@ def _results_part(controller) -> str:
 
 
 _FIGURE_META = [
-    (KEY_PLOT_PILLAR_DONUT,          "LCC components results",                                              "fig:pillar_donut"),
-    (KEY_PLOT_STAGE_BARS,            "Distribution of 3PS and 3 stages of LCC",                            "fig:stage_bars"),
+    (KEY_PLOT_PILLAR_DONUT,          "Distribution of LCC across three pillars (all costs in million {currency})", "fig:pillar_donut"),
+    (KEY_PLOT_STAGE_BARS,            "Distribution of LCC across three stages (all costs in million {currency})", "fig:stage_bars"),
     (KEY_PLOT_SUSTAINABILITY_MATRIX, "Distribution of 3PS and sustainability pillars of LCC",              "fig:sustainability_matrix"),
-    (KEY_PLOT_PILLAR_BARS,           "Distribution of various components of road user cost during construction", "fig:pillar_bars"),
+    (KEY_PLOT_PILLAR_BARS,           "Distribution of LCC across three stages divided into pillars (all costs in million {currency})", "fig:pillar_bars"),
 ]
 
 
@@ -533,10 +533,10 @@ def _plot_figure(plot_paths: dict | None, key: str, caption: str, label: str = "
     ])
 
 
-def _result_figures(plot_paths: dict | None) -> str:
+def _result_figures(plot_paths: dict | None, currency: str) -> str:
     return "\n\n".join(
         part for part in [
-            _plot_figure(plot_paths, key, caption, label)
+            _plot_figure(plot_paths, key, caption.format(currency=currency), label)
             for key, caption, label in _FIGURE_META
         ] if part and part.strip()
     )
@@ -551,7 +551,8 @@ def _lcca_results_section(controller, plot_paths: dict | None) -> str:
         for key, caption, label in _FIGURE_META
         if (plot_paths or {}).get(key)
     ]
-    figures = _result_figures(plot_paths)
+    currency = _valid_result_cache(controller).get("currency") or _chunk(controller, "general_info").get("project_currency") or "INR"
+    figures = _result_figures(plot_paths, currency)
 
     table_intro = (
         r"\noindent Table~\ref{tab:lcca_results} presents a comprehensive summary of the life cycle cost analysis "

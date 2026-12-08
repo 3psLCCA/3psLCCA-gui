@@ -252,10 +252,11 @@ def _add_inner_band_labels(ax, wedges, labels):
 # ─────────────────────────────────────────────────────────────────────────────
 
 class SimplePillarPlotter:
-    def __init__(self, results: dict, currency: str = "INR"):
-        items = _build_pillar_data(results)
+    def __init__(self, results: dict, currency: str = "INR", *, in_millions: bool = False, items: list | None = None):
+        items = _build_pillar_data(results) if items is None else items
         self.labels, self.values, self.colors = [i[0] for i in items], [i[1] for i in items], [i[2] for i in items]
         self.total, self.currency, self.mode = sum(self.values), currency, "Value"
+        self._in_millions = in_millions
         self._center_text  = None
         self._base_radius  = 1.05
 
@@ -268,6 +269,7 @@ class SimplePillarPlotter:
 
     def _fmt(self, val: float) -> str:
         if self.mode == "Percentage": return f"{val / (self.total or 1) * 100:.1f}%"
+        if self._in_millions: return f"{val / 1e6:,.2f}"
         return fmt_currency(val, self.currency, decimals=2, style="short", use_short_suffix=False)
 
     def _hover(self, event):
@@ -334,7 +336,8 @@ class SimplePillarPlotter:
         )
 
         legend_els = [Patch(facecolor=c, label=l) for l, c in zip(self.labels, self.colors)]
-        self.ax.legend(handles=legend_els, loc="upper center", bbox_to_anchor=(0.5, -0.05), ncol=3, frameon=False, fontsize=FS_SM, labelcolor=tc)
+        legend_y = 0.09 if self._in_millions else -0.05
+        self.ax.legend(handles=legend_els, loc="upper center", bbox_to_anchor=(0.5, legend_y), ncol=3, frameon=False, fontsize=FS_SM, labelcolor=tc)
 
         self.ax.axis("off")
         self.ax.set_xlim(-2.15, 2.15)
