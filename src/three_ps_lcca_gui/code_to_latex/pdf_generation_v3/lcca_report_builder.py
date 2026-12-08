@@ -434,7 +434,7 @@ def _summary_from_v3_content(controller=None) -> str:
     content = content.replace(r"\clearpage", r"\clearpage")
     content = content.replace(
         r"\section*{\fontsize{14pt}{16pt}\selectfont\bfseries Summary and Conclusions}",
-        r"\section{Summary and conclusions}",
+        r"\section{Summary and Conclusions}",
     )
     content = content.replace(
         r"\addcontentsline{toc}{section}{Summary and Conclusions}",
