@@ -125,27 +125,27 @@ REPORT_SCHEMA = [
             {
                 "title": "Bridge geometry and description",
                 "key": KEY_SHOW_BRIDGE_DESC,
-                "render": lambda ctrl, config, paths, logo: bridge_description(ctrl)
+                "render": lambda ctrl, config, paths, logo: subsection("Bridge Geometry and Description") + "\n" + _part(ctrl, "Bridge Data", bridge_data_to_latex)
             },
             {
                 "title": "Financial inputs",
                 "key": KEY_SHOW_FINANCIAL,
-                "render": lambda ctrl, config, paths, logo: subsection("Financial inputs") + "\n" + _part(ctrl, "Financial Data", financial_data_to_latex)
+                "render": lambda ctrl, config, paths, logo: subsection("Financial Inputs") + "\n" + _part(ctrl, "Financial Data", financial_data_to_latex)
             },
             {
                 "title": "Construction data",
                 "key": KEY_SHOW_CONSTRUCTION,
-                "render": lambda ctrl, config, paths, logo: subsection("Construction data") + "\n" + _part(ctrl, "Structure Work Data", structure_work_data_to_latex, wide=True, size=r"\footnotesize")
+                "render": lambda ctrl, config, paths, logo: subsection("Construction Data") + "\n" + _part(ctrl, "Structure Work Data", structure_work_data_to_latex, wide=True, size=r"\footnotesize")
             },
             {
                 "title": "Maintenance data",
                 "key": KEY_SHOW_USE_STAGE,
-                "render": lambda ctrl, config, paths, logo: subsection("Maintenance data") + "\n" + _part(ctrl, "Maintenance Data", maintenance_data_to_latex)
+                "render": lambda ctrl, config, paths, logo: subsection("Maintenance Data") + "\n" + _part(ctrl, "Maintenance Data", maintenance_data_to_latex)
             },
             {
                 "title": "Traffic data",
                 "key": None,
-                "render_header": lambda: subsection("Traffic data"),
+                "render_header": lambda: subsection("Traffic Data"),
                 "children": [
                     {
                         "title": "Traffic and road data",
@@ -209,7 +209,7 @@ REPORT_SCHEMA = [
             {
                 "title": "Environmental input data",
                 "key": None,
-                "render_header": lambda: subsection("Environmental input data"),
+                "render_header": lambda: subsection("Environmental Input Data"),
                 "children": [
                     {
                         "title": "Social cost of carbon",
