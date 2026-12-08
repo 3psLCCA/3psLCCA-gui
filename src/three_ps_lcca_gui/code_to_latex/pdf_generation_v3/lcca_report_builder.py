@@ -534,12 +534,14 @@ def _plot_figure(plot_paths: dict | None, key: str, caption: str, label: str = "
 
 
 def _result_figures(plot_paths: dict | None, currency: str) -> str:
-    return "\n\n".join(
-        part for part in [
-            _plot_figure(plot_paths, key, caption.format(currency=currency), label)
-            for key, caption, label in _FIGURE_META
-        ] if part and part.strip()
-    )
+    paths = plot_paths or {}
+    figures = [
+        _plot_figure(paths, key, caption.format(currency=currency), label)
+        for key, caption, label in _FIGURE_META if paths.get(key)
+    ]
+    if paths.get(KEY_PLOT_PILLAR_DONUT) and paths.get(KEY_PLOT_STAGE_BARS):
+        figures[:2] = [r"{\centering\begin{minipage}{0.88\textwidth}", *figures[:2], r"\end{minipage}\par}"]
+    return "\n\n".join(figures)
 
 
 def _lcca_results_section(controller, plot_paths: dict | None) -> str:
