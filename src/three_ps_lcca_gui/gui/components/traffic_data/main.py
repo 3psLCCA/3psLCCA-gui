@@ -807,6 +807,7 @@ class TrafficData(ScrollableForm):
         btn_row.setContentsMargins(0, 0, 0, 0)  # line up with the fields
         btn_clear = QPushButton("Clear All")
         btn_clear.setObjectName("formActionBtn")
+        btn_clear.setProperty("danger", True)
         btn_clear.clicked.connect(self.clear_all)
         btn_row.addWidget(btn_clear, 1)  # half the row: button + equal empty stretch
         btn_row.addStretch(1)

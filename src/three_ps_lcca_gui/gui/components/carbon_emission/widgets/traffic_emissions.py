@@ -382,6 +382,7 @@ class TrafficEmissions(ScrollableForm):
         self.btn_clear = QPushButton("Clear All")
         btn_clear = self.btn_clear
         btn_clear.setObjectName("formActionBtn")
+        btn_clear.setProperty("danger", True)
         btn_clear.clicked.connect(self.clear_all)
 
         btn_row = QHBoxLayout()

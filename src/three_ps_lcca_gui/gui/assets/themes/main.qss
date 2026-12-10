@@ -768,6 +768,9 @@ QPushButton#formActionBtn {
     min-height: $btn-md;
     max-height: $btn-md;
 }
+/* Clear All: same button, danger colours (like the blob manager's delete button) */
+QPushButton#formActionBtn[danger="true"] { color: $danger; border-color: $danger; }
+QPushButton#formActionBtn[danger="true"]:hover { background-color: $danger; color: $base; }
 
 /* ── Split button: Export Priced BOQ | format (summary.py) ───────────────── */
 /* Standard button height (theme.py BTN_MD); no vertical padding or border,

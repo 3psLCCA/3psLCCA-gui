@@ -270,6 +270,7 @@ class Maintenance(ScrollableForm):
 
         self.btn_clear_all = QPushButton("Clear All")
         self.btn_clear_all.setObjectName("formActionBtn")
+        self.btn_clear_all.setProperty("danger", True)
         self.btn_clear_all.clicked.connect(self.clear_all)
 
         if not HIDE_SUGGESTED_VALUES_BTN:
