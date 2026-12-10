@@ -41,6 +41,7 @@ channels:
 
 specs:
   - swas02::three-ps-lcca-gui=3pslcca-version
+  - libblas * *openblas  # numpy's BLAS: OpenBLAS on every platform; conda-forge's Windows default is MKL (112 MB), unused here (no numpy.linalg)
   - fontconfig >=2.18.3 # [linux] skip the 2.18.1 FcCharSetFindLeafForward segfault, see devtools/dev_notes_log/3psLCCA_fontconfig_segfault_fix.md
 
 # Add in system env variables
