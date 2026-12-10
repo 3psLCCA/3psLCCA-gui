@@ -568,7 +568,7 @@ class StructureTabView(QWidget):
 
         available_fmts = [
             f for f in (BOQ_FORMATS if boq else EXPORT_FORMATS)
-            if format_available(f)[0] or f.get("binary")
+            if format_available(f)[0]
         ]
         if ext:  # format already chosen (Summary's Export BOQ)
             available_fmts = [f for f in available_fmts if f["ext"] == ext] or available_fmts

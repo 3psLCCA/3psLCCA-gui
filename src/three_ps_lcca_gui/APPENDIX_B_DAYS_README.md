@@ -8,20 +8,15 @@ workbook does that: they use **days per month** (`bridge_data.days_per_month`, w
 
 ## Where it is
 
-The same text is in two files:
+It is in `code_to_typst/appendices/appendix_b.typ`, in the glossary:
 
-- `report/sections/appendix_B_content.py`
-- `code_to_latex/pdf_generation_v3/appendix_B_content.py`
-
-Line 25 (glossary):
-
-```latex
-\item $D_{wm}$ = Number of working days in a month
+```typst
+- $D_(w m)$ = Number of working days in a month
 ```
 
-and 20 formulas: $VOC$, $VOT$, $A_{Tn}$ and $VEC$ for construction, major repair, bearing and
+and 20 formulas: $VOC$, $VOT$, $A_(T n)$ and $VEC$ for construction, major repair, bearing and
 expansion joint replacement, demolition for reconstruction, reconstruction and end-of-life
-demolition (lines 154, 443, 462, 478, 528-747).
+demolition.
 
 ## Fix
 
@@ -32,7 +27,7 @@ symbol and its meaning:
 \item $D_{m}$ = Number of days in a month the traffic is affected
 ```
 
-and replaced every `D_{wm}` with `D_{m}`. Do the same in both files above.
+and replaced every `D_{wm}` with `D_{m}`. Do the same in appendix_b.typ (`D_(w m)` there).
 
 ## Why
 

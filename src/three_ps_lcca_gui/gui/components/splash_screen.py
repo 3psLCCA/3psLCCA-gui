@@ -163,7 +163,7 @@ _IMPORT_LABELS = {
     "numpy": "Loading math libraries\u2026",
     "matplotlib": "Loading charts\u2026",
     "pandas": "Loading data tools\u2026",
-    "three_ps_lcca_gui.code_to_latex": "Loading report engine\u2026",
+    "three_ps_lcca_gui.code_to_typst": "Loading report engine\u2026",
     "three_ps_lcca_gui.gui.components.outputs.outputs_page": "Loading results views\u2026",
     "three_ps_lcca_gui.gui.components.home_page": "Loading home screen\u2026",
 }

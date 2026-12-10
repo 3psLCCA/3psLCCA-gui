@@ -770,8 +770,8 @@ def run_unlogged(cmd) -> int:
 
 def _no_window_flag() -> int:
     """Windows, started without a console (pythonw.exe from the shortcut):
-    CREATE_NO_WINDOW, so the app gets a hidden console that pdflatex and
-    other tools share instead of opening their own windows. Started from a
+    CREATE_NO_WINDOW, so the app gets a hidden console that the tools it
+    starts share instead of opening their own windows. Started from a
     terminal: 0, so the app shares that console and its output shows there."""
     if os.name != "nt":
         return 0
@@ -785,7 +785,7 @@ def _no_window_flag() -> int:
 
 def _app_python() -> str:
     """Windows: prefer python.exe over pythonw.exe so the child app (started
-    with CREATE_NO_WINDOW) owns a hidden console that tools like pdflatex
+    with CREATE_NO_WINDOW) owns a hidden console that the tools it starts
     inherit instead of flashing their own console windows."""
     if os.name == "nt":
         exe = Path(sys.executable)

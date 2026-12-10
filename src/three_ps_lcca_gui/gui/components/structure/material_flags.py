@@ -9,7 +9,7 @@ editing a value and setting it back is not a modification.
 
 Flags and the mark each one gets after the material name in the reports
 (structure work and BOQ; the marks and legend are in
-code_to_latex/structure_work_data_latex.py, _SOURCE_MARK and _legend):
+code_to_typst/structure_work_data_typst.py, SOURCE_MARK and legend):
 
     flag                 mark   meaning
     db                   (none) from the database, unchanged

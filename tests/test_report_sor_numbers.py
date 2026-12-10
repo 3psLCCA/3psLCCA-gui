@@ -2,7 +2,7 @@
 
 Rule: each database (SOR or custom database) in a report gets a number, in
 the order it first appears (category, component, item; trashed items
-skipped). The number follows the change mark (abc$^{1}$, edf$^{\\S\\,2}$).
+skipped). The number follows the change mark, as one superscript (abc¹, edf§ 2).
 Numbers are used only with two or more databases; with one, the legend names
 it. Excel and manual rows never get a number.
 """
@@ -10,7 +10,8 @@ import re
 
 import pytest
 
-from three_ps_lcca_gui.code_to_latex import boq_latex, structure_work_data_latex as swd
+from three_ps_lcca_gui.code_to_typst import boq_typst, structure_work_data_typst as swd
+from three_ps_lcca_gui.code_to_typst.typst_helpers import THIN_SPACE
 from three_ps_lcca_gui.gui.components.structure.material_flags import (
     db_label, material_db_key, report_databases,
 )
@@ -58,7 +59,19 @@ class Ctrl:
 def reports(chunks):
     ctrl = Ctrl(chunks)
     set_controller(ctrl)
-    return swd.structure_work_data_to_latex(ctrl), boq_latex.boq_to_latex(ctrl)
+    parts = boq_typst.boq_parts(ctrl)
+    return swd.structure_work_data_to_typst(ctrl), parts["tables"] + "\n" + parts["legend"]
+
+
+def cell(name, *sup):
+    """The material cell as Typst: name and one superscript (mark, number)."""
+    return f'[#"{name}"#super("{THIN_SPACE.join(sup)}")]'
+
+
+def db_list(*labels):
+    """Regex for the numbered "Databases:" line listing *labels* in order."""
+    return r'"Databases: "' + r".*".join(
+        rf'#super\("{n}"\)#h\(0\.17em\)#"{label}' for n, label in enumerate(labels, 1))
 
 
 C1, C2, C3, C4 = (c for c, _ in STRUCTURE_CHUNKS)
@@ -112,35 +125,37 @@ def test_db_label(key, label):
 
 # ── cell and legend ──────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("source,number,cell", [
-    ("db", None, "abc"),
-    ("db", 1, "abc$^{1}$"),
-    ("db_modified", None, r"abc$^{\S}$"),
-    ("db_modified", 2, r"abc$^{\S\,2}$"),
-    ("custom_db", 3, r"abc$^{\P\,3}$"),
-    ("custom_db_modified", 4, r"abc$^{\|\,4}$"),
-    ("excel", None, r"abc$^{\dagger}$"),
-    ("excel_modified", None, r"abc$^{\ddagger}$"),
-    ("manual", None, r"abc$^{\#}$"),
+@pytest.mark.parametrize("source,number,sup", [
+    ("db", 1, ("1",)),
+    ("db_modified", None, ("§",)),
+    ("db_modified", 2, ("§", "2")),
+    ("custom_db", 3, ("¶", "3")),
+    ("custom_db_modified", 4, ("‖", "4")),
+    ("excel", None, ("†",)),
+    ("excel_modified", None, ("‡",)),
+    ("manual", None, ("#",)),
 ])
-def test_mat_cell(source, number, cell):
-    assert str(swd._mat_cell("abc", source, number)) == cell
+def test_mat_cell(source, number, sup):
+    assert swd.mat_cell("abc", source, number) == cell("abc", *sup)
 
 
-def test_legend_without_databases_is_unchanged():
-    text = str(swd._legend("INR"))
+def test_mat_cell_database_value_has_no_mark():
+    assert swd.mat_cell("abc", "db", None) == '"abc"'
+
+
+def test_legend_without_databases():
+    text = swd.legend("INR")
     assert "Database:" not in text and "Databases:" not in text
 
 
 def test_legend_one_database_named_no_numbers():
-    text = str(swd._legend("INR", [BIHAR]))
-    assert "Database: Bihar – RCD SOR 2025" in text and "$^{1}$" not in text
+    text = swd.legend("INR", [BIHAR])
+    assert "Database: Bihar – RCD SOR 2025" in text and '#super("1")' not in text
 
 
 def test_legend_numbers_databases_in_order():
-    text = str(swd._legend("INR", [MAHA, CUSTOM, BIHAR]))
-    assert re.search(r"Databases: \$\^\{1\}\$\\,Maharashtra.*\$\^\{2\}\$\\,My Rates \(Custom\)"
-                     r".*\$\^\{3\}\$\\,Bihar", text)
+    text = swd.legend("INR", [MAHA, CUSTOM, BIHAR])
+    assert re.search(db_list("Maharashtra", r"My Rates \(Custom\)", "Bihar"), text)
 
 
 # ── the reports ──────────────────────────────────────────────────────────
@@ -153,43 +168,42 @@ def test_three_sors_numbered_same_in_both_reports():
         C3: {"Deck": [db_item("d1", KARN, True), db_item("d2", CUSTOM, True),
                       excel_item("d3")]},
     }
-    for tex in reports(chunks):
-        assert "p1$^{1}$" in tex
-        assert r"p2$^{\S\,2}$" in tex
-        assert r"p3$^{\#}$" in tex
-        assert "q1$^{2}$" in tex
-        assert r"q2$^{\S\,1}$" in tex
-        assert r"q3$^{\P\,3}$" in tex
-        assert r"d1$^{\S\,4}$" in tex          # trashed Karnataka item took no number
-        assert r"d2$^{\|\,4}$" not in tex and r"d2$^{\|\,3}$" in tex
-        assert r"d3$^{\dagger}$" in tex
-        assert re.search(r"Databases: \$\^\{1\}\$\\,Maharashtra.*\$\^\{2\}\$\\,Bihar"
-                         r".*\$\^\{3\}\$\\,My Rates.*\$\^\{4\}\$\\,Karnataka", tex)
+    for text in reports(chunks):
+        assert cell("p1", "1") in text
+        assert cell("p2", "§", "2") in text
+        assert cell("p3", "#") in text
+        assert cell("q1", "2") in text
+        assert cell("q2", "§", "1") in text
+        assert cell("q3", "¶", "3") in text
+        assert cell("d1", "§", "4") in text          # trashed Karnataka item took no number
+        assert cell("d2", "‖", "4") not in text and cell("d2", "‖", "3") in text
+        assert cell("d3", "†") in text
+        assert re.search(db_list("Maharashtra", "Bihar", "My Rates", "Karnataka"), text)
 
 
 def test_one_sor_no_numbers_legend_names_it():
     chunks = {C1: {"Pile": [db_item("p1", BIHAR), db_item("p2", BIHAR, True),
                             excel_item("p3"), manual_item("p4")]}}
-    for tex in reports(chunks):
-        assert re.search(r"p1(?!\$)", tex)
-        assert r"p2$^{\S}$" in tex
-        assert "Database: Bihar – RCD SOR 2025" in tex
-        assert "Databases:" not in tex
+    for text in reports(chunks):
+        assert '"p1"' in text and '[#"p1"#super' not in text
+        assert cell("p2", "§") in text
+        assert "Database: Bihar – RCD SOR 2025" in text
+        assert "Databases:" not in text
 
 
 def test_one_sor_plus_custom_is_two_databases():
     chunks = {C1: {"Pile": [db_item("p1", BIHAR), db_item("p2", CUSTOM)]}}
-    for tex in reports(chunks):
-        assert "p1$^{1}$" in tex and r"p2$^{\P\,2}$" in tex
+    for text in reports(chunks):
+        assert cell("p1", "1") in text and cell("p2", "¶", "2") in text
 
 
 def test_second_sor_only_in_trash_means_one_database():
     chunks = {C1: {"Pile": [db_item("p1", BIHAR), db_item("p2", MAHA, trash=True)]}}
-    for tex in reports(chunks):
-        assert "Database: Bihar" in tex and "$^{1}$" not in tex
+    for text in reports(chunks):
+        assert "Database: Bihar" in text and '#super("1")' not in text
 
 
 def test_no_database_no_database_line():
     chunks = {C1: {"Pile": [excel_item("p1"), manual_item("p2")]}}
-    for tex in reports(chunks):
-        assert "Database" not in tex.replace("Database value", "")
+    for text in reports(chunks):
+        assert "Database" not in text.replace("Database value", "")

@@ -106,104 +106,74 @@ def setup_dev_menu(parent_window, menubar):
 
     dev_menu.addSeparator()
 
-    # --- LaTeX Submenu ---
-    # Each entry: (menu label, module path, function name, output filename)
-    _LATEX_ENTRIES = [
-        ("Bridge Data",    "three_ps_lcca_gui.code_to_latex.bridge_data_latex",    "bridge_data_to_latex",    "bridge_data.tex"),
-        ("Financial Data",    "three_ps_lcca_gui.code_to_latex.financial_data_latex",    "financial_data_to_latex",    "financial_data.tex"),
-        ("Maintenance Data", "three_ps_lcca_gui.code_to_latex.maintenance_data_latex", "maintenance_data_to_latex", "maintenance_data.tex"),
-        ("Vehicle Traffic Data",  "three_ps_lcca_gui.code_to_latex.traffic_data_latex",                                "vehicle_traffic_data_to_latex",  "vehicle_traffic_data.tex"),
-        ("Material Emissions",    "three_ps_lcca_gui.code_to_latex.material_emissions_latex",                          "material_emissions_to_latex",    "material_emissions.tex"),
-        ("Transport Emissions",   "three_ps_lcca_gui.code_to_latex.transport_emissions_latex",                         "transport_emissions_to_latex",   "transport_emissions.tex"),
-        ("Machinery Emissions",   "three_ps_lcca_gui.code_to_latex.machinery_emissions_latex",                         "machinery_emissions_to_latex",   "machinery_emissions.tex"),
-        ("Social Cost Data",     "three_ps_lcca_gui.code_to_latex.social_cost_data_latex",                             "social_cost_data_to_latex",      "social_cost_data.tex"),
-        ("Recycling",            "three_ps_lcca_gui.code_to_latex.recycling_latex",                                   "recycling_to_latex",             "recycling.tex"),
-        ("Final Report",         "three_ps_lcca_gui.code_to_latex.final_report",                           "final_report_to_latex",          "final_report.tex"),
-        ("LCCA Results",         "three_ps_lcca_gui.code_to_latex.results_latex",                          "results_to_latex",               "results.tex"),
-        ("Structure Work Data",  "three_ps_lcca_gui.code_to_latex.structure_work_data_latex",              "structure_work_data_to_latex",   "structure_work_data.tex"),
-        ("Traffic & Road Data",   "three_ps_lcca_gui.code_to_latex.traffic_and_road_data_latex.get_all_data", "traffic_and_road_data_to_latex", "traffic_and_road_data.tex"),
-        ("Traffic Fields",        "three_ps_lcca_gui.code_to_latex.traffic_and_road_data_latex.get_all_data", "traffic_fields_to_latex",        "traffic_fields.tex"),
-        ("Peak Hour Distribution","three_ps_lcca_gui.code_to_latex.traffic_and_road_data_latex.get_all_data", "peak_hour_distribution_to_latex","peak_hour_distribution.tex"),
-        ("Diversion Emissions", "three_ps_lcca_gui.code_to_latex.traffic_and_road_data_latex.get_all_data", "diversion_emissions_to_latex", "diversion_emissions.tex"),
-        ("Vehicle Data",         "three_ps_lcca_gui.code_to_latex.traffic_and_road_data_latex.get_all_data", "vehicle_data_to_latex",          "vehicle_data.tex"),
-        ("WPI Combined",         "three_ps_lcca_gui.code_to_latex.traffic_and_road_data_latex.get_all_data", "wpi_tables_to_latex",            "wpi_tables.tex"),
-        ("WPI Base Factors",     "three_ps_lcca_gui.code_to_latex.traffic_and_road_data_latex.get_all_data", "wpi_base_to_latex",              "wpi_base.tex"),
-        ("WPI Selected Factors", "three_ps_lcca_gui.code_to_latex.traffic_and_road_data_latex.get_all_data", "wpi_selected_to_latex",          "wpi_selected.tex"),
-        ("WPI Ratios",           "three_ps_lcca_gui.code_to_latex.traffic_and_road_data_latex.get_all_data", "wpi_ratio_to_latex",             "wpi_ratio.tex"),
-        
+    # --- Typst Submenu ---
+    # Each entry: (menu label, module in code_to_typst, function, output file name)
+    _M = "three_ps_lcca_gui.code_to_typst."
+    _TYPST_ENTRIES = [
+        ("Bridge Data",            _M + "bridge_data_typst",          "bridge_data_to_typst",            "bridge_data"),
+        ("Financial Data",         _M + "financial_data_typst",       "financial_data_to_typst",         "financial_data"),
+        ("Maintenance Data",       _M + "maintenance_data_typst",     "maintenance_data_to_typst",       "maintenance_data"),
+        ("Structure Work Data",    _M + "structure_work_data_typst",  "structure_work_data_to_typst",    "structure_work_data"),
+        ("Traffic Fields",         _M + "traffic_typst",              "traffic_fields_to_typst",         "traffic_fields"),
+        ("Global Traffic Entry",   _M + "traffic_typst",              "global_traffic_fields_to_typst",  "global_traffic"),
+        ("Vehicle Data",           _M + "traffic_typst",              "vehicle_data_to_typst",           "vehicle_data"),
+        ("Diversion Emissions",    _M + "traffic_typst",              "diversion_emissions_to_typst",    "diversion_emissions"),
+        ("Peak Hour Distribution", _M + "traffic_typst",              "peak_hour_distribution_to_typst", "peak_hour_distribution"),
+        ("WPI Tables",             _M + "traffic_typst",              "wpi_tables_to_typst",             "wpi_tables"),
+        ("Social Cost Data",       _M + "social_cost_data_typst",     "social_cost_data_to_typst",       "social_cost_data"),
+        ("Material Emissions",     _M + "material_emissions_typst",   "material_emissions_to_typst",     "material_emissions"),
+        ("Transport Emissions",    _M + "transport_emissions_typst",  "transport_emissions_to_typst",    "transport_emissions"),
+        ("Machinery Emissions",    _M + "machinery_emissions_typst",  "machinery_emissions_to_typst",    "machinery_emissions"),
+        ("Recycling",              _M + "recycling_typst",            "recycling_to_typst",              "recycling"),
+        ("LCCA Results",           _M + "results_typst",              "results_to_typst",                "results"),
     ]
-    _PDF_ENTRIES = [
-    (
-        "LCCA PDF Report",
-        "three_ps_lcca_gui.code_to_latex.pdf_generation_v3.lcca_report_builder",
-        "compile_lcca_report_pdf",
-        "structured_code_to_latex_report",
-    ),
-]
 
-    def _make_save_latex(module_path, fn_name, filename):
+    def _dev_output_dir():
+        from pathlib import Path
+        out = Path(__file__).parent.parent / "code_to_typst" / "tests"
+        out.mkdir(parents=True, exist_ok=True)
+        return out
+
+    def _make_save_section(module_path, fn_name, filename):
+        """Compile one section on its own: <filename>.typ and .pdf in code_to_typst/tests/."""
         def _handler():
             try:
-                from pathlib import Path
                 import importlib
                 import three_ps_lcca_gui.gui.components.utils.common_requested_data as crd
+                from three_ps_lcca_gui.code_to_typst.typst_helpers import (
+                    compile_pdf, document, logo_asset,
+                )
                 # Force engine save + clear cache (the same way "Save All Chunks" does)
                 crd.get_all_data()
-                
-                mod = importlib.import_module(module_path)
-                fn = getattr(mod, fn_name)
-                tests_dir = Path(__file__).parent.parent / "code_to_latex" / "tests"
-                tests_dir.mkdir(exist_ok=True)
-                out_path = tests_dir / filename
-                from three_ps_lcca_gui.code_to_latex.final_report import build_document
-                doc = build_document(fn(parent_window.controller))
-                out_path.write_text(doc, encoding="utf-8")
-                QMessageBox.information(parent_window, "LaTeX", f"Saved to:\n{out_path}")
+                fn = getattr(importlib.import_module(module_path), fn_name)
+                source = document(fn(parent_window.controller), filename)
+                out = _dev_output_dir()
+                (out / f"{filename}.typ").write_text(source, encoding="utf-8")
+                compile_pdf(source, out / f"{filename}.pdf", logo_asset())
+                QMessageBox.information(parent_window, "Typst", f"Saved to:\n{out / filename}.pdf")
             except Exception as exc:
-                QMessageBox.critical(parent_window, "LaTeX Error", str(exc))
+                QMessageBox.critical(parent_window, "Typst Error", str(exc))
         return _handler
 
-    def _make_compile_pdf(module_path, fn_name, filename):
-        def _handler():
-            try:
-                from pathlib import Path
-                import importlib
-                import three_ps_lcca_gui.gui.components.utils.common_requested_data as crd
+    def _save_full_report():
+        try:
+            import three_ps_lcca_gui.gui.components.utils.common_requested_data as crd
+            from three_ps_lcca_gui.code_to_typst.lcca_report_typst import build_lcca_report_pdf
+            crd.get_all_data()
+            pdf = build_lcca_report_pdf(parent_window.controller, _dev_output_dir() / "lcca_report.pdf")
+            QMessageBox.information(parent_window, "PDF", f"Saved to:\n{pdf}")
+        except Exception as exc:
+            QMessageBox.critical(parent_window, "PDF Error", str(exc))
 
-                crd.get_all_data()
-
-                mod = importlib.import_module(module_path)
-                fn = getattr(mod, fn_name)
-
-                tests_dir = Path(__file__).parent.parent / "code_to_latex" / "tests"
-                tex_path, pdf_path = fn(
-                    parent_window.controller,
-                    output_dir=tests_dir,
-                    filename=filename,
-                    keep_artifacts=True,
-                )
-
-                QMessageBox.information(
-                    parent_window,
-                    "PDF",
-                    f"Saved to:\n{tex_path}\n{pdf_path}",
-                )
-            except Exception as exc:
-                QMessageBox.critical(parent_window, "PDF Error", str(exc))
-        return _handler
-
-    latex_menu = QMenu("LaTeX", dev_menu)
-
-    for label, module_path, fn_name, filename in _LATEX_ENTRIES:
+    typst_menu = QMenu("Typst", dev_menu)
+    for label, module_path, fn_name, filename in _TYPST_ENTRIES:
         action = QAction(f"Save {label} (tests/)", parent_window)
-        action.triggered.connect(_make_save_latex(module_path, fn_name, filename))
-        latex_menu.addAction(action)
-
-    for label, module_path, fn_name, filename in _PDF_ENTRIES:
-        action = QAction(f"Generate {label} (tests/)", parent_window)
-        action.triggered.connect(_make_compile_pdf(module_path, fn_name, filename))
-        latex_menu.addAction(action)
-    dev_menu.addMenu(latex_menu)
+        action.triggered.connect(_make_save_section(module_path, fn_name, filename))
+        typst_menu.addAction(action)
+    action = QAction("Generate LCCA PDF Report (tests/)", parent_window)
+    action.triggered.connect(_save_full_report)
+    typst_menu.addAction(action)
+    dev_menu.addMenu(typst_menu)
 
     # --- Save All Chunks ---
     def _save_all_chunks():
@@ -264,7 +234,7 @@ def setup_dev_menu(parent_window, menubar):
 
             out = {"chunks": raw, "helpers": helpers}
 
-            tests_dir = Path(__file__).parent.parent / "code_to_latex" / "tests" / "chunks"
+            tests_dir = Path(__file__).parent.parent / "code_to_typst" / "tests" / "chunks"
             tests_dir.mkdir(parents=True, exist_ok=True)
             out_path = tests_dir / "chunk.json"
             out_path.write_text(json.dumps(out, indent=2), encoding="utf-8")

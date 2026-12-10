@@ -1,19 +1,14 @@
 """Every character in the shipped SOR databases that the reports print
-(material name, rate source) must compile with the report preamble.
+(material name, rate source) must compile in a report.
 
-pdflatex stops at a Unicode character it has no definition for; ≤ and ≥
-(e.g. "Depth ≤3m" in the Bihar SOR) did that until the preamble declared them.
+(The LaTeX reports stopped at characters without a definition, such as
+≤ and ≥ in "Depth ≤3m" of the Bihar SOR.)
 """
 import json
-import shutil
-import subprocess
 from pathlib import Path
 
-import pytest
-from pylatex.utils import escape_latex
-
-from three_ps_lcca_gui.code_to_latex.pdf_generation_v3.latex_helpers import (
-    build_report_v3_document,
+from three_ps_lcca_gui.code_to_typst.typst_helpers import (
+    compile_pdf, document, paragraph, s, simple_table,
 )
 
 DB_ROOT = (Path(__file__).resolve().parents[1] / "src" / "three_ps_lcca_gui" / "gui"
@@ -46,16 +41,10 @@ def test_le_ge_are_among_them():
     assert "≤" in chars and "≥" in chars
 
 
-@pytest.mark.skipif(shutil.which("pdflatex") is None, reason="pdflatex not installed")
 def test_every_printed_character_compiles(tmp_path):
     chars = printed_characters()
-    body = "\n\n".join(escape_latex(f"U+{ord(ch):04X}: a{ch}b") for ch in chars)
-    body += "\n\n" + r"\begin{tabular}{l}" + escape_latex(chars) + r"\end{tabular}"
-    (tmp_path / "chars.tex").write_text(build_report_v3_document(body), encoding="utf-8")
-    run = subprocess.run(
-        ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "chars.tex"],
-        cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", errors="replace",
-        timeout=180,
-    )
-    errors = [line for line in run.stdout.splitlines() if line.startswith("!")]
-    assert run.returncode == 0, errors
+    body = "\n\n".join(paragraph(f"U+{ord(ch):04X}: a{ch}b") for ch in chars)
+    body += "\n\n" + simple_table(["Characters"], [[s(chars)]], "All characters")
+    out = tmp_path / "chars.pdf"
+    compile_pdf(document(body, "Characters", logo=False), out)
+    assert out.read_bytes()[:5] == b"%PDF-"

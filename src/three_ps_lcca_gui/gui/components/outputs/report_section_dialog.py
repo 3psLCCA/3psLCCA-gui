@@ -7,14 +7,11 @@ the main 3psLCCA GUI application.
 
 import sys
 import os
-import shutil
-import tempfile
 import traceback
 
 
 from PySide6.QtWidgets import (
     QDialog,
-    QDialogButtonBox,
     QVBoxLayout,
     QHBoxLayout,
     QPushButton,
@@ -39,12 +36,11 @@ from three_ps_lcca_gui.gui.theme import (
     SP4, RADIUS_MD, BTN_LG
 )
 from three_ps_lcca_gui.gui.styles import font as _f, btn_primary, btn_outline
-from three_ps_lcca_gui.gui._CONFIG import ALLOW_TEX
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Config keys & Schema
 # ─────────────────────────────────────────────────────────────────────────────
-from three_ps_lcca_gui.code_to_latex.pdf_generation_v3.lcca_report_builder import (
+from three_ps_lcca_gui.code_to_typst.lcca_report_typst import (
     REPORT_SCHEMA,
     KEY_SHOW_TITLE_PAGE,
     KEY_SHOW_LCCA_RESULTS,
@@ -310,65 +306,28 @@ class _PdfGenWorker(QThread):
     """Runs PDF generation on a background thread to avoid freezing the UI."""
 
     finished = Signal(str)        # emitted with final PDF path on success
-    errored = Signal(str, str)    # (error_msg, tex_path_or_empty)- work dir kept alive when tex_path set
+    errored = Signal(str)         # emitted with the error message
 
-    def __init__(self, export_dict, config, output_dir, filename="LCCA_Report", mode="lcca_v3", controller=None):
+    def __init__(self, config, output_dir, filename, controller=None):
         super().__init__()
-        self._export_dict = export_dict
         self._config = config
         self._output_dir = output_dir
         self._filename = filename
-        self._mode = mode
         self._controller = controller
 
     def run(self):
-        work_dir = tempfile.mkdtemp(prefix="3psLCCA_")
         try:
-            stem = self._filename
-            work_stem = os.path.join(work_dir, stem)
+            from three_ps_lcca_gui.code_to_typst.lcca_report_typst import build_lcca_report_pdf
 
-            if self._mode == "lcca_v3":
-                from three_ps_lcca_gui.code_to_latex.pdf_generation_v3.lcca_report_builder import (
-                    compile_lcca_report_pdf,
-                )
-
-                _, final_pdf = compile_lcca_report_pdf(
-                    self._controller,
-                    output_dir=self._output_dir,
-                    filename=stem,
-                    config=self._config,
-                )
-                shutil.rmtree(work_dir, ignore_errors=True)
-                self.finished.emit(str(final_pdf))
-                return
-
-            work_pdf = work_stem + ".pdf"
-            if os.path.exists(work_pdf):
-                final_pdf = os.path.join(self._output_dir, stem + ".pdf")
-                shutil.copy2(work_pdf, final_pdf)
-                
-                shutil.rmtree(work_dir, ignore_errors=True)
-                self.finished.emit(final_pdf)
-            else:
-                tex_path = work_stem + ".tex"
-                if os.path.exists(tex_path) and ALLOW_TEX:
-                    # Keep work_dir alive- dialog cleans it up after export/close
-                    self.errored.emit(
-                        f"PDF compilation failed- LaTeX could not produce a PDF.\n"
-                        f"You can export the .tex file and compile it manually:\n"
-                        f"  pdflatex \"{stem}.tex\"",
-                        tex_path,
-                    )
-                else:
-                    shutil.rmtree(work_dir, ignore_errors=True)
-                    err_msg = "Report generation completed but no output file was found."
-                    if os.path.exists(tex_path):
-                        err_msg = "PDF compilation failed- LaTeX could not produce a PDF."
-                    self.errored.emit(err_msg, "")
-
+            pdf = build_lcca_report_pdf(
+                self._controller,
+                os.path.join(self._output_dir, self._filename + ".pdf"),
+                config=self._config,
+            )
+            self.finished.emit(str(pdf))
         except Exception as e:
-            shutil.rmtree(work_dir, ignore_errors=True)
-            self.errored.emit(f"{type(e).__name__}: {e}", "")
+            traceback.print_exc()
+            self.errored.emit(f"{type(e).__name__}: {e}")
 
 
 # ==============================================================================
@@ -564,7 +523,6 @@ class ReportSectionDialog(QDialog):
         crd.get_all_data()
 
         config = self.tree_sections.get_config()
-        export = self._export_dict
 
         self._set_ui_enabled(False)
         self._dot_count = 0
@@ -577,11 +535,9 @@ class ReportSectionDialog(QDialog):
         QApplication.processEvents()
 
         self._worker = _PdfGenWorker(
-            export,
             config,
             output_dir,
-            filename=filename,
-            mode=self._mode,
+            filename,
             controller=self._controller,
         )
         self._worker.finished.connect(self._on_pdf_success)
@@ -611,69 +567,8 @@ class ReportSectionDialog(QDialog):
             QDesktopServices.openUrl(QUrl.fromLocalFile(pdf_path))
         self.accept()
 
-    def _on_pdf_error(self, error_msg: str, tex_path: str):
-        """Handle PDF generation error- offer .tex export when available."""
+    def _on_pdf_error(self, error_msg: str):
+        """Handle PDF generation error."""
         self._stop_anim()
         self._set_ui_enabled(True)
-
-        if not tex_path:
-            QMessageBox.critical(self, "PDF Generation Failed", error_msg)
-            return
-
-        dlg = QDialog(self)
-        dlg.setWindowTitle("PDF Compilation Failed")
-        dlg.setMinimumWidth(460)
-        lay = QVBoxLayout(dlg)
-        lay.setSpacing(12)
-        lay.setContentsMargins(20, 20, 20, 20)
-
-        lbl = QLabel(error_msg)
-        lbl.setWordWrap(True)
-        lbl.setFont(_f(FS_MD))
-        lay.addWidget(lbl)
-
-        note = QLabel(
-            "The .tex source file is ready. Export it, then run:\n"
-            "  <b>pdflatex LCCA_Report.tex</b>"
-        )
-        note.setTextFormat(Qt.RichText)
-        note.setWordWrap(True)
-        note.setFont(_f(FS_SM))
-        note.setStyleSheet(f"color: {get_token('text_secondary')};")
-        lay.addWidget(note)
-
-        btns = QDialogButtonBox()
-        export_btn = btns.addButton("Export .tex File…", QDialogButtonBox.AcceptRole)
-        btns.addButton("Close", QDialogButtonBox.RejectRole)
-        lay.addWidget(btns)
-
-        work_dir = os.path.dirname(tex_path)
-
-        def _cleanup():
-            shutil.rmtree(work_dir, ignore_errors=True)
-
-        def _export():
-            # Set default directory to Documents
-            default_dir = QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation)
-            default_path = os.path.join(default_dir, "LCCA_Report.tex")
-
-            dest, _ = QFileDialog.getSaveFileName(
-                dlg, "Save .tex File", default_path, "LaTeX Files (*.tex)"
-            )
-            if dest:
-                if not dest.lower().endswith(".tex"):
-                    dest += ".tex"
-                try:
-                    shutil.copy2(tex_path, dest)
-                    QMessageBox.information(
-                        dlg, "Saved",
-                        f"Saved to:\n{dest}\n\nCompile with:\n  pdflatex \"{dest}\""
-                    )
-                    dlg.accept()
-                except Exception as e:
-                    QMessageBox.critical(dlg, "Export Failed", str(e))
-
-        export_btn.clicked.connect(_export)
-        btns.rejected.connect(dlg.reject)
-        dlg.finished.connect(lambda _: _cleanup())
-        dlg.exec()
+        QMessageBox.critical(self, "PDF Generation Failed", error_msg)

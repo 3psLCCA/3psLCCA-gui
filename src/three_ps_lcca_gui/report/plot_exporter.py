@@ -7,8 +7,8 @@ Each function produces a white-background matplotlib Figure with permanent,
 compact labels matching the visible GUI chart labels, so the PNG is fully
 self-explanatory without interactivity.
 
-PNGs are created via tempfile.mkstemp inside output_dir so pdflatex can resolve
-them by basename alone (it runs from that same directory).
+PNGs are created via tempfile.mkstemp inside output_dir; the report copies
+them next to its Typst source and uses them by basename.
 """
 
 import concurrent.futures
@@ -467,8 +467,7 @@ def generate_plots(results: dict, output_dir: str, currency: str = "INR") -> dic
     """Generate all four report chart PNGs into output_dir via tempfile.
 
     Returns {KEY_PLOT_*: basename} for every plot that was successfully saved.
-    The basename is what goes into \\includegraphics- pdflatex resolves it
-    because it runs from the same directory.
+    The report copies each file next to its Typst source and uses the basename.
     """
     os.makedirs(output_dir, exist_ok=True)
     out = {}
