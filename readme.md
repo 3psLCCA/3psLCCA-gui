@@ -11,7 +11,7 @@
 [![Version](https://img.shields.io/badge/version-1.0.0-blue?style=flat-square)](https://github.com/swas02/3psLCCA-gui/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey?style=flat-square&logo=windows&logoColor=white)](https://github.com/swas02/3psLCCA-gui)
 [![Conda](https://img.shields.io/badge/conda--forge-available-44A833?style=flat-square&logo=anaconda&logoColor=white)](https://conda-forge.org/)
-[![LaTeX](https://img.shields.io/badge/PDF%20Reports-LaTeX-008080?style=flat-square&logo=latex&logoColor=white)](https://miktex.org/)
+[![Typst](https://img.shields.io/badge/PDF%20Reports-Typst-239DAD?style=flat-square&logo=typst&logoColor=white)](https://typst.app/)
 [![Maintained](https://img.shields.io/badge/maintained-yes-brightgreen?style=flat-square)](https://github.com/swas02/3psLCCA-gui/commits/main)
 
 **3psLCCA** is a desktop application for evaluating the full economic life cycle of bridge infrastructure — from construction through maintenance, traffic disruption, carbon impact, and end-of-life recycling — with professional PDF report output.
@@ -34,13 +34,13 @@
 | 🏚️ **Demolition** | End-of-life cost and carbon cost as % of construction value |
 | 🌿 **Carbon Emissions** | Machinery, material transport, traffic diversion, and social cost of carbon |
 | ♻️ **Recyclability** | Scrap/salvage value of materials at demolition |
-| 📊 **Outputs & Reports** | LCCA summary charts, PDF/LaTeX reports, Excel export |
+| 📊 **Outputs & Reports** | LCCA summary charts, PDF reports, Excel export |
 
 ---
 
 ## 📦 Installation
 
-### Recommended — Conda (includes portable LaTeX for PDF reports)
+### Recommended — Conda
 
 > Requires [Miniconda](https://docs.conda.io/en/latest/miniconda.html) installed.
 
@@ -49,7 +49,6 @@
 ```bash
 conda config --remove channels defaults
 conda config --add channels conda-forge
-conda config --add channels osdag
 conda config --add channels zehen-249
 conda config --add channels swas02
 ```
@@ -70,8 +69,6 @@ conda install three-ps-lcca-gui
 ---
 
 ### Lightweight — Python venv
-
-> PDF reports require a separately installed [MiKTeX](https://miktex.org/) (added to PATH).
 
 ```bash
 # 1. Create and activate virtual environment
@@ -163,10 +160,7 @@ python devtools/launcher.py
 
 ## 📄 PDF Report Generation
 
-| Setup | LaTeX |
-|---|---|
-| **Conda** | Portable LaTeX bundled — no extra setup |
-| **venv / manual** | Install [MiKTeX](https://miktex.org/) and add to system `PATH` |
+PDF reports are built with [Typst](https://typst.app/) through the `typst` Python package (conda-forge `typst-py`), which every setup installs with the app's other dependencies. Nothing else needs to be installed.
 
 ---
 
@@ -212,8 +206,8 @@ conda env remove -n 3pslcca
 3psLCCA-gui/
 ├── src/three_ps_lcca_gui/
 │   ├── gui/               # PySide6 UI components
-│   ├── core/              # Report generation (LaTeX/PDF)
-│   └── code_to_latex/     # Data → LaTeX converters
+│   ├── core/              # Project storage engine
+│   └── code_to_typst/     # Data → Typst → PDF reports
 ├── 3psLCCA-core/          # Calculation engine (submodule)
 ├── devtools/              # Internal admin tools
 └── environment.yml        # Conda environment spec
@@ -228,5 +222,5 @@ Developed by the [Osdag](https://osdag.fossee.in) team at IIT Bombay under FOSSE
 ---
 
 <div align="center">
-<sub>Built with PySide6 · LaTeX · matplotlib · pandas</sub>
+<sub>Built with PySide6 · Typst · matplotlib · pandas</sub>
 </div>

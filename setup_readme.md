@@ -6,7 +6,7 @@
 
 ## ⚙️ Installation (via Conda)
 
-This is the recommended method as it automatically handles all dependencies, including a **portable LaTeX environment** for PDF reports. Using `conda-forge` avoids any Anaconda Terms of Service (ToS) requirements.
+This is the recommended method as it automatically handles all Python dependencies. Using `conda-forge` avoids any Anaconda Terms of Service (ToS) requirements.
 
 ### 1. Prerequisites
 - **Install Miniconda**: [Download and install Miniconda](https://docs.conda.io/en/latest/miniconda.html).
@@ -20,7 +20,6 @@ conda config --remove channels defaults
 
 # Add required channels
 conda config --add channels conda-forge
-conda config --add channels osdag
 conda config --add channels zehen-249
 conda config --add channels swas02
 
@@ -110,7 +109,7 @@ If you are contributing to the source code, please **first follow the [Installat
 
 ### Option B - Python venv (Lightweight)
 
-A minimal setup using only Python and `pip` - no Conda required. Note: PDF report generation will require a separately installed LaTeX distribution (see [PDF Report Generation](#-pdf-report-generation)).
+A minimal setup using only Python and `pip` - no Conda required.
 
 1. **Create a virtual environment**:
    This isolates the project's dependencies from your global Python installation:
@@ -172,8 +171,7 @@ A minimal setup using only Python and `pip` - no Conda required. Note: PDF repor
 ---
 
 ## 📄 PDF Report Generation
-- **Conda Environment**: Uses a built-in portable LaTeX engine (no extra setup required).
-- **Manual Installation**: Requires a system-wide LaTeX distribution (e.g., [MiKTeX](https://miktex.org/)) added to your system PATH.
+- **All setups** (Conda, venv or the installer): reports are built with [Typst](https://typst.app/), installed with the other dependencies (`typst` on PyPI, `typst-py` on conda-forge). No separate install is needed.
 
 ---
 
