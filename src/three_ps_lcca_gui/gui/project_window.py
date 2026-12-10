@@ -1112,7 +1112,7 @@ class ProjectWindow(QMainWindow):
             reply = QMessageBox.warning(
                 self,
                 "Unlock Project",
-                "Unlocking will clear the current results and reset all inputs.\n\nContinue?",
+                "Unlocking will clear the current results. Your inputs are kept; run Calculate again after editing.\n\nContinue?",
                 QMessageBox.Yes | QMessageBox.No,
                 QMessageBox.No,
             )
@@ -1135,6 +1135,7 @@ class ProjectWindow(QMainWindow):
             if checked else
             "Click to lock this project and prevent accidental edits."
         )
+        self.btn_lock.setToolTip(self._lock_tooltip)
         set_lock_tooltip_target(self.btn_lock if checked else None)
         for page in self.widget_map.values():
             if hasattr(page, "freeze"):

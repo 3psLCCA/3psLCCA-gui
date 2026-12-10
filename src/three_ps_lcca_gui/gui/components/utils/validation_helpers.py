@@ -275,7 +275,7 @@ def validate_form(
 # ── Form freeze / unfreeze ────────────────────────────────────────────────────
 
 
-LOCK_TOOLTIP = "Project is locked - click Unlock in the toolbar to edit."
+LOCK_TOOLTIP = "Project is locked - click the lock icon in the top bar to edit."
 
 
 class _LockEventFilter(QObject):
