@@ -6,7 +6,7 @@ pandas
 numpy
 openpyxl
 PyYAML
-pylatex
+typst>=0.15
 platformdirs
 pywebview
 -e ./3psLCCA-core

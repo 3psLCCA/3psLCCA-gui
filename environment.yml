@@ -1,7 +1,6 @@
 name: 3pslcca
 channels:
   - conda-forge
-  - osdag
   - zehen-249
   - nodefaults
   
@@ -16,9 +15,8 @@ dependencies:
   - numpy
   - openpyxl
   - PyYAML
-  - pylatex
+  - typst-py>=0.15  # PDF reports; PyPI name typst (pyproject.toml / requirements.txt)
   - zehen-249::three-ps-lcca-core
-  - osdag::osdag_latex_env
   - platformdirs
   - tk  # tkinter: the report window (reporter.py) and the launcher's dialogs
   - beautifulsoup4

@@ -18,8 +18,8 @@ three_ps_lcca_gui = [
     "gui/components/structure/registry/material_database/**",
     "gui/components/carbon_emission/cscc-database-2018-master/**",
     "gui/components/utils/doc_handler/doc_build/**",
-    "report/3psLCCAReportTitlePage.tex",
-    "code_to_latex/pdf_generation_v3/images/**"
+    "code_to_typst/images/*.png",
+    "code_to_typst/appendices/*.typ"
 ]
 
 [tool.setuptools.packages.find]
@@ -41,7 +41,7 @@ dependencies = [
     "numpy",
     "openpyxl",
     "PyYAML",
-    "pylatex",
+    "typst>=0.15",  # PDF reports; conda-forge name typst-py (environment.yml / conda-recipe)
     "pywebview",
     "odfpy",
     "beautifulsoup4",

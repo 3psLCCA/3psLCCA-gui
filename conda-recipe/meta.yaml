@@ -30,7 +30,6 @@ build:
     - threePSLCCA=three_ps_lcca_gui.launcher:main
 channels:
   - conda-forge
-  - osdag
   - zehen-249
 
 
@@ -54,9 +53,8 @@ requirements:
     - numpy
     - openpyxl
     - PyYAML
-    - pylatex
+    - typst-py>=0.15  # PDF reports; PyPI name typst
     - zehen-249::three-ps-lcca-core
-    - osdag::osdag_latex_env
     - platformdirs
     - tk  # tkinter: the report window (reporter.py) and the launcher's dialogs
     - beautifulsoup4

@@ -46,7 +46,7 @@ jobs:
       uses: conda-incubator/setup-miniconda@v3
       with:
         miniforge-version: "latest"
-        channels: conda-forge,osdag,zehen-249,swas02
+        channels: conda-forge,zehen-249,swas02
         channel-priority: flexible
     
     - name: Install conda-build and anaconda-client
@@ -220,7 +220,7 @@ jobs:
         LOCAL_CHANNEL="file:///${DIST_DIR#/}"
         
         # Create test environment from the locally built package
-        conda create -n test-env -c "$LOCAL_CHANNEL" -c conda-forge -c osdag -c zehen-249 -c swas02 "three-ps-lcca-gui==$VERSION" -y
+        conda create -n test-env -c "$LOCAL_CHANNEL" -c conda-forge -c zehen-249 -c swas02 "three-ps-lcca-gui==$VERSION" -y
         conda activate test-env
         
         echo "[SUCCESS] Installation successful"

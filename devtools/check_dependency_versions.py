@@ -10,6 +10,9 @@ version specs:
     conda-recipe/meta.yaml  run requirements of the conda package / installer
     installer/construct.yaml  extra specs of the installer (fontconfig)
 
+A package named differently on conda-forge and PyPI (typst-py / typst) is
+matched through CONDA_ALIASES.
+
 Reports a package that is missing from a file, a package listed twice in
 one file, and a package whose version spec differs between files. Also
 checks that pyproject.toml and meta.yaml carry the same app version.
@@ -33,9 +36,12 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 
 # Packages that only belong in the conda files (conda installs Python and
-# pip itself; the LaTeX bundle and fontconfig are conda-only packages; tk is
-# conda's tkinter, which pip cannot install and python.org Python includes).
-CONDA_ONLY = {"python", "pip", "osdag-latex-env", "fontconfig", "tk"}
+# pip itself; fontconfig is a conda-only package; tk is conda's tkinter,
+# which pip cannot install and python.org Python includes).
+CONDA_ONLY = {"python", "pip", "fontconfig", "tk"}
+
+# The same package under a different name on conda-forge: conda name -> PyPI name.
+CONDA_ALIASES = {"typst-py": "typst"}
 
 
 def _read(path: Path) -> str:
@@ -44,9 +50,11 @@ def _read(path: Path) -> str:
 
 
 def norm_name(name: str) -> str:
-    """'zehen-249::three-ps-lcca-core' / 'three_ps_lcca_core' -> 'three-ps-lcca-core'."""
+    """'zehen-249::three-ps-lcca-core' / 'three_ps_lcca_core' -> 'three-ps-lcca-core';
+    a conda-forge name in CONDA_ALIASES becomes its PyPI name ('typst-py' -> 'typst')."""
     name = name.split("::")[-1]
-    return re.sub(r"[-_.]+", "-", name).lower()
+    name = re.sub(r"[-_.]+", "-", name).lower()
+    return CONDA_ALIASES.get(name, name)
 
 
 def split_spec(text: str) -> tuple[str, str]:

@@ -36,7 +36,6 @@ extra_files:
 
 channels:
   - conda-forge
-  - osdag
   - zehen-249
   - swas02
 
