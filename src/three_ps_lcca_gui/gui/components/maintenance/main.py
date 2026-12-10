@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
 )
 
+from three_ps_lcca_gui.gui._CONFIG import HIDE_SUGGESTED_VALUES_BTN
 from ..base_widget import ScrollableForm
 from ..utils.form_builder.form_definitions import FieldDef, Section
 from ..utils.form_builder.form_builder import build_form
@@ -271,8 +272,10 @@ class Maintenance(ScrollableForm):
         self.btn_clear_all.setObjectName("formActionBtn")
         self.btn_clear_all.clicked.connect(self.clear_all)
 
-        btn_layout.addWidget(self.btn_load_suggested)
-        btn_layout.addWidget(self.btn_clear_all)
+        if not HIDE_SUGGESTED_VALUES_BTN:
+            btn_layout.addWidget(self.btn_load_suggested, 1)
+        btn_layout.addWidget(self.btn_clear_all, 1)  # half the row: button + equal empty stretch
+        btn_layout.addStretch(1)
         self.form.addRow(btn_row)
 
     # ── Suggested values ─────────────────────────────────────────────────
