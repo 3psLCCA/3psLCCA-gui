@@ -1,7 +1,7 @@
 # ─────────────────────────────────────────────
 # Dev tool outputs
 # ─────────────────────────────────────────────
-src/three_ps_lcca_gui/code_to_latex/tests/chunks/
+src/three_ps_lcca_gui/code_to_typst/tests/
 # ─────────────────────────────────────────────
 # Local design / dev notes
 # ─────────────────────────────────────────────
@@ -165,6 +165,5 @@ pnpm-debug.log*
 .stylelintcache
 coverage/
 .nyc_output
-/src/three_ps_lcca_gui/code_to_latex/tests
 src/three_ps_lcca_gui/gui/components/structure/registry/material_database/INDIA/Bihar/Darbhanga-2025-notes.md
 src/three_ps_lcca_gui/gui/components/structure/registry/material_catalog_full.json
