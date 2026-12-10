@@ -22,6 +22,12 @@ three_ps_lcca_gui = [
     "code_to_typst/appendices/*.typ"
 ]
 
+# The app reads only cscc_db.pkl; the CSVs it was built from stay in git.
+# (setuptools_scm would otherwise ship every tracked file.)
+[tool.setuptools.exclude-package-data]
+# "*": every package, as the folder name has dashes and is not a package itself.
+"*" = ["*cscc_db_v2.csv", "*cscc_full_v1.csv"]
+
 [tool.setuptools.packages.find]
 namespaces = true
 where = ["src"]
