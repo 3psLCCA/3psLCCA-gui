@@ -463,6 +463,13 @@ def _plot_pillar_bars(results: dict, currency: str) -> plt.Figure:
 # Public entry point
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _plot_stage_distribution(results: dict, currency: str) -> Figure:
+    data = _build_stage_data(results)
+    if any(value < 0 for _, value, _ in data):
+        return StageBarPlotter(data, currency, in_millions=True).setup_plot()
+    return SimplePillarPlotter(results, currency, in_millions=True, items=data).setup_plot()
+
+
 def generate_plots(results: dict, output_dir: str, currency: str = "INR") -> dict:
     """Generate all four report chart PNGs into output_dir via tempfile.
 
@@ -476,16 +483,16 @@ def generate_plots(results: dict, output_dir: str, currency: str = "INR") -> dic
     _jobs = [
         (KEY_PLOT_PILLAR_DONUT,
          lambda: _pillar_totals_ok(results) and bool(_build_pillar_data(results)),
-         lambda: SimplePillarPlotter(results, currency).setup_plot()),
+         lambda: SimplePillarPlotter(results, currency, in_millions=True).setup_plot()),
         (KEY_PLOT_SUSTAINABILITY_MATRIX,
          lambda: _nested_data_ok(results) and bool(_build_nested_pie_data(results)),
          lambda: SustainabilityCircularPlotter(_build_nested_pie_data(results), currency).setup_plot()),
         (KEY_PLOT_STAGE_BARS,
          lambda: bool(_build_stage_data(results)),
-         lambda: StageBarPlotter(_build_stage_data(results), currency).setup_plot()),
+         lambda: _plot_stage_distribution(results, currency)),
         (KEY_PLOT_PILLAR_BARS,
          lambda: bool(_build_agg_pillar_data(results)),
-         lambda: SustainabilityBarPlotter(_build_agg_pillar_data(results), currency).setup_plot()),
+         lambda: SustainabilityBarPlotter(_build_agg_pillar_data(results), currency, in_millions=True).setup_plot()),
     ]
 
     def _run_job(job):

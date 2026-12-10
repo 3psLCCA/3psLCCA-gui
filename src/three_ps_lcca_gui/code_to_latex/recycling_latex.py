@@ -59,7 +59,7 @@ def _get_included_table(included: dict) -> str:
 
     return longtable_sections(
         _INC_SPEC, _INC_COLS,
-        "Materials Included in Recyclability Calculation",
+        "Materials included in recyclability calculation",
         "tab:recycling_included",
         headers, sections,
     )
@@ -79,7 +79,7 @@ def _get_excluded_table(excluded: dict) -> str:
 
     return longtable_sections(
         _EXC_SPEC, _EXC_COLS,
-        "Materials Excluded from Recyclability Calculation",
+        "Materials excluded from recyclability calculation",
         "tab:recycling_excluded",
         _EXC_HEADERS, sections,
     )

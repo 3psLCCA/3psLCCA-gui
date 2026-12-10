@@ -44,7 +44,10 @@ def entered_value_block(paragraph: str, details: list) -> str:
 def latex_layout(name: str) -> str:
     return LATEX_TABLE_LAYOUTS[name]
 
-def fields_to_latex(fields: list, data: dict, caption: str, label: str, unit_overrides: dict = None) -> str:
+def fields_to_latex(
+    fields: list, data: dict, caption: str, label: str, unit_overrides: dict = None, *,
+    parameter_summary: bool = False, table_note: str = "",
+) -> str:
     """Build a pylatex table from a list of Section/FieldDef entries and a data dict.
 
     Columns: Title | Value and Unit
@@ -54,12 +57,17 @@ def fields_to_latex(fields: list, data: dict, caption: str, label: str, unit_ove
         caption:        table caption string
         label:          LaTeX label string, e.g. "tab:bridge_data"
         unit_overrides: optional {field_key: unit_string} to replace FieldDef.unit at render time
+        parameter_summary: style for a flat list of parameters, with column headings and row dividers
+        table_note:     optional plain-text note below the table
     """
     tabular = Tabular(NoEscape(latex_layout("field_table")))
     tabular.append(NoEscape(r"\toprule"))
+    if parameter_summary:
+        tabular.add_row(bold("Parameter"), bold("Value"))
+        tabular.append(NoEscape(r"\midrule"))
 
     first_section = True
-    for entry in fields:
+    for index, entry in enumerate(fields):
         if isinstance(entry, Section):
             if not first_section:
                 tabular.append(NoEscape(r"\midrule"))
@@ -80,9 +88,14 @@ def fields_to_latex(fields: list, data: dict, caption: str, label: str, unit_ove
             if unit:
                 unit = unit if "\\" in unit else escape_latex(unit)
                 value = NoEscape(f"{escape_latex(str(value))} {unit}")
-            tabular.add_row(entry.title, value)
+            tabular.add_row(entry.title.capitalize() if parameter_summary else entry.title, value)
+            if parameter_summary and index < len(fields) - 1:
+                tabular.append(NoEscape(r"\midrule"))
 
     tabular.append(NoEscape(r"\bottomrule"))
+    if table_note:
+        tabular.add_row([MultiColumn(2, align=NoEscape("@{}l@{}"),
+                                    data=NoEscape(r"\footnotesize " + escape_latex(table_note)))])
 
     table = Table(position="h!")
     table.append(NoEscape(r"\centering"))

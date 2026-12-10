@@ -43,12 +43,12 @@ def _generate_package_imports() -> list[str]:
     ]
 
 
-def _footer(with_total: bool) -> str:
-    """Centre footer: "Page N of M" (M = last body page), or just "Page N"."""
+def _footer(with_total: bool, position: str = "C") -> str:
+    """Footer page number, with the last body page when requested."""
     text = r"\small Page~\thepage"
     if with_total:
         text += r"~of~\pageref*{LastPage}"
-    return cmd("fancyfoot", text, options="C")
+    return cmd("fancyfoot", text, options=position)
 
 
 def _header_logo() -> str:
@@ -97,7 +97,6 @@ V3_PREAMBLE = [
     cmd("renewcommand", r"\footrulewidth", "0.4pt"),
     cmd("fancyhead", r"\small\nouppercase{\leftmark}", options="L"),
     cmd("fancyhead", _header_logo(), options="R"),
-    _footer(with_total=True),
     cmd("AtBeginDocument", cmd("pagestyle", "fancy")),
 
     # ── Section / ToC styling ─────────────────────────────────────────────────
@@ -190,11 +189,21 @@ def apply_table_column_backgrounds(latex: str) -> str:
 
 
 
-def build_report_v3_document(body: str, logo_path: str = "") -> str:
+def build_report_v3_document(body: str, logo_path: str = "", *, project_name: str | None = None) -> str:
     """Wrap report body in the V3 LaTeX document shell (shared header and footer)."""
     logo_path = logo_path or DEFAULT_LOGO.as_posix()
     return "\n".join([
         *V3_PREAMBLE,
+        *([
+            cmd("ExplSyntaxOn"),
+            cmd("DeclareCaptionTextFormat", "reportfullstop", r"#1\regex_match:nnF{[.!?][\s\}]*\Z}{#1}{.}"),
+            cmd("ExplSyntaxOff"),
+            cmd("captionsetup", "textformat=reportfullstop"),
+            cmd("fancyhead", cmd("adjustbox", r"max width=0.85\headwidth",
+                                 r"\small " + escape_latex(project_name)), options="L"),
+            cmd("fancyfoot", r"\small\nouppercase{\leftmark}", options="L"),
+        ] if project_name is not None else []),
+        _footer(with_total=True, position="R" if project_name is not None else "C"),
         cmd("renewcommand", r"\ReportHeaderLogo", logo_path),
         cmd("begin", "document"),
         LATEX_FONT_SIZE,
@@ -203,8 +212,9 @@ def build_report_v3_document(body: str, logo_path: str = "") -> str:
     ])
 
 
-def front_matter(figures: bool = True) -> str:
+def front_matter(figures: bool = True, *, lcca_layout: bool = False) -> str:
     """TOC, list of tables, and list of figures (left out when *figures* is False)."""
+    position = "R" if lcca_layout else "C"
     lof = [
         cmd("addcontentsline", "toc", "section", "List of Figures"),
         cmd("listoffigures"),
@@ -215,7 +225,7 @@ def front_matter(figures: bool = True) -> str:
         cmd("pagenumbering", "roman"),
         # The page total counts only the arabic-numbered body, so the roman
         # front-matter pages show just their own number.
-        _footer(with_total=False),
+        _footer(with_total=False, position=position),
         cmd("tableofcontents"),
         clearpage(),
         cmd("addcontentsline", "toc", "section", "List of Tables"),
@@ -223,7 +233,7 @@ def front_matter(figures: bool = True) -> str:
         clearpage(),
         *lof,
         cmd("pagenumbering", "arabic"),
-        _footer(with_total=True),
+        _footer(with_total=True, position=position),
     ])
 
 

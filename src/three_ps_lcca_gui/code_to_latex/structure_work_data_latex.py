@@ -1,7 +1,9 @@
+import re
 from collections import defaultdict
 
 from pylatex import LongTable, MultiColumn, NoEscape
 from pylatex.utils import bold, italic, escape_latex
+from ..gui.components.structure.widgets.defaults import COMPONENT_DISPLAY_TITLES
 
 from ..gui.components.utils.common_requested_data import get_chunk, get_currency
 from ..gui.components.utils.definitions import STRUCTURE_CHUNKS, UNIT_DISPLAY
@@ -32,10 +34,11 @@ def get_all_structure_chunks() -> dict:
 
 
 def longtable_sections(col_spec: str, n_cols: int, caption: str, label: str,
-                       headers: list, sections: list) -> str:
+                       headers: list, sections: list, *, table_note: str = "") -> str:
     """Build a longtable from pre-built section rows.
 
     sections: list of (header_text, [[cell, ...], ...])
+    table_note: optional note beneath the final rule
     """
     table = LongTable(col_spec)
     header_row = [NoEscape(r"\textbf{" + str(h) + "}") if isinstance(h, NoEscape) else bold(h) for h in headers]
@@ -54,6 +57,10 @@ def longtable_sections(col_spec: str, n_cols: int, caption: str, label: str,
     table.append(NoEscape(r"\endfoot"))
 
     table.append(NoEscape(r"\bottomrule"))
+    if table_note:
+        measure = rf"\settowidth{{\dimen0}}{{\begin{{tabular}}{{{col_spec}}}{'&' * (n_cols - 1)}\end{{tabular}}}}"
+        note = NoEscape(measure + rf"\parbox[t]{{\dimen0}}{{\raggedright\footnotesize {escape_latex(table_note)}}}")
+        table.add_row([MultiColumn(n_cols, align=NoEscape("@{}l@{}"), data=note)])
     table.append(NoEscape(r"\endlastfoot"))
 
     first = True
@@ -180,16 +187,18 @@ def collect_for_recycling(all_chunks: dict) -> tuple[defaultdict, defaultdict]:
 
 # ── Structure work table (private) ────────────────────────────────────────────
 
-def _legend(currency: str) -> NoEscape:
-    cur = escape_latex(currency)
+def _legend(databases: set[str]) -> NoEscape:
+    names = escape_latex("; ".join(sorted(databases)))
     return NoEscape(
-        r"\par\smallskip\footnotesize"
-        rf" All rates and totals in {cur}.\quad"
+        r"\par\smallskip{\raggedright\footnotesize\noindent"
         r"\textemdash\,Database value (default);\quad"
         r"$^{\#}$\,Manually entered;\quad"
         r"$^{\S}$\,Modified from database;\quad"
         r"$^{\dagger}$\,Imported from Excel;\quad"
         r"$^{\ddagger}$\,Imported from Excel and modified"
+        + (rf"\par\noindent\textbf{{Rate databases:}} {names}. "
+           "A Schedule of Rates (SOR) lists standard unit rates for construction work." if names else "")
+        + r"\par}"
     )
 
 
@@ -213,7 +222,7 @@ def _padded_text(value):
 
 
 def _structure_table(chunk: dict, caption: str, label: str, currency: str) -> str:
-    headers = ["Material", "Quantity", "Unit", "Rate/Unit", "Rate Source", f"Total ({currency})"]
+    headers = ["Material", "Quantity", "Unit", f"{currency}/Unit", "Rate Source", f"Total ({currency})"]
 
     table = LongTable(_COL_SPEC)
 
@@ -241,13 +250,14 @@ def _structure_table(chunk: dict, caption: str, label: str, currency: str) -> st
     table.append(_BOTTOMRULE)
     table.end_table_last_footer()
 
+    databases = set()
     first = True
     for component_name, items in chunk.items():
         if not first:
             table.append(_MIDRULE)
         first = False
 
-        table.add_row([MultiColumn(_N_COLS, align="l", data=bold(component_name))])
+        table.add_row([MultiColumn(_N_COLS, align="l", data=bold(COMPONENT_DISPLAY_TITLES.get((label.removeprefix("tab:"), " ".join(component_name.split())), component_name)))])
         table.append(_MIDRULE)
 
         for item in items:
@@ -255,12 +265,17 @@ def _structure_table(chunk: dict, caption: str, label: str, currency: str) -> st
                 continue
             v      = item.get("values", {})
             source = item.get("meta", {}).get("source", "db")
+            if db_key := item.get("meta", {}).get("source_db_key"):
+                databases.add(db_key.removeprefix("INDIA/").replace("/", " / "))
             qty    = v.get("quantity")
             rate   = v.get("rate")
             total  = (qty * rate) if (qty is not None and rate is not None) else None
 
+            name = v.get("material_name", "")
+            if name and label == "tab:str_misc":
+                name = re.sub(r"(?<=\d)mm\b", " mm", name)
             table.add_row([
-                _mat_cell(v.get("material_name", ""), source),
+                _mat_cell(name, source),
                 _fmt(qty),
                 UNIT_DISPLAY.get(v.get("unit", ""), v.get("unit")) or _CENTER_DASH,
                 _fmt(rate),
@@ -268,7 +283,7 @@ def _structure_table(chunk: dict, caption: str, label: str, currency: str) -> st
                 _fmt(total),
             ])
 
-    return table.dumps() + "\n" + str(_legend(currency))
+    return table.dumps() + "\n" + str(_legend(databases))
 
 
 # ── Entry point ───────────────────────────────────────────────────────────────
@@ -280,10 +295,10 @@ def structure_work_data_to_latex(controller=None) -> str:
     tables = []
     for chunk_id, label in STRUCTURE_CHUNKS:
         captions = {
-            "str_foundation":      ("Structure Work Data: Foundation",      "tab:str_foundation"),
-            "str_sub_structure":   ("Structure Work Data: Sub-Structure",   "tab:str_sub_structure"),
-            "str_super_structure": ("Structure Work Data: Super Structure", "tab:str_super_structure"),
-            "str_misc":            ("Structure Work Data: Miscellaneous",   "tab:str_misc"),
+            "str_foundation":      ("Structure work data: foundation",      "tab:str_foundation"),
+            "str_sub_structure":   ("Structure work data: sub-structure",   "tab:str_sub_structure"),
+            "str_super_structure": ("Structure work data: super structure", "tab:str_super_structure"),
+            "str_misc":            ("Structure work data: miscellaneous",   "tab:str_misc"),
         }
         caption, tab_label = captions[chunk_id]
         tables.append(_structure_table(all_chunks[chunk_id], caption, tab_label, currency))

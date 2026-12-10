@@ -77,9 +77,12 @@ def _appendix_b_content() -> str:
         r"|>{\fontsize{9pt}{11pt}\selectfont}p{0.18\linewidth}|>{\fontsize{9pt}{11pt}\selectfont}p{0.72\linewidth}|",
     )
     content = re.sub(
-        r"\\caption\*\{\\textit\{Table B-\d+\s+([^{}]+?)\}\}",
-        r"\\caption{\1}",
+        r"\\caption\*\{\\textit\{Table B-(\d+)\s+([^{}]+?)\}\}",
+        r"\\caption{\2}\\label{tab:appendix_b_\1}",
         content,
+    )
+    content = content.replace(
+        "table B-1 to B-16", r"Tables~\ref{tab:appendix_b_1} to~\ref{tab:appendix_b_10}",
     )
     content = re.sub(
         r"\\begin\{align\*\}(.*?)\\end\{align\*\}",

@@ -110,7 +110,7 @@ REPORT_SCHEMA = [
     {
         "title": "Table of contents",
         "key": KEY_SHOW_TOC,
-        "render": lambda ctrl, config, paths, logo: front_matter()
+        "render": lambda ctrl, config, paths, logo: front_matter(lcca_layout=True)
     },
     {
         "title": "Introduction",
@@ -125,27 +125,27 @@ REPORT_SCHEMA = [
             {
                 "title": "Bridge geometry and description",
                 "key": KEY_SHOW_BRIDGE_DESC,
-                "render": lambda ctrl, config, paths, logo: bridge_description(ctrl)
+                "render": lambda ctrl, config, paths, logo: subsection("Bridge Geometry and Description") + "\n" + _part(ctrl, "Bridge Data", bridge_data_to_latex)
             },
             {
                 "title": "Financial inputs",
                 "key": KEY_SHOW_FINANCIAL,
-                "render": lambda ctrl, config, paths, logo: subsection("Financial inputs") + "\n" + _part(ctrl, "Financial Data", financial_data_to_latex)
+                "render": lambda ctrl, config, paths, logo: subsection("Financial Inputs") + "\n" + _part(ctrl, "Financial Data", financial_data_to_latex)
             },
             {
                 "title": "Construction data",
                 "key": KEY_SHOW_CONSTRUCTION,
-                "render": lambda ctrl, config, paths, logo: subsection("Construction data") + "\n" + _part(ctrl, "Structure Work Data", structure_work_data_to_latex, wide=True, size=r"\footnotesize")
+                "render": lambda ctrl, config, paths, logo: subsection("Construction Data") + "\n" + _part(ctrl, "Structure Work Data", structure_work_data_to_latex, wide=True, size=r"\footnotesize")
             },
             {
                 "title": "Maintenance data",
                 "key": KEY_SHOW_USE_STAGE,
-                "render": lambda ctrl, config, paths, logo: subsection("Maintenance data") + "\n" + _part(ctrl, "Maintenance Data", maintenance_data_to_latex)
+                "render": lambda ctrl, config, paths, logo: subsection("Maintenance Data") + "\n" + _part(ctrl, "Maintenance Data", maintenance_data_to_latex)
             },
             {
                 "title": "Traffic data",
                 "key": None,
-                "render_header": lambda: subsection("Traffic data"),
+                "render_header": lambda: subsection("Traffic Data"),
                 "children": [
                     {
                         "title": "Traffic and road data",
@@ -209,14 +209,15 @@ REPORT_SCHEMA = [
             {
                 "title": "Environmental input data",
                 "key": None,
-                "render_header": lambda: subsection("Environmental input data"),
+                "render_header": lambda: subsection("Environmental Input Data"),
                 "children": [
                     {
                         "title": "Social cost of carbon",
                         "key": KEY_SHOW_SOCIAL_CARBON,
                         "render": lambda ctrl, config, paths, logo: _subsubsection_with_intro(
                             subsubsection("Social Cost of Carbon"),
-                            r"\noindent The social cost of carbon (SCC) quantifies the monetary value of environmental damage caused by each unit of CO\textsubscript{2}e emitted. "
+                            r"\noindent The social cost of carbon (SCC) quantifies the monetary value of environmental damage "
+                            r"caused by each unit of greenhouse gas (GHG) emissions measured in terms of CO\textsubscript{2}e. "
                             r"The following section presents the SCC values and parameters adopted in this assessment.",
                             ctrl, "Social Cost Data", social_cost_data_to_latex,
                         )
@@ -360,6 +361,8 @@ def _subsubsection_with_intro(
 ) -> str:
     content = _part(controller, title, exporter, wide=wide, size=size)
     if content and content.strip():
+        if any(r"\label{" + label + "}" not in content for label in re.findall(r"\\ref\{([^{}]+)\}", intro)):
+            intro = ""
         return heading + "\n" + intro + "\n\n" + content
     return ""
 
@@ -431,7 +434,7 @@ def _summary_from_v3_content(controller=None) -> str:
     content = content.replace(r"\clearpage", r"\clearpage")
     content = content.replace(
         r"\section*{\fontsize{14pt}{16pt}\selectfont\bfseries Summary and Conclusions}",
-        r"\section{Summary and conclusions}",
+        r"\section{Summary and Conclusions}",
     )
     content = content.replace(
         r"\addcontentsline{toc}{section}{Summary and Conclusions}",
@@ -506,10 +509,10 @@ def _results_part(controller) -> str:
 
 
 _FIGURE_META = [
-    (KEY_PLOT_PILLAR_DONUT,          "LCC components results",                                              "fig:pillar_donut"),
-    (KEY_PLOT_STAGE_BARS,            "Distribution of 3PS and 3 stages of LCC",                            "fig:stage_bars"),
+    (KEY_PLOT_PILLAR_DONUT,          "Distribution of LCC across three pillars (all costs in million {currency})", "fig:pillar_donut"),
+    (KEY_PLOT_STAGE_BARS,            "Distribution of LCC across three stages (all costs in million {currency})", "fig:stage_bars"),
     (KEY_PLOT_SUSTAINABILITY_MATRIX, "Distribution of 3PS and sustainability pillars of LCC",              "fig:sustainability_matrix"),
-    (KEY_PLOT_PILLAR_BARS,           "Distribution of various components of road user cost during construction", "fig:pillar_bars"),
+    (KEY_PLOT_PILLAR_BARS,           "Distribution of LCC across three stages divided into pillars (all costs in million {currency})", "fig:pillar_bars"),
 ]
 
 
@@ -530,13 +533,15 @@ def _plot_figure(plot_paths: dict | None, key: str, caption: str, label: str = "
     ])
 
 
-def _result_figures(plot_paths: dict | None) -> str:
-    return "\n\n".join(
-        part for part in [
-            _plot_figure(plot_paths, key, caption, label)
-            for key, caption, label in _FIGURE_META
-        ] if part and part.strip()
-    )
+def _result_figures(plot_paths: dict | None, currency: str) -> str:
+    paths = plot_paths or {}
+    figures = [
+        _plot_figure(paths, key, caption.format(currency=currency), label)
+        for key, caption, label in _FIGURE_META if paths.get(key)
+    ]
+    if paths.get(KEY_PLOT_PILLAR_DONUT) and paths.get(KEY_PLOT_STAGE_BARS):
+        figures[:2] = [r"{\centering\begin{minipage}{0.88\textwidth}", *figures[:2], r"\end{minipage}\par}"]
+    return "\n\n".join(figures)
 
 
 def _lcca_results_section(controller, plot_paths: dict | None) -> str:
@@ -548,27 +553,26 @@ def _lcca_results_section(controller, plot_paths: dict | None) -> str:
         for key, caption, label in _FIGURE_META
         if (plot_paths or {}).get(key)
     ]
-    figures = _result_figures(plot_paths)
+    currency = _valid_result_cache(controller).get("currency") or _chunk(controller, "general_info").get("project_currency") or "INR"
+    figures = _result_figures(plot_paths, currency)
 
     table_intro = (
         r"\noindent Table~\ref{tab:lcca_results} presents a comprehensive summary of the life cycle cost analysis "
-        r"results, expressed as present values. The costs are organised by life cycle stage --- "
-        r"Initial Stage, Use Stage, Reconstruction, and End-of-Life --- and further broken down "
+        r"results, expressed as base-year values. The costs are organised by life cycle stage --- "
+        r"Initial Stage, Use Stage, and End-of-Life Stage --- and further broken down "
         r"by sustainability pillar: Economic, Environmental, and Social."
     )
 
     parts = [
         clearpage(),
         section("LCCA results"),
-        subsection("Life cycle cost results"),
-        table_intro,
+        table_intro if r"\label{tab:lcca_results}" in results_table else "",
         results_table,
     ]
 
     if active_figs and figures.strip():
-        fig_refs = ", ".join(
-            rf"Figure~\ref{{{label}}}" for _, _, label in active_figs
-        )
+        fig_refs = rf"Figure~\ref{{{active_figs[0][2]}}}"
+        fig_refs += rf"-\ref{{{active_figs[-1][2]}}}" if len(active_figs) > 1 else ""
         fig_intro = (
             rf"\noindent The life cycle cost results are further illustrated through the following figures. "
             rf"{fig_refs} present the distribution of costs across the three sustainability pillars "
@@ -591,10 +595,8 @@ def _appendix_c_wpi(controller) -> str:
     return "\n\n".join([
         r"\clearpage",
         r"\begin{landscape}",
-        # A landscape page's header never sees the marks set on it, so name the
-        # appendix in the header directly; the environment's group restores
-        # the normal header afterwards.
-        Command("fancyhead", NoEscape(r"\small " + escape_latex(title)),
+        # Set the landscape page's footer title directly within its group.
+        Command("fancyfoot", NoEscape(r"\small " + escape_latex(title)),
                 options="L").dumps(),
         appendix_counter("C"),
         appendix_heading(title),
@@ -655,6 +657,7 @@ def build_structured_code_to_latex_report_document(controller=None,plot_paths: d
     return build_report_v3_document(
         lcca_report_body(controller, plot_paths, config=config, logo_path=logo_path),
         logo_path=logo_path,
+        project_name=str(_chunk(controller, "general_info").get("project_name") or "Unnamed Project"),
     )
 
 
@@ -773,6 +776,7 @@ def compile_report_pdf(
     output_dir: str | Path,
     filename: str,
     keep_artifacts: bool = False,
+    *, title_case_toc: bool = False,
 ) -> tuple[Path, Path]:
     """Compile any report (LCCA or Bill of Quantities) to <output_dir>/<filename>.pdf.
 
@@ -815,6 +819,12 @@ def compile_report_pdf(
 
             lot_path = tex_path.with_suffix(".lot")
             _run_pdflatex("-draftmode")
+            if title_case_toc and (toc_path := tex_path.with_suffix(".toc")).exists():
+                # These words occur in printed headings, never in link destinations.
+                words = (r" (geometry|description|inputs?|data|construction|maintenance|traffic|"
+                         r"recycling|results|cycle|cost|conclusions|methodology)\b")
+                toc = toc_path.read_text(encoding="utf-8")
+                toc_path.write_text(re.sub(words, lambda match: match[0].title(), toc), encoding="utf-8")
             _dedupe_lot_entries(lot_path)
             _run_pdflatex()
             _dedupe_lot_entries(lot_path)
@@ -862,4 +872,4 @@ def compile_lcca_report_pdf(
             _log(f"[structured_code_to_latex_report] chart generation failed: {exc}")
         return build_structured_code_to_latex_report_document(controller, plot_paths, config=config)
 
-    return compile_report_pdf(controller, _build_tex, output_dir, filename, keep_artifacts)
+    return compile_report_pdf(controller, _build_tex, output_dir, filename, keep_artifacts, title_case_toc=True)
