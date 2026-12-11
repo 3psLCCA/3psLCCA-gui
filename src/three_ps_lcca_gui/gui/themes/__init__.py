@@ -566,6 +566,11 @@ def apply_title_bar_color(widget) -> None:
     """
     if sys.platform != "win32" or widget is None or not widget.isWindow():
         return
+    # Only shown windows/dialogs: winId() on a hidden popup (e.g. QMenu(card)) makes its
+    # parent chain native, which leaves stale pixels on Windows. Hidden windows are
+    # coloured on Show by main.py's _TitleBarColorFilter.
+    if not widget.isVisible() or widget.windowType() not in (Qt.Window, Qt.Dialog):
+        return
     try:
         import ctypes
 
