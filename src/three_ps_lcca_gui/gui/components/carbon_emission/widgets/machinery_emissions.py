@@ -17,9 +17,11 @@ import re
 from three_ps_lcca_gui.gui.themes import get_token
 from three_ps_lcca_gui.gui.theme import FS_SECTION, FW_BOLD, SP1, SP2, SP3, SP4
 from three_ps_lcca_gui.gui.styles import font
-from three_ps_lcca_gui.gui.assets.themes.table_style import (
-    ColumnMinWidthMixin,
+from three_ps_lcca_gui.gui.assets.themes.table_style import ColumnMinWidthMixin
+from three_ps_lcca_gui.gui.assets.themes.column_style import (
     apply_column_style,
+    pin_last_column,
+    pinned_view,
 )
 from PySide6.QtWidgets import (
     QComboBox,
@@ -501,7 +503,8 @@ class _DetailedTable(QWidget):
         # widths from the header labels (assets/themes/table_style.py);
         # Action has no width rule there, so it sizes to its buttons
         apply_column_style(t)
-        t.horizontalHeader().setSectionResizeMode(_ACTION_COL, QHeaderView.ResizeToContents)
+        pin_last_column(t)  # Action stays on the right edge while the table scrolls sideways
+        self._action_delegate.track(pinned_view(t))
 
         # Card: heading (title, count, total, ••• menu), table, "+ Add" row
         card = self._card = TableCard(t, "Equipment")
