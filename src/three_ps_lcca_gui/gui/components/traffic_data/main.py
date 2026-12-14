@@ -366,7 +366,7 @@ OUTSIDE_INDIA_FIELDS = [
 
 PROJECT_MODE_FIELDS = [
     Section("Traffic Data"),
-    FieldDef("mode", "Select Standard / Region", "", "combo", options=["INDIA", "GLOBAL"], combo_placeholder=""),
+    FieldDef("mode", "Select Standard / Region", "", "combo", options=["INDIA", "GLOBAL"], combo_placeholder="", default="GLOBAL"),
 ]
 
 
@@ -609,6 +609,7 @@ def _compute_wpi_ratio(selected: dict, base: dict) -> dict:
 class TrafficData(ScrollableForm):
     def __init__(self, controller=None):
         super().__init__(controller=controller, chunk_name=CHUNK)
+        self._frozen = False  # project locked: nothing is saved
         self._suppress_lane_signal = False
         self._last_validate_result: dict | None = None  # stored for theme re-render
         # Load WPI manager - DB profiles loaded once at startup
@@ -618,8 +619,31 @@ class TrafficData(ScrollableForm):
 
     def showEvent(self, event):
         super().showEvent(event)
+        self._start_india_projects_on_india()
         self._sync_mode_from_country()
         self._sync_currency_suffix()
+
+    def _start_india_projects_on_india(self):
+        """First visit of an India project, no traffic mode saved yet: select INDIA and save it.
+
+        Other countries keep the GLOBAL default. A saved mode is never changed.
+        Only the mode is saved, on top of the saved chunk: the widgets may not
+        hold the saved values yet, so saving the whole page could overwrite them.
+        """
+        if self._frozen or not self.controller or not self.controller.engine:
+            return
+        engine = self.controller.engine
+        saved = engine.fetch_chunk(CHUNK) or {}
+        if saved.get("mode"):
+            return
+        country = (engine.fetch_chunk(GEN_CHUNK) or {}).get("project_country") or ""
+        if country.strip().upper() != "INDIA":
+            return
+        self.mode.blockSignals(True)
+        self.mode.setCurrentIndex(self.mode.findText("INDIA"))
+        self.mode.blockSignals(False)
+        self._show_panel(self.mode.currentIndex())
+        self.controller.save_chunk_data(CHUNK, {**saved, "mode": "INDIA"})
 
     def _sync_currency_suffix(self):
         if hasattr(self, "road_user_cost_per_day"):
@@ -1167,6 +1191,7 @@ class TrafficData(ScrollableForm):
     # ── Validation / data export ──────────────────────────────────────────────
 
     def freeze(self, frozen: bool = True):
+        self._frozen = frozen
         freeze_form(TRAFFIC_FIELDS, self, frozen)
         freeze_form(OUTSIDE_INDIA_FIELDS, self, frozen)
         freeze_widgets(frozen, self._vehicle_table, self.mode, self._force_free_flow)
