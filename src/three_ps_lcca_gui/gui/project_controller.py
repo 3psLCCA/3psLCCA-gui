@@ -53,12 +53,6 @@ class ProjectController(QObject):
             self.engine.on_fault = lambda msg: self.fault_occurred.emit(msg)
             self.engine.on_dirty = lambda dirty: self.dirty_changed.emit(dirty)
 
-            if is_new:
-                self.engine.create_checkpoint(
-                    label="initial",
-                    notes="Project created.",
-                )
-
             QTimer.singleShot(0, self.project_loaded.emit)
             return True
 
