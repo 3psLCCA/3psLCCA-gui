@@ -93,10 +93,7 @@ def _divider() -> QFrame:
     line = QFrame()
     line.setFrameShape(QFrame.HLine)
     line.setFixedHeight(1)
-    line.setStyleSheet(
-        f"background-color: {get_token('surface_pressed')}; "
-        f"margin-top: {SP5}px; margin-bottom: {SP5}px; border: none;"
-    )
+    line.setObjectName("resultsDivider")  # main.qss
     return line
 
 
@@ -105,21 +102,18 @@ def _section_heading(title: str) -> QLabel:
     lbl.setWordWrap(True)
     lbl.setContentsMargins(0, SP6, 0, SP2)
     lbl.setFont(_f(FS_SECTION, FW_SEMIBOLD))
-    lbl.setStyleSheet(f"color: {get_token('text')};")
     return lbl
 
 
 def _section_header_with_button(title: str, action_widget: QWidget) -> QWidget:
     """Header row with section title on left and an action widget on right."""
     w = QWidget()
-    w.setStyleSheet("background: transparent; border: none;")
     h = QHBoxLayout(w)
     h.setContentsMargins(0, SP6, 0, SP2)
     h.setSpacing(SP3)
 
     lbl = QLabel(title)
     lbl.setFont(_f(FS_SECTION, FW_SEMIBOLD))
-    lbl.setStyleSheet(f"color: {get_token('text')}; background: transparent; border: none;")
     h.addWidget(lbl)
     h.addStretch()
     h.addWidget(action_widget)
@@ -178,9 +172,7 @@ def _section_description(text: str) -> QLabel:
     lbl = QLabel(text)
     lbl.setWordWrap(True)
     lbl.setFont(_f(FS_MD))
-    lbl.setStyleSheet(
-        f"color: {get_token('text_secondary')}; line-height: 1.4; margin-bottom: {SP4}px;"
-    )
+    lbl.setObjectName("sectionDescription")  # main.qss
     return lbl
 
 
@@ -205,9 +197,7 @@ def _make_issue_card(page_name: str, issues: list, severity: str, navigate_cb) -
     # header: page name only
     name_lbl = QLabel(page_name.upper())
     name_lbl.setFont(_f(FS_SM, FW_MEDIUM))
-    name_lbl.setStyleSheet(
-        f"color: {get_token('text_secondary')}; letter-spacing: 1px; background: transparent;"
-    )
+    name_lbl.setObjectName("issuePageName")  # main.qss
     layout.addWidget(name_lbl)
 
     # issue rows
@@ -219,23 +209,20 @@ def _make_issue_card(page_name: str, issues: list, severity: str, navigate_cb) -
 
         dot_wrapper = QWidget()
         dot_wrapper.setFixedWidth(10)
-        dot_wrapper.setStyleSheet("background: transparent;")
         dw_v = QVBoxLayout(dot_wrapper)
         dw_v.setContentsMargins(0, 0, 0, 0)
         dw_v.setSpacing(0)
         dw_v.addSpacing(6)
         dot = QFrame()
         dot.setFixedSize(6, 6)
-        dot.setStyleSheet(
-            f"background-color: {border_color}; border-radius: 3px;"
-        )
+        dot.setObjectName("issueDot")  # main.qss
+        dot.setProperty("severity", severity)
         dw_v.addWidget(dot)
         dw_v.addStretch()
         row.addWidget(dot_wrapper, 0, Qt.AlignTop)
 
         txt_lbl = QLabel(msg)
         txt_lbl.setFont(_f(FS_MD))
-        txt_lbl.setStyleSheet(f"color: {get_token('text')}; background: transparent;")
         txt_lbl.setWordWrap(True)
         row.addWidget(txt_lbl, 1)
 
@@ -243,7 +230,6 @@ def _make_issue_card(page_name: str, issues: list, severity: str, navigate_cb) -
 
     # footer: button right-aligned below all issues
     footer = QWidget()
-    footer.setStyleSheet("background: transparent;")
     f_lay = QHBoxLayout(footer)
     f_lay.setContentsMargins(0, 0, 0, SP2)
     f_lay.addStretch()
@@ -301,7 +287,6 @@ class ResponsiveTotalCard(QFrame):
 
         # LEFT SIDE: Total
         self.left_widget = QWidget()
-        self.left_widget.setStyleSheet("background: transparent; border: none;")
         left_v = QVBoxLayout(self.left_widget)
         left_v.setContentsMargins(0, 0, 0, 0)
         left_v.setSpacing(0)
@@ -311,11 +296,12 @@ class ResponsiveTotalCard(QFrame):
         r1.setSpacing(SP2)
         dot = QLabel()
         dot.setFixedSize(8, 8)
-        dot.setStyleSheet(f"background-color: {get_token('primary')}; border-radius: 4px; border: none;")
+        dot.setObjectName("kpiDot")  # main.qss
+        dot.setProperty("accent", "primary")
         r1.addWidget(dot)
         title_lbl = QLabel("<b>Total Life Cycle Cost</b>")
         title_lbl.setFont(_f(FS_MD, FW_BOLD))
-        title_lbl.setStyleSheet(f"color: {get_token('text_secondary')}; border: none; background: transparent;")
+        title_lbl.setProperty("tone", "secondary")
         r1.addWidget(title_lbl)
         r1.addStretch()
         left_v.addLayout(r1)
@@ -324,15 +310,11 @@ class ResponsiveTotalCard(QFrame):
         val_str = fmt_currency(total_value, currency, decimals=0, style="short")
         val_lbl = QLabel(val_str)
         val_lbl.setFont(_f(FS_DISP, FW_BOLD))
-        val_lbl.setStyleSheet(f"color: {get_token('text')}; border: none; background: transparent;")
         left_v.addWidget(val_lbl)
 
         curr_lbl = QLabel(currency)
         curr_lbl.setFont(_f(FS_SM, FW_NORMAL))
-        curr_lbl.setStyleSheet(
-            f"color: {get_token('text_secondary')}; border: none; "
-            f"letter-spacing: 0.5px; background: transparent;"
-        )
+        curr_lbl.setObjectName("kpiCurrency")  # main.qss
         left_v.addWidget(curr_lbl)
         left_v.addStretch()
 
@@ -345,14 +327,13 @@ class ResponsiveTotalCard(QFrame):
         )
         
         self.right_widget = QWidget()
-        self.right_widget.setStyleSheet("background: transparent; border: none;")
         right_v = QVBoxLayout(self.right_widget)
         right_v.setContentsMargins(0, 0, 0, 0)
         right_v.setSpacing(0)
         
         lorem_title = QLabel("About This Analysis")
         lorem_title.setFont(_f(FS_SM, FW_MEDIUM))
-        lorem_title.setStyleSheet(f"color: {get_token('text_secondary')}; letter-spacing: 1px; border: none; background: transparent;")
+        lorem_title.setObjectName("kpiAboutTitle")  # main.qss
         right_v.addWidget(lorem_title)
         right_v.addSpacing(SP1 + 2)
         
@@ -360,12 +341,12 @@ class ResponsiveTotalCard(QFrame):
         lorem_lbl.setWordWrap(True)
         lorem_lbl.setAlignment(Qt.AlignJustify)
         lorem_lbl.setFont(_f(FS_MD))
-        lorem_lbl.setStyleSheet(f"color: {get_token('text_secondary')}; line-height: 1.4; border: none; background: transparent;")
+        lorem_lbl.setProperty("tone", "secondary")
         right_v.addWidget(lorem_lbl)
         right_v.addStretch()
 
         self.divider = QFrame()
-        self.divider.setStyleSheet(f"background-color: {get_token('surface_mid')}; border: none;")
+        self.divider.setObjectName("kpiDivider")  # main.qss
         
         self.is_narrow = None
         self._setup_layout(False)
@@ -453,7 +434,7 @@ class LCCSummaryCards(QWidget):
             ("Environmental", "env",    "env"),
             ("Social",        "social", "soc"),
         ]:
-            row2.addWidget(self._card(title, pt.get(key, 0), get_token(token), grand_total=grand_total))
+            row2.addWidget(self._card(title, pt.get(key, 0), token, grand_total=grand_total))
         outer.addLayout(row2)
 
         # ── Row 3: Stage totals ───────────────────────────────────────────
@@ -464,10 +445,11 @@ class LCCSummaryCards(QWidget):
             ("Use",         "use",         "use"),
             ("End-of-Life", "end_of_life", "end"),
         ]:
-            row3.addWidget(self._card(title, stagewise.get(key, 0), get_token(token), grand_total=grand_total))
+            row3.addWidget(self._card(title, stagewise.get(key, 0), token, grand_total=grand_total))
         outer.addLayout(row3)
 
-    def _card(self, title: str, value: float, accent: str, grand_total: float = 0.0) -> QFrame:
+    def _card(self, title: str, value: float, accent_token: str, grand_total: float = 0.0) -> QFrame:
+        accent = get_token(accent_token)
         card = QFrame()
         card.setObjectName("kpiCard")
         card.setGraphicsEffect(None)
@@ -491,12 +473,13 @@ class LCCSummaryCards(QWidget):
 
         dot = QLabel()
         dot.setFixedSize(8, 8)
-        dot.setStyleSheet(f"background-color: {accent}; border-radius: 4px; border: none;")
+        dot.setObjectName("kpiDot")  # main.qss
+        dot.setProperty("accent", accent_token)
         r1.addWidget(dot)
 
         title_lbl = QLabel(title)
         title_lbl.setFont(_f(FS_MD, FW_MEDIUM))
-        title_lbl.setStyleSheet(f"color: {get_token('text_secondary')}; border: none; background: transparent;")
+        title_lbl.setProperty("tone", "secondary")
         r1.addWidget(title_lbl)
         r1.addStretch()
 
@@ -504,7 +487,7 @@ class LCCSummaryCards(QWidget):
             pct_val = (value / grand_total) * 100
             pct_lbl = QLabel(f"{pct_val:.1f}%")
             pct_lbl.setFont(_f(FS_SM, FW_MEDIUM))
-            pct_lbl.setStyleSheet(f"color: {get_token('text_secondary')}; border: none; background: transparent;")
+            pct_lbl.setProperty("tone", "secondary")
             r1.addWidget(pct_lbl)
 
         v.addLayout(r1)
@@ -514,16 +497,12 @@ class LCCSummaryCards(QWidget):
         val_str = fmt_currency(value, self._currency, decimals=0, style="short")
         val_lbl = QLabel(val_str)
         val_lbl.setFont(_f(FS_SECTION, FW_NORMAL))
-        val_lbl.setStyleSheet(f"color: {get_token('text')}; border: none; background: transparent;")
         v.addWidget(val_lbl)
 
         # Currency sub-label — small text below value
         curr_lbl = QLabel(self._currency)
         curr_lbl.setFont(_f(FS_SM, FW_NORMAL))
-        curr_lbl.setStyleSheet(
-            f"color: {get_token('text_secondary')}; border: none; "
-            f"letter-spacing: 0.5px; background: transparent;"
-        )
+        curr_lbl.setObjectName("kpiCurrency")  # main.qss
         v.addWidget(curr_lbl)
 
         card.setMinimumHeight(84)
@@ -578,14 +557,13 @@ class LCCIntroWidget(QWidget):
 
         title = QLabel("About This Report")
         title.setFont(_f(FS_MD, FW_SEMIBOLD))
-        title.setStyleSheet(f"color: {get_token('text')}; border: none;")
         fl.addWidget(title)
 
         lbl = QLabel(body)
         lbl.setWordWrap(True)
         lbl.setTextFormat(Qt.RichText)
         lbl.setFont(_f(FS_MD))
-        lbl.setStyleSheet(f"color: {get_token('text_secondary')}; border: none;")
+        lbl.setProperty("tone", "secondary")
         fl.addWidget(lbl)
 
         outer = QVBoxLayout(self)
@@ -645,35 +623,29 @@ class LCCInsightsWidget(QWidget):
 
         for i, (icon, color_token, html) in enumerate(findings):
             html = self._SEVERITY_PREFIX.get(color_token, "") + html
-            bullet_color = get_token(self._TOKEN_COLORS.get(color_token, "text_secondary"))
 
             if i > 0:
                 sep = QFrame()
                 sep.setFrameShape(QFrame.HLine)
                 sep.setFixedHeight(1)
-                sep.setStyleSheet(
-                    f"background-color: {get_token('surface_mid')}; border: none;"
-                )
+                sep.setObjectName("kpiDivider")  # main.qss
                 card_v.addWidget(sep)
 
             row_frame = QFrame()
-            row_frame.setStyleSheet("QFrame { background: transparent; border: none; }")
             row_h = QHBoxLayout(row_frame)
             row_h.setContentsMargins(0, SP3, 0, SP3)
             row_h.setSpacing(SP3)
 
             dot_wrapper = QWidget()
             dot_wrapper.setFixedWidth(10)
-            dot_wrapper.setStyleSheet("background: transparent;")
             dw_v = QVBoxLayout(dot_wrapper)
             dw_v.setContentsMargins(0, 0, 0, 0)
             dw_v.setSpacing(0)
             dw_v.addSpacing(5)
             dot = QFrame()
             dot.setFixedSize(8, 8)
-            dot.setStyleSheet(
-                f"background-color: {bullet_color}; border-radius: 4px; border: none;"
-            )
+            dot.setObjectName("kpiDot")  # main.qss
+            dot.setProperty("accent", self._TOKEN_COLORS.get(color_token, "text_secondary"))
             dw_v.addWidget(dot)
             dw_v.addStretch()
             row_h.addWidget(dot_wrapper)
@@ -682,7 +654,6 @@ class LCCInsightsWidget(QWidget):
             lbl.setWordWrap(True)
             lbl.setTextFormat(Qt.RichText)
             lbl.setFont(_f(FS_MD))
-            lbl.setStyleSheet(f"color: {get_token('text')}; background: transparent;")
             row_h.addWidget(lbl, 1)
 
             card_v.addWidget(row_frame)
@@ -860,7 +831,6 @@ class OutputsPage(ScrollableForm):
 
         self._header = QLabel("Results")
         self._header.setFont(_f(FS_DISP, FW_BOLD))
-        self._header.setStyleSheet(f"color: {get_token('text')}; border: none;")
         _hdr_h.addWidget(self._header)
         _hdr_h.addStretch()
 
@@ -923,7 +893,6 @@ class OutputsPage(ScrollableForm):
     def _make_context_bar(self) -> QWidget:
         """Muted single-line context tag shown below the page title after analysis."""
         bar = QWidget()
-        bar.setStyleSheet("background: transparent; border: none;")
         v = QVBoxLayout(bar)
         v.setContentsMargins(0, SP2, 0, 0)
         v.setSpacing(0)
@@ -932,25 +901,19 @@ class OutputsPage(ScrollableForm):
             line = QFrame()
             line.setFrameShape(QFrame.HLine)
             line.setFixedHeight(1)
-            line.setStyleSheet(
-                f"background-color: {get_token('surface_pressed')}; border: none;"
-            )
+            line.setObjectName("contextRule")  # main.qss
             return line
 
         v.addWidget(_hr())
 
         inner = QWidget()
-        inner.setStyleSheet("background: transparent; border: none;")
         h = QHBoxLayout(inner)
         h.setContentsMargins(0, SP2, 0, SP2)
         h.setSpacing(0)
 
         self._context_label = QLabel()
         self._context_label.setFont(_f(FS_SM, FW_MEDIUM))
-        self._context_label.setStyleSheet(
-            f"color: {get_token('text_secondary')}; background: transparent; "
-            f"border: none; letter-spacing: 0.5px;"
-        )
+        self._context_label.setObjectName("resultsContext")  # main.qss
         h.addWidget(self._context_label)
         h.addStretch()
         v.addWidget(inner)
@@ -993,10 +956,6 @@ class OutputsPage(ScrollableForm):
 
         parts = [p for p in (project_name, ap_str, self._currency) if p]
         self._context_label.setText("  ·  ".join(parts))
-        self._context_label.setStyleSheet(
-            f"color: {get_token('text_secondary')}; background: transparent; "
-            f"border: none; letter-spacing: 0.5px;"
-        )
         self._context_bar.setVisible(True)
 
 
@@ -1012,9 +971,6 @@ class OutputsPage(ScrollableForm):
                 f"}}"
             )
         self._header.setFont(_f(FS_DISP, FW_BOLD))
-        self._header.setStyleSheet(
-            f"color: {get_token('text')}; border: none; margin-bottom: 0px;"
-        )
         self.btn_calculate.setStyleSheet(btn_primary())
         if hasattr(self, "_ctx_btn_pdf"):
             self._ctx_btn_pdf.setStyleSheet(btn_primary())
@@ -1069,16 +1025,16 @@ class OutputsPage(ScrollableForm):
 
         strip = QFrame()
         strip.setFixedWidth(3)
-        strip.setStyleSheet(f"background-color: {get_token(token)}; border-radius: 2px;")
+        strip.setObjectName("bannerStrip")  # main.qss
+        strip.setProperty("tone", token)
         h.addWidget(strip)
 
         inner = QFrame()
-        inner.setStyleSheet("QFrame { background: transparent; border: none; }")
         v = QVBoxLayout(inner)
         v.setContentsMargins(SP3, SP2, SP3, SP2)
         lbl = QLabel(text)
         lbl.setFont(_f(FS_MD, FW_MEDIUM))
-        lbl.setStyleSheet(f"color: {get_token(token)}; background: transparent;")
+        lbl.setProperty("tone", token)
         v.addWidget(lbl)
         h.addWidget(inner, 1)
 
@@ -1114,7 +1070,7 @@ class OutputsPage(ScrollableForm):
         )
         hint.setFont(_f(FS_MD))
         hint.setWordWrap(True)
-        hint.setStyleSheet(f"color: {get_token('text_secondary')}; background: transparent;")
+        hint.setProperty("tone", "secondary")
         card_v.addWidget(hint)
 
         self._status_layout.addWidget(card)
@@ -1140,15 +1096,12 @@ class OutputsPage(ScrollableForm):
 
         status_lbl = QLabel("Running life cycle cost analysis…")
         status_lbl.setFont(_f(FS_MD, FW_MEDIUM))
-        status_lbl.setStyleSheet(f"color: {get_token('text')}; background: transparent;")
         h.addWidget(status_lbl)
         h.addStretch()
 
         self._elapsed_label = QLabel("0 s")
         self._elapsed_label.setFont(_f(FS_SM))
-        self._elapsed_label.setStyleSheet(
-            f"color: {get_token('text_secondary')}; background: transparent;"
-        )
+        self._elapsed_label.setProperty("tone", "secondary")
         h.addWidget(self._elapsed_label)
         v.addWidget(h_row)
 
@@ -1295,45 +1248,33 @@ class OutputsPage(ScrollableForm):
 
         title_lbl = QLabel(f"Analysis Failed: {type(error).__name__}")
         title_lbl.setFont(_f(FS_MD, FW_SEMIBOLD))
-        title_lbl.setStyleSheet(
-            f"color: {get_token('danger')}; background: transparent;"
-        )
+        title_lbl.setProperty("tone", "danger")
         v.addWidget(title_lbl)
 
         full_msg = str(error).strip() or "An unknown error occurred."
         msg_lbl = QLabel(full_msg)
         msg_lbl.setFont(_f(FS_MD))
         msg_lbl.setWordWrap(True)
-        msg_lbl.setStyleSheet(
-            f"color: {get_token('text_secondary')}; background: transparent;"
-        )
+        msg_lbl.setProperty("tone", "secondary")
         v.addWidget(msg_lbl)
 
         relevant_frame = self._extract_relevant_frame(tb)
         if relevant_frame:
             frame_box = QFrame()
-            frame_box.setStyleSheet(
-                f"QFrame {{ background-color: {get_token('surface_pressed')};"
-                f"  border: 1px solid {get_token('surface_mid')};"
-                f"  border-radius: {RADIUS_MD}px; }}"
-            )
+            frame_box.setObjectName("calcErrorFrame")  # main.qss
             fb_v = QVBoxLayout(frame_box)
             fb_v.setContentsMargins(SP3, SP2, SP3, SP2)
 
             origin_lbl = QLabel("Origin")
             origin_lbl.setFont(_f(FS_SM, FW_MEDIUM))
-            origin_lbl.setStyleSheet(
-                f"color: {get_token('text_disabled')}; letter-spacing: 1px; background: transparent; border: none;"
-            )
+            origin_lbl.setObjectName("calcErrorOrigin")  # main.qss
             fb_v.addWidget(origin_lbl)
 
             frame_lbl = QLabel(relevant_frame)
             frame_lbl.setFont(QFont("Courier New", FS_SM))
             frame_lbl.setWordWrap(True)
             frame_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
-            frame_lbl.setStyleSheet(
-                f"color: {get_token('danger')}; background: transparent; border: none;"
-            )
+            frame_lbl.setProperty("tone", "danger")
             fb_v.addWidget(frame_lbl)
             v.addWidget(frame_box)
 
@@ -1450,7 +1391,7 @@ class OutputsPage(ScrollableForm):
             except Exception as e:
                 err = QLabel(f"Render error: {e}")
                 err.setFont(_f(FS_MD, FW_NORMAL))
-                err.setStyleSheet(f"color: {get_token('text_secondary')}; font-style: italic;")
+                err.setObjectName("renderError")  # main.qss
                 self._status_layout.addWidget(err)
 
         scroll = self.layout.itemAt(0).widget()

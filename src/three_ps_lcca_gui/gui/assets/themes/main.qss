@@ -942,6 +942,7 @@ QLabel#comparisonError { padding: $sp2 0px; }
 QLabel[tone="secondary"] { color: $text_secondary; }
 QLabel[tone="success"]   { color: $success; }
 QLabel[tone="danger"]    { color: $danger; }
+QLabel[tone="warning"]   { color: $warning; }
 
 /* ── Chart toolbar (plots_helper/plot_utils.py ChartToolbar) ─────────────── */
 /* a real colour, not transparent: matplotlib picks black or white icons from
@@ -975,6 +976,52 @@ QFrame#chartFooter {
     background: transparent;
     border: none;
 }
+
+/* ── Results page (outputs/outputs_page.py) ─────────────────────────────── */
+QFrame#resultsDivider {
+    background-color: $surface_pressed;
+    border: none;
+    margin-top: $sp5;
+    margin-bottom: $sp5;
+}
+QFrame#contextRule { background-color: $surface_pressed; border: none; }
+QFrame#kpiDivider  { background-color: $surface_mid; border: none; }
+QLabel#sectionDescription { color: $text_secondary; margin-bottom: $sp4; }
+QLabel#kpiCurrency,
+QLabel#resultsContext { color: $text_secondary; letter-spacing: 0.5px; }
+QLabel#kpiAboutTitle,
+QLabel#issuePageName  { color: $text_secondary; letter-spacing: 1px; }
+QLabel#renderError    { color: $text_secondary; font-style: italic; }
+/* traceback box in the "Analysis Failed" card */
+QFrame#calcErrorFrame {
+    background-color: $surface_pressed;
+    border: 1px solid $surface_mid;
+    border-radius: $radius-md;
+}
+QLabel#calcErrorOrigin { color: $text_disabled; letter-spacing: 1px; }
+
+/* round dots: corner radius is half the dot size set in code (8px) */
+#kpiDot { border: none; border-radius: $radius-sm; }
+#kpiDot[accent="primary"]        { background-color: $primary; }
+#kpiDot[accent="eco"]            { background-color: $eco; }
+#kpiDot[accent="env"]            { background-color: $env; }
+#kpiDot[accent="soc"]            { background-color: $soc; }
+#kpiDot[accent="init"]           { background-color: $init; }
+#kpiDot[accent="use"]            { background-color: $use; }
+#kpiDot[accent="end"]            { background-color: $end; }
+#kpiDot[accent="success"]        { background-color: $success; }
+#kpiDot[accent="warning"]        { background-color: $warning; }
+#kpiDot[accent="danger"]         { background-color: $danger; }
+#kpiDot[accent="text_secondary"] { background-color: $text_secondary; }
+/* validation issue bullets (6px dot) */
+QFrame#issueDot { border: none; border-radius: 3px; }
+QFrame#issueDot[severity="error"]   { background-color: $danger; }
+QFrame#issueDot[severity="warning"] { background-color: $warning; }
+/* coloured left strip of a status banner */
+QFrame#bannerStrip { border: none; border-radius: 2px; }
+QFrame#bannerStrip[tone="danger"]  { background-color: $danger; }
+QFrame#bannerStrip[tone="warning"] { background-color: $warning; }
+QFrame#bannerStrip[tone="success"] { background-color: $success; }
 
 /* Logs page Clear: plain danger text like the Notes Clear, no button look */
 QPushButton#logsClear {
