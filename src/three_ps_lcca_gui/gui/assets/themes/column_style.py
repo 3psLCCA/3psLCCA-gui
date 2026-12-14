@@ -43,7 +43,7 @@ import warnings
 from dataclasses import dataclass, replace
 from typing import Iterable, Mapping
 
-from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QAbstractTextDocumentLayout, QPalette, QTextDocument, QTextOption
 from PySide6.QtWidgets import (QAbstractItemView, QHeaderView, QScrollArea, QSizePolicy, QStyle,
                                QStyledItemDelegate, QStyleOptionViewItem, QTableView)
@@ -59,7 +59,7 @@ __all__ = [
 
 from three_ps_lcca_gui.gui.theme import (
     COL_PAD_X, COL_W_AMOUNT, COL_W_CARBON, COL_W_CARBON_SRC, COL_W_CARBON_UNIT, COL_W_COMPONENT,
-    COL_W_DATETIME, COL_W_FACTOR, COL_W_NAME, COL_W_NOTE, COL_W_PERCENT, COL_W_QUANTITY,
+    COL_W_DATETIME, COL_W_TIME, COL_W_FACTOR, COL_W_NAME, COL_W_NOTE, COL_W_PERCENT, COL_W_QUANTITY,
     COL_W_RATE, COL_W_RATE_SRC, COL_W_SRC_ID, COL_W_UNIT,
 )
 
@@ -100,6 +100,7 @@ RULES: dict[str, ColumnRule] = {
     "percent":     ColumnRule(COL_W_PERCENT),
     "note":        ColumnRule(COL_W_NOTE),
     "datetime":    ColumnRule(COL_W_DATETIME),
+    "time":        ColumnRule(COL_W_TIME),
     "action":      ColumnRule(0),
     "misc":        ColumnRule(0),
 }
@@ -124,6 +125,7 @@ _LABELS = {
                     "Relative Cost"],
     "note":        ["Warning", "Warnings", "Issues", "Reason", "Notes", "Details"],
     "datetime":    ["Date & Time", "Saved At", "Timestamp"],
+    "time":        ["Time"],
     "action":      ["Action"],
     "misc":        ["Size", "File", "Event"],
 }
@@ -177,13 +179,22 @@ def column_id(label: object) -> str | None:
 # long unbroken string (a file name, an id) is clipped instead of wrapped.
 # ------------------------------------------------------------------------------------
 class WrapAnywhereDelegate(QStyledItemDelegate):
-    """Plain-text wrapping delegate. It ignores QSS item padding (uses the style's default
-    text margin) and rich text; use it for name/description columns."""
+    """Plain-text wrapping delegate for name/description columns (no rich text). Left/right
+    text edges match the default delegate: the QSS ::item padding plus the style's text margin."""
     V_MARGIN = 3
 
     def _margin(self, opt):
         return opt.widget.style().pixelMetric(QStyle.PM_FocusFrameHMargin, opt, opt.widget) + 1 \
             if opt.widget else 4
+
+    def _text_x(self, opt):
+        """(left, right) insets of the text from the cell edges: the style's text rect
+        (QSS ::item padding included) narrowed by the text margin, as the default delegate."""
+        m = self._margin(opt)
+        if not opt.widget:
+            return m, m
+        r = opt.widget.style().subElementRect(QStyle.SE_ItemViewItemText, opt, opt.widget)
+        return r.left() - opt.rect.left() + m, opt.rect.right() - r.right() + m
 
     def _doc(self, opt, width):
         doc = QTextDocument()
@@ -197,7 +208,9 @@ class WrapAnywhereDelegate(QStyledItemDelegate):
         opt = QStyleOptionViewItem(option); self.initStyleOption(opt, index)
         view = self.parent()
         width = view.columnWidth(index.column()) if view is not None else option.rect.width()
-        h = self._doc(opt, width - 2 * self._margin(opt)).size().height()
+        opt.rect = QRect(0, 0, width, max(option.rect.height(), 1))
+        left, right = self._text_x(opt)
+        h = self._doc(opt, width - left - right).size().height()
         return QSize(width, int(h + 0.99) + 2 * self.V_MARGIN)
 
     def paint(self, painter, option, index):
@@ -207,8 +220,8 @@ class WrapAnywhereDelegate(QStyledItemDelegate):
         if style:
             style.drawControl(QStyle.CE_ItemViewItem, opt, painter, opt.widget)   # background, selection
         opt.text = text
-        m = self._margin(opt)
-        rect = opt.rect.adjusted(m, self.V_MARGIN, -m, -self.V_MARGIN)
+        left, right = self._text_x(opt)
+        rect = opt.rect.adjusted(left, self.V_MARGIN, -right, -self.V_MARGIN)
         doc = self._doc(opt, rect.width())
         role = QPalette.HighlightedText if opt.state & QStyle.State_Selected else QPalette.Text
         ctx = QAbstractTextDocumentLayout.PaintContext()
