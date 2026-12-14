@@ -45,7 +45,7 @@ dependencies = [
     "pywebview",
     "odfpy",
     "beautifulsoup4",
-    "three_ps_lcca_core",  # not on PyPI: requirements.txt installs ./3psLCCA-core; conda gets zehen-249::three-ps-lcca-core
+    "three_ps_lcca_core==2.1.1a4",  # not on PyPI: requirements.txt installs the v2.1.1a4 tag from GitHub; conda gets swas02::three-ps-lcca-core
 ]
 requires-python = ">= 3.10,<3.13"
 

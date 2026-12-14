@@ -55,7 +55,7 @@ requirements:
     - openpyxl
     - PyYAML
     - pylatex
-    - zehen-249::three-ps-lcca-core
+    - swas02::three-ps-lcca-core ==2.1.1a4
     - osdag::osdag_latex_env
     - platformdirs
     - tk  # tkinter: the report window (reporter.py) and the launcher's dialogs

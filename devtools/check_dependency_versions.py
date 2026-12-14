@@ -38,6 +38,10 @@ ROOT = Path(__file__).resolve().parent.parent
 CONDA_ONLY = {"python", "pip", "osdag-latex-env", "fontconfig", "tk"}
 
 
+# requirements.txt installs these from GitHub: repository name -> package name.
+GIT_PACKAGES = {"3psLCCA-core": "three_ps_lcca_core"}
+
+
 def _read(path: Path) -> str:
     """Text of a file; utf-8-sig also accepts a byte-order mark (Notepad, PowerShell)."""
     return path.read_text(encoding="utf-8-sig")
@@ -90,6 +94,13 @@ def read_requirements() -> list[tuple[str, str]]:
             path = ROOT / line[2:].strip()
             name = tomllib.loads(_read(path / "pyproject.toml"))["project"]["name"]
             pairs.append((norm_name(name), ""))
+            continue
+        if line.startswith("git+"):  # 'git+https://.../<repo>.git[@v<version>]': package named in GIT_PACKAGES
+            repo, _, tag = line.rstrip("/").split("/")[-1].partition("@")
+            repo = repo.removesuffix(".git")
+            if repo not in GIT_PACKAGES:
+                raise ValueError(f"requirements.txt: add {repo!r} to GIT_PACKAGES")
+            pairs.append((norm_name(GIT_PACKAGES[repo]), f"=={tag.removeprefix('v')}" if tag else ""))
             continue
         pairs.append(split_spec(line))
     return pairs
