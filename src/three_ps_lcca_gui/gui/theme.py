@@ -121,6 +121,18 @@ QSS_BUTTONS = {
     "btn-lg": f"{BTN_LG}px",
 }
 
+# Centralized spacing tokens for QSS substitution ($sp1 ... $sp10)
+QSS_SPACING = {
+    "sp1":  f"{SP1}px",
+    "sp2":  f"{SP2}px",
+    "sp3":  f"{SP3}px",
+    "sp4":  f"{SP4}px",
+    "sp5":  f"{SP5}px",
+    "sp6":  f"{SP6}px",
+    "sp8":  f"{SP8}px",
+    "sp10": f"{SP10}px",
+}
+
 # ── Table column minimum widths ────────────────────────────────────────────
 # Each column type gets its own floor, because a rate, a unit and a material
 # name need very different widths. Each floor is a character count times

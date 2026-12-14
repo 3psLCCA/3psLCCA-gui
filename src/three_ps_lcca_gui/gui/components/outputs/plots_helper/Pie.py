@@ -40,7 +40,7 @@ from three_ps_lcca_gui.gui.theme import (
     FONT_FAMILY,
     FS_SM, FS_MD, FS_SECTION, FS_DISP,
     FW_NORMAL, FW_BOLD,
-    SP1, SP2, SP3, SP4, SP5, SP6, RADIUS_SM, RADIUS_MD, RADIUS_LG, RADIUS_XL, FW_MEDIUM, FW_SEMIBOLD,
+    SP1, SP2, SP3, SP4, SP5, SP6, RADIUS_MD, FW_MEDIUM, FW_SEMIBOLD,
     CHART_MIN_H, CHART_MAX_H,
 )
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
@@ -54,7 +54,7 @@ from .AggregateChart import (
     _build_pillar_total_data, _build_pillar_data as _build_pillar_bar_data,
     _create_metric_card, _create_total_block, _checkbox_style,
 )
-from .plot_utils import register_ubuntu_fonts, WheelForwarder, ChartToolbar, currency_note
+from .plot_utils import register_ubuntu_fonts, WheelForwarder, ChartToolbar, currency_note, set_stacked
 
 # ── Register Ubuntu fonts ────────────────────────────────────────────────────
 register_ubuntu_fonts()
@@ -560,13 +560,6 @@ class LCCPieWidget(QWidget):
         self.card = QFrame()
         self.card.setObjectName("pieCard")
         self.card.setGraphicsEffect(None)
-        self.card.setStyleSheet(
-            f"#pieCard {{"
-            f"  background-color: {get_token('base')};"
-            f"  border: 1px solid {get_token('surface_mid')};"
-            f"  border-radius: {RADIUS_SM}px;"
-            f"}}"
-        )
         self.card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
 
         self._card_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight, self.card)
@@ -576,14 +569,6 @@ class LCCPieWidget(QWidget):
         # ── Left panel ───────────────────────────────────────────────────────
         self._left_panel = QFrame()
         self._left_panel.setObjectName("pieTextPanel")
-        self._left_panel.setStyleSheet(
-            f"#pieTextPanel {{"
-            f"  background-color: {get_token('base')};"
-            f"  border-top-left-radius: {RADIUS_SM}px;"
-            f"  border-bottom-left-radius: {RADIUS_SM}px;"
-            f"  border-right: 1px solid {get_token('surface_mid')};"
-            f"}}"
-        )
         self._left_panel.setFixedWidth(340)
 
         left_v = QVBoxLayout(self._left_panel)
@@ -594,24 +579,20 @@ class LCCPieWidget(QWidget):
         title_lbl.setAlignment(Qt.AlignLeft)
         title_lbl.setWordWrap(True)
         title_lbl.setFont(_f(FS_SECTION))
-        title_lbl.setStyleSheet(
-            f"color: {get_token('text')}; border: none; background: transparent; letter-spacing: -0.2px;"
-        )
+        title_lbl.setObjectName("chartPanelTitle")  # main.qss
         left_v.addWidget(title_lbl)
 
         desc_lbl = QLabel(f"Total cost breakdown across 3 sustainability pillars, in {self._currency}.")
         desc_lbl.setWordWrap(True)
         desc_lbl.setAlignment(Qt.AlignLeft)
         desc_lbl.setFont(_f(FS_MD))
-        desc_lbl.setStyleSheet(
-            f"color: {get_token('text_secondary')}; border: none; background: transparent; line-height: 1.4;"
-        )
+        desc_lbl.setProperty("tone", "secondary")
         left_v.addWidget(desc_lbl)
 
         # Subtle 1px divider separating header from metric cards
         hr = QFrame()
         hr.setFixedHeight(1)
-        hr.setStyleSheet(f"background-color: {get_token('surface_mid')}; border: none;")
+        hr.setObjectName("chartDivider")  # main.qss
         left_v.addWidget(hr)
         left_v.addSpacing(SP1)
 
@@ -641,7 +622,6 @@ class LCCPieWidget(QWidget):
         left_v.addStretch()
 
         ctrl_frame = QWidget()
-        ctrl_frame.setStyleSheet("background: transparent; border: none;")
         ctrl_v = QVBoxLayout(ctrl_frame)
         ctrl_v.setContentsMargins(0, 0, 0, 0)
         ctrl_v.setSpacing(SP2)
@@ -658,9 +638,8 @@ class LCCPieWidget(QWidget):
             _stage_note.setAlignment(Qt.AlignLeft)
             _stage_note.setWordWrap(True)
             _stage_note.setFont(_f(FS_SM, FW_NORMAL, italic=True))
-            _stage_note.setStyleSheet(
-                f"color: {get_token('text_secondary')}; border: none; background: transparent; padding-left: 22px;"
-            )
+            _stage_note.setObjectName("chartCheckNote")  # main.qss
+            _stage_note.setProperty("tone", "secondary")
             ctrl_v.addWidget(_stage_note)
 
         self._bar_cb = QCheckBox("Change to bar chart")
@@ -681,10 +660,9 @@ class LCCPieWidget(QWidget):
                 c_bar = FigureCanvasQTAgg(p_bar.setup_plot())
                 c_bar.setMinimumHeight(CHART_MIN_H); c_bar.setMaximumHeight(CHART_MAX_H)
                 c_bar.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-                c_bar.setStyleSheet("background: transparent; border: none;")
+                c_bar.setObjectName("chartCanvas")  # main.qss
                 c_bar.installEventFilter(WheelForwarder(self))
                 chart_cont = QWidget()
-                chart_cont.setStyleSheet("background: transparent; border: none;")
                 cv = QVBoxLayout(chart_cont)
                 cv.setContentsMargins(SP5, SP4, SP5, SP4)
                 cv.setSpacing(SP1)
@@ -698,16 +676,14 @@ class LCCPieWidget(QWidget):
         else:
             self._chart_stack = QStackedWidget()
             self._chart_stack.setMaximumHeight(CHART_MAX_H)
-            self._chart_stack.setStyleSheet("background: transparent; border: none;")
             self._toolbar_stack = QStackedWidget()
-            self._toolbar_stack.setStyleSheet("background: transparent; border: none;")
             scroller = WheelForwarder(self)
 
             p0 = SimplePillarPlotter(self._results, currency=self._currency)
             c0 = FigureCanvasQTAgg(p0.setup_plot())
             c0.setMinimumHeight(CHART_MIN_H); c0.setMaximumHeight(CHART_MAX_H)
             c0.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-            c0.setStyleSheet("background: transparent; border: none;")
+            c0.setObjectName("chartCanvas")  # main.qss
             c0.installEventFilter(scroller)
             self._chart_stack.addWidget(c0)
             self._toolbar_stack.addWidget(ChartToolbar(c0, self))
@@ -720,7 +696,7 @@ class LCCPieWidget(QWidget):
                     c1 = FigureCanvasQTAgg(p1.setup_plot())
                     c1.setMinimumHeight(CHART_MIN_H); c1.setMaximumHeight(CHART_MAX_H)
                     c1.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-                    c1.setStyleSheet("background: transparent; border: none;")
+                    c1.setObjectName("chartCanvas")  # main.qss
                     c1.installEventFilter(scroller)
                     self._chart_stack.addWidget(c1)
                     self._toolbar_stack.addWidget(ChartToolbar(c1, self))
@@ -734,7 +710,7 @@ class LCCPieWidget(QWidget):
                 c_bar = FigureCanvasQTAgg(p_bar.setup_plot())
                 c_bar.setMinimumHeight(CHART_MIN_H); c_bar.setMaximumHeight(CHART_MAX_H)
                 c_bar.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-                c_bar.setStyleSheet("background: transparent; border: none;")
+                c_bar.setObjectName("chartCanvas")  # main.qss
                 c_bar.installEventFilter(scroller)
                 self._bar_chart_idx = self._chart_stack.count()
                 self._chart_stack.addWidget(c_bar)
@@ -748,7 +724,7 @@ class LCCPieWidget(QWidget):
                 c_sbar = FigureCanvasQTAgg(p_sbar.setup_plot())
                 c_sbar.setMinimumHeight(CHART_MIN_H); c_sbar.setMaximumHeight(CHART_MAX_H)
                 c_sbar.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-                c_sbar.setStyleSheet("background: transparent; border: none;")
+                c_sbar.setObjectName("chartCanvas")  # main.qss
                 c_sbar.installEventFilter(scroller)
                 self._stage_bar_chart_idx = self._chart_stack.count()
                 self._chart_stack.addWidget(c_sbar)
@@ -774,7 +750,6 @@ class LCCPieWidget(QWidget):
             self._bar_cb.toggled.connect(lambda _: _switch_chart())
 
             chart_cont = QWidget()
-            chart_cont.setStyleSheet("background: transparent; border: none;")
             cv = QVBoxLayout(chart_cont)
             cv.setContentsMargins(SP5, SP4, SP5, SP4)
             cv.setSpacing(SP2)
@@ -784,21 +759,19 @@ class LCCPieWidget(QWidget):
             top_bar.addStretch()
             unit_lbl = QLabel(f"All values in {self._currency}")
             unit_lbl.setFont(_f(FS_SM, FW_MEDIUM))
-            unit_lbl.setStyleSheet(f"color: {get_token('text_secondary')}; border: none; background: transparent;")
+            unit_lbl.setProperty("tone", "secondary")
             top_bar.addWidget(unit_lbl)
             cv.addLayout(top_bar)
 
             cv.addWidget(self._chart_stack, 1)
 
             footer_frame = QFrame()
-            footer_frame.setStyleSheet(
-                f"border: none; border-top: 1px solid {get_token('surface_mid')}; background: transparent; padding-top: 2px;"
-            )
+            footer_frame.setObjectName("chartFooter")  # styled in main.qss
             footer_l = QHBoxLayout(footer_frame)
             footer_l.setContentsMargins(0, 4, 0, 0)
             footer_hint = QLabel("Hover on chart elements to inspect breakdown")
             footer_hint.setFont(_f(FS_SM))
-            footer_hint.setStyleSheet(f"color: {get_token('text_secondary')}; border: none; background: transparent;")
+            footer_hint.setProperty("tone", "secondary")
             footer_l.addWidget(footer_hint)
             footer_l.addStretch()
             footer_l.addWidget(self._toolbar_stack)
@@ -811,7 +784,7 @@ class LCCPieWidget(QWidget):
             _note.setAlignment(Qt.AlignCenter)
             _note.setWordWrap(True)
             _note.setFont(_f(FS_SM, FW_NORMAL, italic=True))
-            _note.setStyleSheet(f"color: {get_token('text_secondary')}; border: none; background: transparent;")
+            _note.setProperty("tone", "secondary")
             left_v.addWidget(_note)
 
         self._main_v.addWidget(self.card)
@@ -825,33 +798,13 @@ class LCCPieWidget(QWidget):
         super().resizeEvent(event)
         if event.size().width() < 880:
             self._card_layout.setDirection(QBoxLayout.Direction.TopToBottom)
+            set_stacked(self._left_panel, True)
             self._left_panel.setMinimumWidth(0)
             self._left_panel.setMaximumWidth(16777215)
-            self._left_panel.setStyleSheet(
-                f"#pieTextPanel {{"
-                f"  background-color: {get_token('base')};"
-                f"  border-top-left-radius: {RADIUS_XL - 1}px;"
-                f"  border-top-right-radius: {RADIUS_XL - 1}px;"
-                f"  border-bottom-left-radius: 0px;"
-                f"  border-bottom-right-radius: 0px;"
-                f"  border-bottom: 1px solid {get_token('surface_mid')};"
-                f"  border-right: none;"
-                f"}}"
-            )
         else:
             self._card_layout.setDirection(QBoxLayout.Direction.LeftToRight)
+            set_stacked(self._left_panel, False)
             self._left_panel.setFixedWidth(310)
-            self._left_panel.setStyleSheet(
-                f"#pieTextPanel {{"
-                f"  background-color: {get_token('base')};"
-                f"  border-top-left-radius: {RADIUS_XL - 1}px;"
-                f"  border-bottom-left-radius: {RADIUS_XL - 1}px;"
-                f"  border-top-right-radius: 0px;"
-                f"  border-bottom-right-radius: 0px;"
-                f"  border-right: 1px solid {get_token('surface_mid')};"
-                f"  border-bottom: none;"
-                f"}}"
-            )
 
     def minimumSizeHint(self):
         return QSize(0, CHART_MIN_H)

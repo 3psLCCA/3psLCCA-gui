@@ -266,12 +266,13 @@ def _derive_compat_tokens(raw: dict[str, str], state: dict[str, float]) -> dict[
     })
 
     # Add centralized font weights and sizes
-    from three_ps_lcca_gui.gui.theme import QSS_WEIGHTS, QSS_FONTS, QSS_RADII, QSS_BUTTONS, QSS_HEIGHTS
+    from three_ps_lcca_gui.gui.theme import QSS_WEIGHTS, QSS_FONTS, QSS_RADII, QSS_BUTTONS, QSS_HEIGHTS, QSS_SPACING
     tokens.update(QSS_WEIGHTS)
     tokens.update(QSS_FONTS)
     tokens.update(QSS_RADII)
     tokens.update(QSS_BUTTONS)
     tokens.update(QSS_HEIGHTS)
+    tokens.update(QSS_SPACING)
     
     # Add URL-encoded versions of all color tokens for safe use in SVG data URIs
     # e.g., $primary-url will be %23RRGGBB

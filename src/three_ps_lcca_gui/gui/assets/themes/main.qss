@@ -890,6 +890,92 @@ QGroupBox#remarksEditor QTextEdit {
 QGroupBox#remarksEditor QToolButton#notesClear { color: $danger; }
 QGroupBox#remarksEditor QToolButton#notesClear:disabled { color: $text_disabled; }
 
+/* ── Results charts (outputs/: Pie, Aggregate, Comparison) ──────────────── */
+QFrame#pieCard,
+QFrame#aggCard {
+    background-color: $base;
+    border: 1px solid $surface_mid;
+    border-radius: $radius-sm;
+}
+/* text panel beside the chart; [stacked="true"] when the card is narrow
+   and the panel sits on top of the chart */
+QFrame#pieTextPanel,
+QFrame#aggTextPanel {
+    background-color: $base;
+    border-top-left-radius: $radius-sm;
+    border-bottom-left-radius: $radius-sm;
+    border-right: 1px solid $surface_mid;
+}
+QFrame#pieTextPanel[stacked="true"],
+QFrame#aggTextPanel[stacked="true"] {
+    border-top-right-radius: $radius-sm;
+    border-bottom-left-radius: 0px;
+    border-right: none;
+    border-bottom: 1px solid $surface_mid;
+}
+QLabel#chartPanelTitle { letter-spacing: -0.2px; }
+/* note under a checkbox: 22px lines it up with the checkbox text */
+QLabel#chartCheckNote { padding-left: 22px; }
+QFrame#chartDivider { background-color: $surface_mid; border: none; }
+
+/* Aggregate stage card; its coloured left edge comes from the data */
+QFrame#aggStageItem {
+    background-color: $base;
+    border: 1px solid $surface_mid;
+    border-radius: $radius-sm;
+}
+QFrame#aggTrack { background-color: $surface; border-radius: $radius-sm; }
+QFrame#aggTotal { border-top: 1px solid $surface_mid; }
+
+/* Comparison results */
+QFrame#chartCard,
+QFrame#heroCardMain {
+    background-color: $base;
+    border: 1px solid $surface_mid;
+    border-radius: $radius-lg;
+}
+QFrame#heroCardMain[best="true"] { border: 2px solid $success; }
+QWidget#detailExport { background-color: $window; }   /* exported as an image */
+QLabel#comparisonError { padding: $sp2 0px; }
+
+/* label colours by meaning: setProperty("tone", ...) */
+QLabel[tone="secondary"] { color: $text_secondary; }
+QLabel[tone="success"]   { color: $success; }
+QLabel[tone="danger"]    { color: $danger; }
+
+/* ── Chart toolbar (plots_helper/plot_utils.py ChartToolbar) ─────────────── */
+/* a real colour, not transparent: matplotlib picks black or white icons from
+   the toolbar's background, and reads transparent as black (white icons) */
+QToolBar#chartToolbar {
+    background-color: $base;
+    border: none;
+    spacing: 3px;
+}
+QToolBar#chartToolbar QToolButton {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: $radius-sm;
+    padding: 3px;
+    min-width: 22px;
+    min-height: 22px;
+}
+QToolBar#chartToolbar QToolButton:hover,
+QToolBar#chartToolbar QToolButton:checked {
+    background-color: $surface;
+    border: 1px solid $surface_mid;
+}
+/* hint + toolbar strip under a results chart (Pie, Aggregate, Comparison) */
+QFrame#chartFooter {
+    border: none;
+    border-top: 1px solid $surface_mid;
+    padding-top: 2px;
+}
+/* matplotlib canvas inside a results chart card (Pie, Aggregate) */
+#chartCanvas {
+    background: transparent;
+    border: none;
+}
+
 /* Logs page Clear: plain danger text like the Notes Clear, no button look */
 QPushButton#logsClear {
     background-color: transparent;

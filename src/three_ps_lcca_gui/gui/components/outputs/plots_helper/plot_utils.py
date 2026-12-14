@@ -9,8 +9,7 @@ from matplotlib import font_manager as _fm
 from matplotlib.backends.backend_qtagg import NavigationToolbar2QT
 from PySide6.QtCore import QEvent, QObject
 from PySide6.QtWidgets import QApplication, QScrollArea
-from three_ps_lcca_gui.gui.theme import FONT_FAMILY, RADIUS_SM
-from three_ps_lcca_gui.gui.themes import get_token
+from three_ps_lcca_gui.gui.theme import FONT_FAMILY
 
 def register_ubuntu_fonts():
     """Register Ubuntu TTF fonts with Matplotlib."""
@@ -41,31 +40,24 @@ class ChartToolbar(NavigationToolbar2QT):
 
     def __init__(self, canvas, parent=None):
         super().__init__(canvas, parent)
-        self.setStyleSheet(f"""
-            QToolBar {{
-                background: transparent;
-                border: none;
-                spacing: 3px;
-            }}
-            QToolButton {{
-                background-color: transparent;
-                border: 1px solid transparent;
-                border-radius: {RADIUS_SM}px;
-                padding: 3px;
-                min-width: 22px;
-                min-height: 22px;
-            }}
-            QToolButton:hover {{
-                background-color: {get_token('surface')};
-                border: 1px solid {get_token('surface_mid')};
-            }}
-            QToolButton:checked {{
-                background-color: {get_token('surface')};
-                border: 1px solid {get_token('surface_mid')};
-            }}
-        """)
+        self.setObjectName("chartToolbar")  # styled in main.qss
+        # QToolBar sizes its layout margins in its constructor, before this
+        # name matches #chartToolbar, and re-reads them only on a StyleChange
+        # once polished. Without this a hidden toolbar keeps Qt's default
+        # margin and its stack grows 4px.
+        self.ensurePolished()
+        QApplication.sendEvent(self, QEvent(QEvent.StyleChange))
 
     def set_message(self, s): pass
+
+def set_stacked(panel, stacked: bool):
+    """Narrow card: text panel on top ([stacked="true"] in main.qss)."""
+    if panel.property("stacked") != stacked:
+        panel.setProperty("stacked", stacked)
+        panel.style().unpolish(panel)
+        panel.style().polish(panel)
+        # QFrame re-reads its border widths only on a StyleChange
+        QApplication.sendEvent(panel, QEvent(QEvent.StyleChange))
 
 def currency_note(currency: str) -> str:
     """Standard note for currency units."""

@@ -57,7 +57,7 @@ from three_ps_lcca_gui.gui.themes import get_token, theme_manager
 from three_ps_lcca_gui.gui.styles import font as _f, btn_primary, btn_ghost
 from three_ps_lcca_gui.gui.theme import (
     SP1, SP2, SP3, SP4, SP5, SP6, SP8, SP10,
-    RADIUS_SM, RADIUS_LG, RADIUS_MD,
+    RADIUS_SM, RADIUS_MD,
     FS_SM, FS_MD, FS_DISP,
     FW_NORMAL, FW_MEDIUM, FW_SEMIBOLD, FW_BOLD,
     BTN_SM, BTN_MD, BTN_LG, FONT_FAMILY, FS_SECTION
@@ -164,7 +164,6 @@ def _currency_note_label(text: str) -> QLabel:
     lbl = QLabel(text)
     lbl.setFont(_f(FS_SM, FW_SEMIBOLD))
     lbl.setWordWrap(True)
-    lbl.setStyleSheet(f"color: {get_token('text')};")
     return lbl
 
 
@@ -247,7 +246,7 @@ class _CurrencyDialog(QDialog):
         self._rebuild_rates()
 
         self._err = QLabel("")
-        self._err.setStyleSheet(f"color: {get_token('danger')};")
+        self._err.setProperty("tone", "danger")
         lay.addWidget(self._err)
 
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -429,7 +428,7 @@ def _make_divider() -> QFrame:
     line = QFrame()
     line.setFrameShape(QFrame.HLine)
     line.setFixedHeight(1)
-    line.setStyleSheet(f"background: {get_token('surface_mid')}; border: none;")
+    line.setObjectName("chartDivider")  # main.qss
     return line
 
 
@@ -449,7 +448,6 @@ def _section_header(title: str, subtitle: str = "", action_widget: QWidget | Non
 
     t = QLabel(title)
     t.setFont(_f(FS_SECTION, FW_BOLD))
-    t.setStyleSheet(f"color: {get_token('text')};")
     top_row.addWidget(t)
     top_row.addStretch()
 
@@ -462,7 +460,7 @@ def _section_header(title: str, subtitle: str = "", action_widget: QWidget | Non
         s = QLabel(subtitle)
         s.setFont(_f(FS_SM, FW_NORMAL))
         s.setWordWrap(True)
-        s.setStyleSheet(f"color: {get_token('text_secondary')};")
+        s.setProperty("tone", "secondary")
         v.addWidget(s)
     return w
 
@@ -511,17 +509,10 @@ class _HeroCardsSection(QWidget):
             total   = totals[pid]
             is_best = (pid == best_pid)
 
-            # Lowest-cost card: 2px success border; others: 1px surface_mid
-            border_color = get_token("success") if is_best else get_token("surface_mid")
-            border_width = "2px" if is_best else "1px"
-
+            # Lowest-cost card gets a success border ([best="true"] in main.qss)
             card = QFrame()
             card.setObjectName("heroCardMain")
-            card.setStyleSheet(
-                f"QFrame#heroCardMain {{ background: {get_token('base')}; "
-                f"border: {border_width} solid {border_color}; "
-                f"border-radius: {RADIUS_LG}px; }}"
-            )
+            card.setProperty("best", is_best)
             card_v = QVBoxLayout(card)
             card_v.setContentsMargins(SP4, SP3, SP4, SP4)
             card_v.setSpacing(SP1)
@@ -529,14 +520,13 @@ class _HeroCardsSection(QWidget):
             # Line 1 — project name, wraps if needed
             name_lbl = QLabel(name)
             name_lbl.setFont(_f(FS_SM, FW_SEMIBOLD))
-            name_lbl.setStyleSheet(f"color: {get_token('text_secondary')}; background: transparent;")
+            name_lbl.setProperty("tone", "secondary")
             name_lbl.setWordWrap(True)
             card_v.addWidget(name_lbl)
 
             # Line 2 — big value with currency prefix (e.g. "INR 142.67 million")
             val_lbl = QLabel(f"{currency} {_fmt_million(total)}" if currency else _fmt_million(total))
             val_lbl.setFont(_f(FS_DISP, FW_BOLD))
-            val_lbl.setStyleSheet(f"color: {get_token('text')}; background: transparent;")
             card_v.addWidget(val_lbl)
 
             # Converted projects: show the original amount and rate
@@ -544,16 +534,14 @@ class _HeroCardsSection(QWidget):
             if orig:
                 orig_lbl = QLabel(orig)
                 orig_lbl.setFont(_f(FS_SM, FW_NORMAL))
-                orig_lbl.setStyleSheet(f"color: {get_token('text_secondary')}; background: transparent;")
+                orig_lbl.setProperty("tone", "secondary")
                 card_v.addWidget(orig_lbl)
 
             # Line 3 — "✓ Lowest cost" badge for the winning project
             if is_best:
                 badge = QLabel("✓ Lowest cost")
                 badge.setFont(_f(FS_SM, FW_SEMIBOLD))
-                badge.setStyleSheet(
-                    f"color: {get_token('success')}; background: transparent;"
-                )
+                badge.setProperty("tone", "success")
                 card_v.addWidget(badge)
 
             cards_row.addWidget(card, 1)
@@ -611,7 +599,6 @@ class _GroupedBarChart(QWidget):
 
     def _build(self):
         text_color = get_token("text")
-        text_sec   = get_token("text_secondary")
         bg_color   = get_token("base")    # match card container, not page background
         mid_color  = get_token("surface_mid")
         primary_c  = get_token("primary")
@@ -786,16 +773,14 @@ class _GroupedBarChart(QWidget):
 
         # Footer Frame with hint and toolbar
         footer = QFrame()
-        footer.setStyleSheet(
-            f"border: none; border-top: 1px solid {mid_color}; background: transparent; padding-top: 2px;"
-        )
+        footer.setObjectName("chartFooter")  # styled in main.qss
         footer_l = QHBoxLayout(footer)
         footer_l.setContentsMargins(0, 4, 0, 0)
         footer_l.setSpacing(SP2)
 
         footer_hint = QLabel("Hover on bars to inspect breakdown")
         footer_hint.setFont(_f(FS_SM))
-        footer_hint.setStyleSheet(f"color: {text_sec}; border: none; background: transparent;")
+        footer_hint.setProperty("tone", "secondary")
         footer_hint.setVisible(bool(self._all_bar_items))
         footer_l.addWidget(footer_hint)
         footer_l.addStretch()
@@ -922,24 +907,18 @@ def _make_chart_card(title: str, subtitle: str, chart_widget: QWidget) -> QWidge
     """Wrap a chart in a light rounded card with a title and subtitle."""
     card = QFrame()
     card.setObjectName("chartCard")
-    card.setStyleSheet(
-        f"#chartCard {{ background: {get_token('base')}; "
-        f"border: 1px solid {get_token('surface_mid')}; "
-        f"border-radius: {RADIUS_LG}px; }}"
-    )
     cv = QVBoxLayout(card)
     cv.setContentsMargins(SP4, SP3, SP4, SP4)
     cv.setSpacing(SP2)
 
     t = QLabel(title)
     t.setFont(_f(FS_MD, FW_SEMIBOLD))
-    t.setStyleSheet(f"color: {get_token('text')};")
     cv.addWidget(t)
 
     if subtitle:
         s = QLabel(subtitle)
         s.setFont(_f(FS_SM, FW_NORMAL))
-        s.setStyleSheet(f"color: {get_token('text_secondary')};")
+        s.setProperty("tone", "secondary")
         cv.addWidget(s)
 
     cv.addWidget(chart_widget)
@@ -1116,7 +1095,6 @@ class _ConsolidatedTable(QWidget):
             sel_row.setSpacing(SP3)
             sel_lbl = QLabel("Compare against")
             sel_lbl.setFont(_f(FS_MD, FW_SEMIBOLD))
-            sel_lbl.setStyleSheet(f"color: {get_token('text')};")
             sel_row.addWidget(sel_lbl)
             self._combo = QComboBox()
             self._combo.setFont(_f(FS_MD, FW_NORMAL))
@@ -1217,7 +1195,7 @@ class _ConsolidatedTable(QWidget):
         self._caption = QLabel("")
         self._caption.setFont(_f(FS_SM, FW_NORMAL))
         self._caption.setWordWrap(True)
-        self._caption.setStyleSheet(f"color: {get_token('text_secondary')};")
+        self._caption.setProperty("tone", "secondary")
         root.addWidget(self._caption)
         self._apply_baseline()
 
@@ -1387,7 +1365,7 @@ class _HeatmapDelegate(QStyledItemDelegate):
 
         if bg is None:
             bg_data = index.data(Qt.BackgroundRole)
-            bg = bg_data.color() if (bg_data and hasattr(bg_data, "color")) else bg_base
+            bg = bg_data.color() if (bg_data and hasattr(bg_data, "color")) else QColor(get_token("base"))
 
         painter.save()
         painter.fillRect(option.rect, bg)
@@ -1488,7 +1466,6 @@ class _DetailedBreakdownSection(QWidget):
             sw.setStyleSheet(f"background: {hex_color}; border-radius: 2px;")
             lbl = QLabel(pillar)
             lbl.setFont(_f(FS_SM, FW_MEDIUM))
-            lbl.setStyleSheet(f"color: {get_token('text')};")
             ib_l.addWidget(sw)
             ib_l.addWidget(lbl)
             leg_row.addWidget(item_box)
@@ -1545,7 +1522,7 @@ class _DetailedBreakdownSection(QWidget):
         # Container enclosing heat legend and table so SVG/PNG exports include heat map scale
         export_container = QWidget()
         export_container.setAttribute(Qt.WA_StyledBackground, True)
-        export_container.setStyleSheet(f"background: {get_token('window')};")
+        export_container.setObjectName("detailExport")  # main.qss
         c_layout = QVBoxLayout(export_container)
         c_layout.setContentsMargins(0, 0, 0, 0)
         c_layout.setSpacing(SP2)
@@ -1700,7 +1677,6 @@ class _DetailLegend(QWidget):
 
         _green_hex  = "#{:02x}{:02x}{:02x}".format(*_SCALE_GREEN)
         _border     = get_token("surface_mid")
-        _sec_text   = get_token("text_secondary")
 
         # Top row: Gradient bar with boundary labels
         row = QHBoxLayout()
@@ -1708,12 +1684,10 @@ class _DetailLegend(QWidget):
 
         lbl_scale = QLabel("Heat Map Scale:")
         lbl_scale.setFont(_f(FS_SM, FW_SEMIBOLD))
-        lbl_scale.setStyleSheet(f"color: {get_token('text')};")
         row.addWidget(lbl_scale)
 
         lbl_profit = QLabel("◄ (Profit / Savings)")
         lbl_profit.setFont(_f(FS_SM, FW_SEMIBOLD))
-        lbl_profit.setStyleSheet(f"color: {get_token('text')};")
         row.addWidget(lbl_profit)
 
         _purple_hex = "#{:02x}{:02x}{:02x}".format(*_WARM_COST_STOPS[-1][1])
@@ -1737,12 +1711,10 @@ class _DetailLegend(QWidget):
         # lbl_cost = QLabel("Gold ➔ Orange ➔ Red ➔ Purple (Peak) ►")
         lbl_cost = QLabel("(Peak) ►")
         lbl_cost.setFont(_f(FS_SM, FW_SEMIBOLD))
-        lbl_cost.setStyleSheet(f"color: {get_token('text')};")
         row.addWidget(lbl_cost)
 
         zero_lbl = QLabel("(White = 0)")
         zero_lbl.setFont(_f(FS_SM, FW_NORMAL))
-        zero_lbl.setStyleSheet(f"color: {get_token('text')};")
         row.addWidget(zero_lbl)
 
         row.addStretch()
@@ -1755,7 +1727,7 @@ class _DetailLegend(QWidget):
         )
         note.setFont(_f(FS_SM, FW_NORMAL))
         note.setWordWrap(True)
-        note.setStyleSheet(f"color: {_sec_text};")
+        note.setProperty("tone", "secondary")
         root.addWidget(note)
 
 
@@ -1840,7 +1812,6 @@ class ComparisonResultWindow(QWidget):
 
         hdr = QLabel("Running Analysis…")
         hdr.setFont(_f(FS_SECTION, FW_BOLD))
-        hdr.setStyleSheet(f"color: {get_token('text')};")
         self._body_layout.addWidget(hdr)
 
         for pid, name in zip(self._pids, self._names):
@@ -1863,7 +1834,7 @@ class ComparisonResultWindow(QWidget):
 
             status = QLabel("Running…")
             status.setFont(_f(FS_SM))
-            status.setStyleSheet(f"color: {get_token('text_secondary')};")
+            status.setProperty("tone", "secondary")
             status.setFixedWidth(70)
             row_h.addWidget(status)
 
@@ -1888,12 +1859,19 @@ class ComparisonResultWindow(QWidget):
             self._workers[pid] = worker
             worker.start()
 
+    @staticmethod
+    def _set_tone(label, tone: str):
+        """Recolour a status label ([tone] in main.qss)."""
+        label.setProperty("tone", tone)
+        label.style().unpolish(label)
+        label.style().polish(label)
+
     def _on_finished(self, pid: str, results: dict):
         self._results[pid] = results
         self._pending.discard(pid)
         if pid in self._progress_status:
             self._progress_status[pid].setText("Done")
-            self._progress_status[pid].setStyleSheet(f"color: {get_token('success')};")
+            self._set_tone(self._progress_status[pid], "success")
         if not self._pending:
             self._drain_workers()
             QTimer.singleShot(0, self._show_results)
@@ -1903,7 +1881,7 @@ class ComparisonResultWindow(QWidget):
         self._pending.discard(pid)
         if pid in self._progress_status:
             self._progress_status[pid].setText("Failed")
-            self._progress_status[pid].setStyleSheet(f"color: {get_token('danger')};")
+            self._set_tone(self._progress_status[pid], "danger")
         if not self._pending:
             self._drain_workers()
             QTimer.singleShot(0, self._show_results)
@@ -1925,10 +1903,8 @@ class ComparisonResultWindow(QWidget):
             err_lbl = QLabel(f"⚠  {name}: {err}")
             err_lbl.setFont(_f(FS_SM))
             err_lbl.setWordWrap(True)
-            err_lbl.setStyleSheet(
-                f"color: {get_token('danger')}; "
-                f"background: transparent; padding: {SP2}px 0;"
-            )
+            err_lbl.setObjectName("comparisonError")  # main.qss
+            err_lbl.setProperty("tone", "danger")
             self._body_layout.addWidget(err_lbl)
 
         if not self._results:
@@ -1982,7 +1958,6 @@ class ComparisonResultWindow(QWidget):
 
         title = QLabel("Bridge Comparison — Life Cycle Cost")
         title.setFont(_f(FS_DISP, FW_BOLD))
-        title.setStyleSheet(f"color: {get_token('text')};")
         hdr_row.addWidget(title)
         hdr_row.addStretch()
 
@@ -2017,7 +1992,7 @@ class ComparisonResultWindow(QWidget):
         meta_lbl = QLabel(_meta_text)
         meta_lbl.setFont(_f(FS_SM, FW_NORMAL))
         meta_lbl.setWordWrap(True)
-        meta_lbl.setStyleSheet(f"color: {get_token('text_secondary')};")
+        meta_lbl.setProperty("tone", "secondary")
         self._body_layout.addWidget(meta_lbl)
 
         self._body_layout.addWidget(_make_divider())
@@ -2072,7 +2047,6 @@ class ComparisonResultWindow(QWidget):
         )
         lbl.setFont(_f(FS_MD, FW_MEDIUM))
         lbl.setWordWrap(True)
-        lbl.setStyleSheet(f"color: {get_token('text')};")
         self._body_layout.addWidget(lbl)
 
         btn = QPushButton("Set currency conversion")

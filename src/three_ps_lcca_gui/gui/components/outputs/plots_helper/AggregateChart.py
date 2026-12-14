@@ -42,7 +42,7 @@ from three_ps_lcca_gui.gui.theme import (
     FONT_FAMILY,
     FS_SM, FS_MD, FS_SECTION, FS_DISP,
     FW_NORMAL, FW_MEDIUM, FW_SEMIBOLD, FW_BOLD,
-    SP1, SP2, SP3, SP4, SP5, SP6, RADIUS_SM, RADIUS_MD, RADIUS_LG, RADIUS_XL,
+    SP1, SP2, SP3, SP4, SP5, SP6, RADIUS_SM, RADIUS_MD,
     CHART_MIN_H, AGG_CHART_MAX_H,
 )
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
@@ -51,7 +51,7 @@ from three_ps_lcca_gui.gui.components.utils.display_format import fmt_currency
 from ..helper_functions.lifecycle_summary import compute_all_summaries
 from ..helper_functions.ratio_helper import format_ratio_string
 from ..helper_functions.lcc_colors import COLORS as LCC_COLORS
-from .plot_utils import register_ubuntu_fonts, WheelForwarder, ChartToolbar, currency_note
+from .plot_utils import register_ubuntu_fonts, WheelForwarder, ChartToolbar, currency_note, set_stacked
 
 def _checkbox_style() -> str:
     return f"""
@@ -562,15 +562,10 @@ class PillarBreakdownBarPlotter(_BasePlotter):
 
 def _create_metric_card(name: str, color: str, pct: float, amount_str: str) -> QFrame:
     item = QFrame()
+    item.setObjectName("aggStageItem")
     item.setGraphicsEffect(None)
-    item.setStyleSheet(
-        f"QFrame {{"
-        f"  background-color: {get_token('base')};"
-        f"  border: 1px solid {get_token('surface_mid')};"
-        f"  border-left: 3px solid {color};"
-        f"  border-radius: {RADIUS_SM}px;"
-        f"}}"
-    )
+    # card look in main.qss; only the stage colour edge comes from the data
+    item.setStyleSheet(f"#aggStageItem {{ border-left: 3px solid {color}; }}")
     item_v = QVBoxLayout(item)
     item_v.setContentsMargins(SP3, SP3, SP3, SP3)
     item_v.setSpacing(SP2)
@@ -582,31 +577,29 @@ def _create_metric_card(name: str, color: str, pct: float, amount_str: str) -> Q
 
     dot = QLabel()
     dot.setFixedSize(8, 8)
-    dot.setStyleSheet(f"background-color: {color}; border-radius: {RADIUS_SM}px; border: none;")
+    dot.setStyleSheet(f"background-color: {color}; border-radius: {RADIUS_SM}px;")
     r1.addWidget(dot)
 
     name_lbl = QLabel(name)
     name_lbl.setFont(_f(FS_MD, FW_SEMIBOLD))
-    name_lbl.setStyleSheet(f"color: {get_token('text')}; border: none; background: transparent;")
     r1.addWidget(name_lbl)
     r1.addStretch()
 
     pct_lbl = QLabel(f"{pct:.1f}%")
     pct_lbl.setFont(_f(FS_SM, FW_MEDIUM))
-    pct_lbl.setStyleSheet(f"color: {get_token('text_secondary')}; border: none; background: transparent;")
+    pct_lbl.setProperty("tone", "secondary")
     r1.addWidget(pct_lbl)
     item_v.addLayout(r1)
 
     # Row 2: Value
     val_lbl = QLabel(amount_str)
     val_lbl.setFont(_f(FS_MD, FW_NORMAL))
-    val_lbl.setStyleSheet(f"color: {get_token('text')}; border: none; background: transparent;")
     item_v.addWidget(val_lbl)
 
     # Row 3: Bar track with progress fill
     track = QFrame()
     track.setFixedHeight(6)
-    track.setStyleSheet(f"background-color: {get_token('surface')}; border-radius: {RADIUS_SM}px; border: none;")
+    track.setObjectName("aggTrack")  # main.qss
     track_l = QHBoxLayout(track)
     track_l.setContentsMargins(0, 0, 0, 0)
     track_l.setSpacing(0)
@@ -618,7 +611,7 @@ def _create_metric_card(name: str, color: str, pct: float, amount_str: str) -> Q
     if fill_weight > 0:
         fill = QFrame()
         fill.setFixedHeight(6)
-        fill.setStyleSheet(f"background-color: {color}; border-radius: {RADIUS_SM}px; border: none;")
+        fill.setStyleSheet(f"background-color: {color}; border-radius: {RADIUS_SM}px;")
         track_l.addWidget(fill, fill_weight)
     if empty_weight > 0:
         track_l.addStretch(empty_weight)
@@ -629,16 +622,14 @@ def _create_metric_card(name: str, color: str, pct: float, amount_str: str) -> Q
 
 def _create_total_block(total_val: float, currency: str) -> QFrame:
     total_block = QFrame()
-    total_block.setStyleSheet(
-        f"border: none; border-top: 1px solid {get_token('surface_mid')}; background: transparent;"
-    )
+    total_block.setObjectName("aggTotal")
     tb_v = QVBoxLayout(total_block)
     tb_v.setContentsMargins(0, SP3, 0, SP2)
     tb_v.setSpacing(SP1)
 
     tlabel = QLabel("<b>Total cost</b>")
     tlabel.setFont(_f(FS_SM, FW_BOLD))
-    tlabel.setStyleSheet(f"color: {get_token('text_secondary')}; border: none; background: transparent;")
+    tlabel.setProperty("tone", "secondary")
     tb_v.addWidget(tlabel)
 
     formatted_total = fmt_currency(total_val, currency, decimals=2, style="short", use_short_suffix=False)
@@ -647,7 +638,6 @@ def _create_total_block(total_val: float, currency: str) -> QFrame:
         f"<span style='font-size:{FS_SM}pt; font-weight:500; color:{get_token('text_secondary')};'>{currency}</span>"
     )
     tvalue.setTextFormat(Qt.RichText)
-    tvalue.setStyleSheet("border: none; background: transparent;")
     tb_v.addWidget(tvalue)
     return total_block
 
@@ -671,13 +661,6 @@ class AggregateChartWidget(QWidget):
         self.card = QFrame()
         self.card.setObjectName("aggCard")
         self.card.setGraphicsEffect(None)
-        self.card.setStyleSheet(
-            f"#aggCard {{"
-            f"  background-color: {get_token('base')};"
-            f"  border: 1px solid {get_token('surface_mid')};"
-            f"  border-radius: {RADIUS_SM}px;"
-            f"}}"
-        )
         self.card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
 
         self._card_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight, self.card)
@@ -687,14 +670,6 @@ class AggregateChartWidget(QWidget):
         # ── Left panel ───────────────────────────────────────────────────────
         self._text_panel = QFrame()
         self._text_panel.setObjectName("aggTextPanel")
-        self._text_panel.setStyleSheet(
-            f"#aggTextPanel {{"
-            f"  background-color: {get_token('base')};"
-            f"  border-top-left-radius: {RADIUS_SM}px;"
-            f"  border-bottom-left-radius: {RADIUS_SM}px;"
-            f"  border-right: 1px solid {get_token('surface_mid')};"
-            f"}}"
-        )
         self._text_panel.setFixedWidth(340)
 
         text_v = QVBoxLayout(self._text_panel)
@@ -704,24 +679,20 @@ class AggregateChartWidget(QWidget):
         title = QLabel("Across 3 Stages")
         title.setAlignment(Qt.AlignLeft)
         title.setFont(_f(FS_SECTION))
-        title.setStyleSheet(
-            f"color: {get_token('text')}; border: none; background: transparent; letter-spacing: -0.2px;"
-        )
+        title.setObjectName("chartPanelTitle")  # main.qss
         text_v.addWidget(title)
 
         sub_desc = QLabel(f"Total cost breakdown across 3 life cycle stages, in {self._currency}.")
         sub_desc.setAlignment(Qt.AlignLeft)
         sub_desc.setWordWrap(True)
         sub_desc.setFont(_f(FS_MD))
-        sub_desc.setStyleSheet(
-            f"color: {get_token('text_secondary')}; border: none; background: transparent; line-height: 1.4;"
-        )
+        sub_desc.setProperty("tone", "secondary")
         text_v.addWidget(sub_desc)
 
         # Subtle 1px divider separating header from metric cards
         hr = QFrame()
         hr.setFixedHeight(1)
-        hr.setStyleSheet(f"background-color: {get_token('surface_mid')}; border: none;")
+        hr.setObjectName("chartDivider")  # main.qss
         text_v.addWidget(hr)
         text_v.addSpacing(SP1)
 
@@ -767,9 +738,8 @@ class AggregateChartWidget(QWidget):
             note_lbl.setAlignment(Qt.AlignLeft)
             note_lbl.setWordWrap(True)
             note_lbl.setFont(_f(FS_SM, FW_NORMAL, italic=True))
-            note_lbl.setStyleSheet(
-                f"color: {get_token('text_secondary')}; border: none; background: transparent; padding-left: 22px;"
-            )
+            note_lbl.setObjectName("chartCheckNote")  # main.qss
+            note_lbl.setProperty("tone", "secondary")
             text_v.addWidget(note_lbl)
 
         self._card_layout.addWidget(self._text_panel)
@@ -777,9 +747,7 @@ class AggregateChartWidget(QWidget):
         # ── Chart stack ──────────────────────────────────────────────────────
         self._chart_stack = QStackedWidget()
         self._chart_stack.setMaximumHeight(AGG_CHART_MAX_H)
-        self._chart_stack.setStyleSheet("background: transparent; border: none;")
         self._toolbar_stack = QStackedWidget()
-        self._toolbar_stack.setStyleSheet("background: transparent; border: none;")
 
         scroller = WheelForwarder(self)
 
@@ -789,7 +757,7 @@ class AggregateChartWidget(QWidget):
             p0   = StageBarPlotter(stage_data, currency=self._currency)
             fig0 = p0.setup_plot()
             c0   = FigureCanvasQTAgg(fig0)
-            c0.setStyleSheet("background: transparent; border: none;")
+            c0.setObjectName("chartCanvas")  # main.qss
             c0.setMinimumHeight(280)
             c0.setMaximumHeight(AGG_CHART_MAX_H)
             c0.installEventFilter(scroller)
@@ -807,7 +775,7 @@ class AggregateChartWidget(QWidget):
             p1   = SustainabilityBarPlotter(pillar_data, currency=self._currency)
             fig1 = p1.setup_plot()
             c1   = FigureCanvasQTAgg(fig1)
-            c1.setStyleSheet("background: transparent; border: none;")
+            c1.setObjectName("chartCanvas")  # main.qss
             c1.setMinimumHeight(280)
             c1.setMaximumHeight(AGG_CHART_MAX_H)
             c1.installEventFilter(scroller)
@@ -830,7 +798,6 @@ class AggregateChartWidget(QWidget):
             self._pillar_cb.setChecked(True)
 
         self._chart_cont = QWidget()
-        self._chart_cont.setStyleSheet("background: transparent; border: none;")
         chart_cv = QVBoxLayout(self._chart_cont)
         chart_cv.setContentsMargins(SP5, SP4, SP5, SP4)
         chart_cv.setSpacing(SP2)
@@ -840,21 +807,19 @@ class AggregateChartWidget(QWidget):
         top_bar.addStretch()
         unit_lbl = QLabel(f"All values in {self._currency}")
         unit_lbl.setFont(_f(FS_SM, FW_MEDIUM))
-        unit_lbl.setStyleSheet(f"color: {get_token('text_secondary')}; border: none; background: transparent;")
+        unit_lbl.setProperty("tone", "secondary")
         top_bar.addWidget(unit_lbl)
         chart_cv.addLayout(top_bar)
 
         chart_cv.addWidget(self._chart_stack, 1)
 
         footer_frame = QFrame()
-        footer_frame.setStyleSheet(
-            f"border: none; border-top: 1px solid {get_token('surface_mid')}; background: transparent; padding-top: 2px;"
-        )
+        footer_frame.setObjectName("chartFooter")  # styled in main.qss
         footer_l = QHBoxLayout(footer_frame)
         footer_l.setContentsMargins(0, 4, 0, 0)
         footer_hint = QLabel("Hover on bars to inspect breakdown")
         footer_hint.setFont(_f(FS_SM))
-        footer_hint.setStyleSheet(f"color: {get_token('text_secondary')}; border: none; background: transparent;")
+        footer_hint.setProperty("tone", "secondary")
         footer_l.addWidget(footer_hint)
         footer_l.addStretch()
         footer_l.addWidget(self._toolbar_stack)
@@ -871,33 +836,13 @@ class AggregateChartWidget(QWidget):
         is_narrow = event.size().width() < 880
         if is_narrow:
             self._card_layout.setDirection(QBoxLayout.Direction.TopToBottom)
+            set_stacked(self._text_panel, True)
             self._text_panel.setMinimumWidth(0)
             self._text_panel.setMaximumWidth(16777215)
-            self._text_panel.setStyleSheet(
-                f"#aggTextPanel {{"
-                f"  background-color: {get_token('base')};"
-                f"  border-top-left-radius: {RADIUS_XL - 1}px;"
-                f"  border-top-right-radius: {RADIUS_XL - 1}px;"
-                f"  border-bottom-left-radius: 0px;"
-                f"  border-bottom-right-radius: 0px;"
-                f"  border-bottom: 1px solid {get_token('surface_mid')};"
-                f"  border-right: none;"
-                f"}}"
-            )
         else:
             self._card_layout.setDirection(QBoxLayout.Direction.LeftToRight)
+            set_stacked(self._text_panel, False)
             self._text_panel.setFixedWidth(310)
-            self._text_panel.setStyleSheet(
-                f"#aggTextPanel {{"
-                f"  background-color: {get_token('base')};"
-                f"  border-top-left-radius: {RADIUS_XL - 1}px;"
-                f"  border-bottom-left-radius: {RADIUS_XL - 1}px;"
-                f"  border-top-right-radius: 0px;"
-                f"  border-bottom-right-radius: 0px;"
-                f"  border-right: 1px solid {get_token('surface_mid')};"
-                f"  border-bottom: none;"
-                f"}}"
-            )
 
     def minimumSizeHint(self):
         return QSize(0, CHART_MIN_H)
