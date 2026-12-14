@@ -8,7 +8,7 @@
                 "year": 2019,
                 "is_custom": false,
                 "remark": "Official WPI index values for 2019",
-                "hash": "sha256:7653ea252bc950f5e76026cf584d80bcf3a067f99171f65517088ee1bff7e103"
+                "hash": "sha256:c41be03c198eea8449cff19ae73095c2366530f28d86766b3878a6c474da3060"
             },
             "data": {
                 "small_cars": {
@@ -65,7 +65,7 @@
                     "minor": 132.5,
                     "vot_cost": 121.2
                 },
-                "o_buses": {
+                "ordinary_buses": {
                     "petrol": 85.4,
                     "diesel": 94.4,
                     "engine_oil": 131.2,
@@ -83,7 +83,7 @@
                     "minor": 132.5,
                     "vot_cost": 121.2
                 },
-                "d_buses": {
+                "deluxe_buses": {
                     "petrol": 85.4,
                     "diesel": 94.4,
                     "engine_oil": 131.2,
@@ -164,7 +164,7 @@
                 "year": 2020,
                 "is_custom": false,
                 "remark": "Official WPI index values for 2020",
-                "hash": "sha256:7145fa802085e8ce7c31ae0f95799969c2f066e159226f4436378c9f47ab5240"
+                "hash": "sha256:412c243c9053bbe44434a71145c9ee6b484811c285aba7786eac1cb3ac59404b"
             },
             "data": {
                 "small_cars": {
@@ -221,7 +221,7 @@
                     "minor": 135.8,
                     "vot_cost": 121.8
                 },
-                "o_buses": {
+                "ordinary_buses": {
                     "petrol": 74.2,
                     "diesel": 79.4,
                     "engine_oil": 134.0,
@@ -239,7 +239,7 @@
                     "minor": 135.8,
                     "vot_cost": 121.8
                 },
-                "d_buses": {
+                "deluxe_buses": {
                     "petrol": 74.2,
                     "diesel": 79.4,
                     "engine_oil": 134.0,
@@ -320,7 +320,7 @@
                 "year": 2021,
                 "is_custom": false,
                 "remark": "Official WPI index values for 2021",
-                "hash": "sha256:a8b8ab8cda4f07b363176032e15d57034f4142ad09a804a4b0ad851773d30b05"
+                "hash": "sha256:b03da6ee39345d6ee3144bb67a95761f4c6a31cf331be10b37533e8b4f02f815"
             },
             "data": {
                 "small_cars": {
@@ -377,7 +377,7 @@
                     "minor": 139.5,
                     "vot_cost": 135
                 },
-                "o_buses": {
+                "ordinary_buses": {
                     "petrol": 109.9,
                     "diesel": 114.7,
                     "engine_oil": 157.8,
@@ -395,7 +395,7 @@
                     "minor": 139.5,
                     "vot_cost": 135
                 },
-                "d_buses": {
+                "deluxe_buses": {
                     "petrol": 109.9,
                     "diesel": 114.7,
                     "engine_oil": 157.8,
@@ -476,7 +476,7 @@
                 "year": 2022,
                 "is_custom": false,
                 "remark": "Official WPI index values for 2022",
-                "hash": "sha256:6f2fe5d3e8ea308d56b7e9433586a1c8860cf1cf1c2a9b9673b81485974dc45b"
+                "hash": "sha256:ad549570330fe4a6df3b2ec8c1bb70c231252e65fe905bc5a488b90d47763c52"
             },
             "data": {
                 "small_cars": {
@@ -533,7 +533,7 @@
                     "minor": 140.5,
                     "vot_cost": 151.3
                 },
-                "o_buses": {
+                "ordinary_buses": {
                     "petrol": 159.8,
                     "diesel": 183.5,
                     "engine_oil": 174.7,
@@ -551,7 +551,7 @@
                     "minor": 140.5,
                     "vot_cost": 151.3
                 },
-                "d_buses": {
+                "deluxe_buses": {
                     "petrol": 159.8,
                     "diesel": 183.5,
                     "engine_oil": 174.7,
@@ -632,7 +632,7 @@
                 "year": 2023,
                 "is_custom": false,
                 "remark": "Official WPI index values for 2023",
-                "hash": "sha256:18c867f51df048637d295071cbbf474719f49e909385a408a330576dbcb4f2bc"
+                "hash": "sha256:034bb22c8dfc5398ca592392a7c8a125240eb47390482205a95a37172e679fe5"
             },
             "data": {
                 "small_cars": {
@@ -689,7 +689,7 @@
                     "minor": 142.5,
                     "vot_cost": 151.3
                 },
-                "o_buses": {
+                "ordinary_buses": {
                     "petrol": 158.9,
                     "diesel": 174.2,
                     "engine_oil": 188.0,
@@ -707,7 +707,7 @@
                     "minor": 142.5,
                     "vot_cost": 151.3
                 },
-                "d_buses": {
+                "deluxe_buses": {
                     "petrol": 158.9,
                     "diesel": 174.2,
                     "engine_oil": 188.0,
@@ -788,7 +788,7 @@
                 "year": 2024,
                 "is_custom": false,
                 "remark": "Official WPI index values for 2024",
-                "hash": "sha256:386226d65587c0990a674b9709401c726128692d624b579548b082e8d756079a"
+                "hash": "sha256:20843e2bbe0145f41617207941d579c8e50c08aaae54431aa576ad675d7df331"
             },
             "data": {
                 "small_cars": {
@@ -845,7 +845,7 @@
                     "minor": 144.0,
                     "vot_cost": 154
                 },
-                "o_buses": {
+                "ordinary_buses": {
                     "petrol": 154.3,
                     "diesel": 167.4,
                     "engine_oil": 190.2,
@@ -863,7 +863,7 @@
                     "minor": 144.0,
                     "vot_cost": 154
                 },
-                "d_buses": {
+                "deluxe_buses": {
                     "petrol": 154.3,
                     "diesel": 167.4,
                     "engine_oil": 190.2,
@@ -944,7 +944,7 @@
                 "year": 2025,
                 "is_custom": false,
                 "remark": "Official WPI index values for 2025",
-                "hash": "sha256:62e73acc412b1488f7e08368af4ec393e6cf843bdfda1fb60469f67ba4146462"
+                "hash": "sha256:a0369157c8f15e77a177e302260ae59d78f92571dc925e13e296a673ece83775"
             },
             "data": {
                 "small_cars": {
@@ -1001,7 +1001,7 @@
                     "minor": 146.48,
                     "vot_cost": 154.93
                 },
-                "o_buses": {
+                "ordinary_buses": {
                     "petrol": 146.97,
                     "diesel": 161.45,
                     "engine_oil": 190.2,
@@ -1019,7 +1019,7 @@
                     "minor": 146.48,
                     "vot_cost": 154.93
                 },
-                "d_buses": {
+                "deluxe_buses": {
                     "petrol": 146.97,
                     "diesel": 161.45,
                     "engine_oil": 190.2,

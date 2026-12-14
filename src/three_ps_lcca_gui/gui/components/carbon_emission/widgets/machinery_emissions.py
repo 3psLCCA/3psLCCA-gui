@@ -14,6 +14,7 @@ Currency label pulled from general_info chunk.
 import math
 import re
 
+from three_ps_lcca_core.constants import DAYS_PER_MONTH
 from three_ps_lcca_gui.gui.themes import get_token
 from three_ps_lcca_gui.gui.theme import FS_SECTION, FW_BOLD, SP1, SP2, SP3, SP4
 from three_ps_lcca_gui.gui.styles import font
@@ -282,15 +283,14 @@ _ZERO_EF_OK = {"Electricity (Solar/Renewable)"}
 
 
 def _construction_days() -> int | None:
-    """The construction period in days (bridge data months x days per month),
-    or None when the project does not have it yet."""
+    """The construction period in days (bridge data months x the engine's
+    calendar month), or None when the project does not have it yet."""
     bridge = get_bridge_data()
     try:
         months = float(bridge["duration_construction_months"])
-        per_month = float(bridge["days_per_month"])
     except (KeyError, TypeError, ValueError):
         return None
-    return int(months * per_month) if months > 0 and per_month > 0 else None
+    return int(months * DAYS_PER_MONTH) if months > 0 else None
 
 
 def check_equipment(row: dict, other_names, max_days: int | None

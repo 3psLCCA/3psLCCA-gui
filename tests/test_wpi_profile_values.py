@@ -23,8 +23,8 @@ _KEEP = []   # pages built in tests: keep alive so Python GC never deletes them 
 
 VEHICLES = {
     "Small Car": "small_cars", "Big Car": "big_cars",
-    "Two Wheeler": "two_wheelers", "Ordinary Bus": "o_buses",
-    "Deluxe Bus": "d_buses", "LCV": "lcv", "HCV": "hcv", "MCV": "mcv",
+    "Two Wheeler": "two_wheelers", "Ordinary Bus": "ordinary_buses",
+    "Deluxe Bus": "deluxe_buses", "LCV": "lcv", "HCV": "hcv", "MCV": "mcv",
 }
 VEH_ORDER = list(VEHICLES)
 COLS = {"Petrol Cost": "petrol", "Diesel Cost": "diesel",

@@ -123,8 +123,6 @@ def get_bridge_data() -> dict:
             "analysis_period":              int,    # e.g. 100
             "year_of_construction":         int,    # e.g. 2026
             "duration_construction_months": float,  # e.g. 5.2
-            "working_days_per_month":       int,    # e.g. 22
-            "days_per_month":               int,    # e.g. 30
         }
     """
     return get_chunk("bridge_data")
@@ -190,9 +188,12 @@ def get_maintenance_data() -> dict:
             "major_repair_carbon_cost":         float,  # % of construction carbon cost, e.g. 0.55
             "major_repair_freq":                int,    # years, e.g. 60
             "major_repair_duration":            int,    # months, e.g. 3
-            "bearing_exp_joint_cost":           float,  # % of construction cost, e.g. 12.5
-            "bearing_exp_joint_freq":           int,    # years, e.g. 25
-            "bearing_exp_joint_duration":       int,    # months, e.g. 2
+            "bearing_replacement_cost":             dict,   # per_or_val, base: superstructure cost
+            "bearing_replacement_freq":             int,    # years, e.g. 25
+            "bearing_replacement_duration":         int,    # days, e.g. 2
+            "expansion_joint_replacement_cost":     dict,   # per_or_val, base: superstructure cost
+            "expansion_joint_replacement_freq":     int,    # years, e.g. 25
+            "expansion_joint_replacement_duration": int,    # days, e.g. 2
         }
     """
     return get_chunk("maintenance_data")
@@ -424,8 +425,8 @@ def get_diversion_emissions_data() -> dict:
                 "small_cars":             float,  # e.g. 0.103
                 "big_cars":               float,  # e.g. 0.269
                 "two_wheelers":           float,  # e.g. 0.035
-                "o_buses":                float,  # e.g. 0.455
-                "d_buses":                float,  # e.g. 0.606
+                "ordinary_buses":                float,  # e.g. 0.455
+                "deluxe_buses":                float,  # e.g. 0.606
                 "lcv":                    float,  # e.g. 0.307
                 "hcv":                    float,  # e.g. 0.593
                 "mcv":                    float,  # e.g. 0.738

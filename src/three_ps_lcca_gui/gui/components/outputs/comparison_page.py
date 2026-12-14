@@ -15,7 +15,7 @@ Sections (in scroll order):
 Flow:
   1. Page scans projects with fit_for_comparison=True via list_all_projects().
   2. User picks ≥2 projects, optionally sets a common analysis period.
-  3. Workers re-run run_full_lcc_analysis from the cached all_data + lcc_breakdown.
+  3. Workers re-run run_full_lcc_analysis from the cached all_data.
   4. Results rendered in all sections above.
 
 Reading the comparison_cache from disk without opening an engine instance keeps
@@ -384,12 +384,10 @@ class _ComparisonWorker(QThread):
     finished = Signal(str, object)   # (project_id, results_dict)
     errored  = Signal(str, str)      # (project_id, error_message)
 
-    def __init__(self, project_id: str, all_data: dict,
-                 lcc_breakdown: dict, analysis_period: int):
+    def __init__(self, project_id: str, all_data: dict, analysis_period: int):
         super().__init__()
         self._project_id    = project_id
         self._all_data      = all_data
-        self._lcc_breakdown = lcc_breakdown
         self._ap            = analysis_period
         self._cancel        = False
 
@@ -400,20 +398,16 @@ class _ComparisonWorker(QThread):
         try:
             if self._cancel:
                 return
-            is_global, data_obj = DataPreparer.prepare_data_object(self._all_data, self._ap)
-            if self._cancel:
-                return
-            wpi = None
-            if not is_global:
-                wpi = DataPreparer.prepare_wpi_object(self._all_data)
+            is_global, input_data = DataPreparer.prepare_input(self._all_data, self._ap)
+            wpi = None if is_global else DataPreparer.prepare_wpi(self._all_data)
             if self._cancel:
                 return
             # debug=False: with True, core dumps JSON files into a "debug"
             # folder relative to the working directory (the install folder
             # when started from a shortcut), which is read-only for an
-            # all-users install. The results are the same either way.
+            # all-users install. report=False: the report pages are not shown.
             results = run_full_lcc_analysis(
-                data_obj, self._lcc_breakdown, wpi=wpi, debug=False
+                input_data, wpi=wpi, debug=False, report=False
             )
             self.finished.emit(self._project_id, results)
         except Exception as exc:
@@ -1852,7 +1846,7 @@ class ComparisonResultWindow(QWidget):
             ap    = self._override_ap if self._override_ap > 0 \
                     else cache.get("analysis_period", 50)
             worker = _ComparisonWorker(
-                pid, cache.get("all_data", {}), cache.get("lcc_breakdown", {}), ap
+                pid, cache.get("all_data", {}), ap
             )
             worker.finished.connect(self._on_finished)
             worker.errored.connect(self._on_errored)

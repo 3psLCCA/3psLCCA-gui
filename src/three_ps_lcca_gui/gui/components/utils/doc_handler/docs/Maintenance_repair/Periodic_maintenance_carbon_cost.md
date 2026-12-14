@@ -1,4 +1,4 @@
-## Periodic Maintenance Carbon Cost
+## Periodic Maintenance Carbon Emissions
 
 Monetary cost associated with carbon emissions generated from periodic maintenance activities, such as resurfacing, repainting, and minor repairs, is calculated as:
 

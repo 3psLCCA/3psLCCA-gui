@@ -26,7 +26,6 @@ from ..utils.validation_helpers import (
 )
 from ..utils.countries_data import CURRENCIES
 from ..utils.display_format import DECIMAL_PLACES
-from three_ps_lcca_gui.gui.themes import get_token
 
 
 BRIDGE_FIELDS = [
@@ -194,24 +193,6 @@ BRIDGE_FIELDS = [
         default=0.0,
         doc_slug=["Bridge_data", "Duration_of_construction"],
     ),
-    FieldDef(
-        "working_days_per_month",
-        "Working Days per Month",
-        "Number of working days assumed per month for scheduling purposes.",
-        "int",
-        options=(0, 31),
-        unit="(days)",
-        default=22,
-    ),
-    FieldDef(
-        "days_per_month",
-        "Days per Month",
-        "[Days assumed per month the traffic of the road is affected.]",
-        "int",
-        options=(0, 31),
-        unit="(days)",
-        default=30,
-    ),
 ]
 
 
@@ -243,7 +224,6 @@ BRIDGE_WARN_RULES = {
         None,
         "Construction Duration exceeds 240 months (20 years) - this is unusually long; verify the value is entered in months, not years",
     ),
-    "working_days_per_month": (None, 31, None, "Working Days per Month exceeds 31 - a calendar month cannot have more than 31 days; reduce this value"),
 }
 
 
@@ -326,26 +306,6 @@ class BridgeData(ScrollableForm):
         result = validate_form(
             BRIDGE_FIELDS, self, warn_rules=BRIDGE_WARN_RULES, skip_keys=self._LOCKED
         )
-        # days_per_month must be 29-31
-        dm = getattr(self, "days_per_month", None)
-        if dm is not None and not (29 <= dm.value() <= 31):
-            result["errors"].append(
-                "Days per Month must be between 29 and 31 - enter the assumed number of calendar days per month during which the bridge or its traffic is affected"
-            )
-            dm.setStyleSheet(f"border: 1px solid {get_token('danger')};")
-        # Cross-field: working_days_per_month must not exceed days_per_month
-        wd = getattr(self, "working_days_per_month", None)
-        if (
-            wd is not None
-            and dm is not None
-            and wd.value() > 0
-            and dm.value() > 0
-            and wd.value() > dm.value()
-        ):
-            result["warnings"].append(
-                f"Working Days per Month ({wd.value()}) exceeds Days per Month ({dm.value()}) - working days cannot be more than the total calendar days per month; adjust one of these values"
-            )
-            wd.setStyleSheet("border: 1px solid orange;")
         # year_of_construction should be >= current year
         yoc = getattr(self, "year_of_construction", None)
         if yoc is not None and yoc.value() < date.today().year:

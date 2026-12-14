@@ -13,7 +13,7 @@ from three_ps_lcca_gui.gui._CONFIG import HIDE_SUGGESTED_VALUES_BTN
 from ..base_widget import ScrollableForm
 from ..utils.form_builder.form_definitions import FieldDef, Section
 from ..utils.form_builder.form_builder import build_form
-from ..utils.form_builder.percent_or_value import PERCENT, PercentOrValueInput
+from ..utils.form_builder.percent_or_value import PERCENT, PercentOrValueInput, sync_currency
 from ..utils.validation_helpers import clear_field_styles, freeze_form, freeze_widgets, validate_form, confirm_clear_all
 
 
@@ -28,18 +28,18 @@ DEMOLITION_FIELDS = [
     FieldDef(
         "demolition_cost_pct",
         "Demolition & Disposal Costs",
-        "Costs of demoilition expressed as percentage of initial construction cost.",
+        "Cost of demolition and disposal, as a percentage of the initial construction cost or as an amount.",
         "per_or_val",
         options=3,
-        unit="",
+        unit="Currency",
         percent_of="initial_construction_cost",
         required=True,
         doc_slug=["Demolition", "Demolition_disposal_cost"],
     ),
     FieldDef(
         "demolition_carbon_cost_pct",
-        "Demolition & Disposal Carbon Cost",
-        "Carbon emission cost of demolition expressed as a percentage of inital carbon emission cost.",
+        "Demolition & Disposal Carbon Emissions",
+        "Carbon emissions of demolition and disposal, as a percentage of the initial construction emissions or as an amount in kgCO₂e.",
         "per_or_val",
         options=3,
         unit="kgCO₂e",
@@ -100,6 +100,10 @@ class Demolition(ScrollableForm):
         # Vertical Spacer to prevent the AttributeError from earlier
         spacer = QSpacerItem(20, 40, QSizePolicy.Minimum, QSizePolicy.Expanding)
         self.form.addItem(spacer)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        sync_currency(self, DEMOLITION_FIELDS)
 
     def load_suggested_values(self):
         for key, val in SUGGESTED_VALUES.items():

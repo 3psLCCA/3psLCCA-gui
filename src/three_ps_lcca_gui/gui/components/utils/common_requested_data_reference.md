@@ -316,8 +316,8 @@ Returns `social_cost_data["custom"]["scc_value"]`.
         "small_cars":   float,  # e.g. 0.103
         "big_cars":     float,  # e.g. 0.269
         "two_wheelers": float,  # e.g. 0.035
-        "o_buses":      float,  # e.g. 0.455
-        "d_buses":      float,  # e.g. 0.606
+        "ordinary_buses":      float,  # e.g. 0.455
+        "deluxe_buses":      float,  # e.g. 0.606
         "lcv":          float,  # e.g. 0.307
         "hcv":          float,  # e.g. 0.593
         "mcv":          float,  # e.g. 0.738

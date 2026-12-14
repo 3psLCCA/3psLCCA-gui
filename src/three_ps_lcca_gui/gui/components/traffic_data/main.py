@@ -26,6 +26,9 @@ from PySide6.QtCore import Qt, QTimer
 from three_ps_lcca_core.core.road_user_cost.vehicle_operation_cost.core import (
     MODEL_MAP as VOC_MODELS,
 )
+from three_ps_lcca_core.core.road_user_cost.vehicle_operation_cost.utils.vocOutputBuilder import (
+    SpeedError,
+)
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
 from ..utils.common_requested_data import get_currency
 
@@ -147,8 +150,8 @@ _VEHICLES = [
     ("small_cars", "Small Car"),
     ("big_cars", "Big Car"),
     ("two_wheelers", "Two Wheeler"),
-    ("o_buses", "Ordinary Buses"),
-    ("d_buses", "Deluxe Buses"),
+    ("ordinary_buses", "Ordinary Buses"),
+    ("deluxe_buses", "Deluxe Buses"),
     ("lcv", "LCV"),
     ("hcv", "HCV"),
     ("mcv", "MCV"),
@@ -313,13 +316,14 @@ TRAFFIC_FIELDS = [
         "Work Zone Multiplier",
         "Multiplier applied to reflect higher accident risk or delays due to construction work zone conditions.",
         "float",
-        (0.0, 1.0, 4),
+        (0.0, 10.0, 4),
         required=True,
         default=1,
         warn=(
-            0.001,
             1.0,
-            "Work Zone Multiplier is close to 0 - please verify the value",
+            3.0,
+            "Work Zone Multiplier is below 1 - please verify the value",
+            "Work Zone Multiplier is above 3 - please verify the value",
         ),
         doc_slug=["Traffic_data", "Workzone_multiplier"],
     ),
@@ -371,12 +375,12 @@ _WZM_REQUIRED = "'Work Zone Multiplier' is required - enter a value above the mi
 _WZM_MSG = "Work Zone Multiplier is 0 - enter a value between 0 and 1"
 
 # Core models buses as one vehicle type
-_CORE_VEHICLE = {"o_buses": "buses", "d_buses": "buses"}
+_CORE_VEHICLE = {"ordinary_buses": "buses", "deluxe_buses": "buses"}
 
 
 def _vehicles_without_speed(lane_code, width, roughness, rise, fall, vehicle_data) -> list[str]:
     """Labels of vehicles with traffic whose speed on this road, from the
-    core's IRC SP:30 formulas, is 0 or less. The core divides by that speed."""
+    core's IRC SP:30 formulas, is 0 or less (core raises SpeedError)."""
     slow = []
     for key, label in _VEHICLES:
         veh = vehicle_data.get(key, {})
@@ -395,13 +399,11 @@ def _vehicles_without_speed(lane_code, width, roughness, rise, fall, vehicle_dat
             "power_weight_ratio_pwr": veh.get("pwr") or _DEFAULT_PWR.get(key),
         }
         with py_warnings.catch_warnings():
-            py_warnings.simplefilter("ignore")  # core warns on negative results
+            py_warnings.simplefilter("ignore")  # core warns on values it sets to 0
             try:
-                speed = model.compute_voc(inp)["velocity"]["value"]
-            except ZeroDivisionError:
-                speed = 0.0
-        if speed <= 0:
-            slow.append(label)
+                model.compute_voc(inp)
+            except SpeedError:
+                slow.append(label)
     return slow
 
 

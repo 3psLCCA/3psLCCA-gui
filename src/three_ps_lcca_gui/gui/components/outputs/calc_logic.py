@@ -30,26 +30,19 @@ class _LCCAWorker(QObject):
             all_data = self._all_data
             if self._cancel:
                 return
-            is_global, data_object = DataPreparer.prepare_data_object(
+            is_global, input_data = DataPreparer.prepare_input(
                 all_data, self._analysis_period_years
             )
-            if self._cancel:
-                return
-            wpi_metadata = None
-            if not is_global:
-                wpi_metadata = DataPreparer.prepare_wpi_object(all_data)
-            if self._cancel:
-                return
-            lcc_breakdown = DataPreparer.prepare_life_cycle_construction_cost(all_data)
+            wpi = None if is_global else DataPreparer.prepare_wpi(all_data)
             if self._cancel:
                 return
             # debug=False: with True, core dumps JSON files into a "debug"
             # folder relative to the working directory (the install folder
             # when started from a shortcut), which is read-only for an
-            # all-users install. The results are the same either way.
+            # all-users install. report=False: the GUI does not show the report pages.
             results = run_full_lcc_analysis(
-                data_object, lcc_breakdown, wpi=wpi_metadata, debug=False
+                input_data, wpi=wpi, debug=False, report=False
             )
-            self.finished.emit(results, all_data, lcc_breakdown)
+            self.finished.emit(results, all_data, input_data["construction_costs"])
         except Exception as exc:
             self.errored.emit(exc, traceback.format_exc())

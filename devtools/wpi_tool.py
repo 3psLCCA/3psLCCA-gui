@@ -46,8 +46,8 @@ ICON_MISMATCH = "⚠"
 ICON_MISSING  = "·"
 ICON_EDITING  = "●"
 
-VEHICLES  = ["small_cars", "big_cars", "two_wheelers", "o_buses",
-             "d_buses", "lcv", "hcv", "mcv"]
+VEHICLES  = ["small_cars", "big_cars", "two_wheelers", "ordinary_buses",
+             "deluxe_buses", "lcv", "hcv", "mcv"]
 
 COST_KEYS = [
     "petrol", "diesel", "engine_oil", "other_oil", "grease",

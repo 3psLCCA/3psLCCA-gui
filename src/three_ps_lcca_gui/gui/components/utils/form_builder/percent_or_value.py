@@ -93,20 +93,24 @@ class _Segmented(QWidget):
     def _clicked(self, i):
         self.currentIndexChanged.emit(i)
 
+    def setItemText(self, i, text):
+        self._group.button(i).setText(text)
+
 
 class PercentOrValueInput(QWidget):
     changed = Signal()
 
-    def __init__(self, *, unit="", percent_of="", decimals=2,
+    def __init__(self, *, unit, percent_of, decimals=2,
                  min_pct=0, max_pct=100, min_val=0, max_val=None, parent=None):
         super().__init__(parent)
+        if not unit or not percent_of:
+            raise ValueError("PercentOrValueInput needs a unit and a percent_of")
         self.unit = unit
         self.decimals = decimals
         self.min_pct, self.max_pct = min_pct, max_pct
         self.min_val, self.max_val = min_val, max_val
         of = percent_of.replace("_", " ")
-        self._hints = {PERCENT: f"% of {of}" if of else "%",
-                       VALUE: f"Amount ({unit})" if unit else "Amount"}
+        self._hints = {PERCENT: f"Percentage of {of}", VALUE: f"Value in {unit}"}
 
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -114,7 +118,7 @@ class PercentOrValueInput(QWidget):
 
         self.mode = _Segmented()
         self.mode.addItem("%", PERCENT)
-        self.mode.addItem(unit or "Value", VALUE)
+        self.mode.addItem(unit, VALUE)
 
         self.line = QLineEdit()
         self.line.setMinimumHeight(30)
@@ -138,6 +142,15 @@ class PercentOrValueInput(QWidget):
 
     def _update_hint(self):
         self.line.setPlaceholderText(self._hints[self.current_mode()])
+
+    def set_unit(self, unit):
+        """Change the value unit, e.g. to the project currency once it is known."""
+        if not unit:
+            raise ValueError("PercentOrValueInput needs a unit")
+        self.unit = unit
+        self._hints[VALUE] = f"Value in {unit}"
+        self.mode.setItemText(self.mode.findData(VALUE), unit)
+        self._update_hint()
 
     def _mode_changed(self):
         self._update_hint()
@@ -192,3 +205,12 @@ class PercentOrValueInput(QWidget):
     def setReadOnly(self, ro):
         self.line.setReadOnly(ro)
         self.mode.setEnabled(not ro)  # switching mode would clear the number
+
+
+def sync_currency(form, fields):
+    """Put the project currency on the per_or_val fields whose unit is "Currency"."""
+    from ..common_requested_data import get_currency
+    currency = get_currency()
+    for f in fields:
+        if getattr(f, "field_type", None) == "per_or_val" and f.unit == "Currency":
+            form._field_map[f.key].set_unit(currency)

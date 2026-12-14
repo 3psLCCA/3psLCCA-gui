@@ -16,7 +16,7 @@ from three_ps_lcca_gui.gui._CONFIG import HIDE_SUGGESTED_VALUES_BTN
 from ..base_widget import ScrollableForm
 from ..utils.form_builder.form_definitions import FieldDef, Section
 from ..utils.form_builder.form_builder import build_form
-from ..utils.form_builder.percent_or_value import PERCENT, PercentOrValueInput
+from ..utils.form_builder.percent_or_value import PERCENT, PercentOrValueInput, sync_currency
 from ..utils.validation_helpers import (
     clear_field_styles,
     freeze_form,
@@ -33,10 +33,10 @@ MAINTENANCE_FIELDS = [
     FieldDef(
         "routine_inspection_cost",
         "Routine Inspection Cost",
-        "[Cost incurred due to routine inspection, expressed as a percentage of the initial construction cost.]",
+        "[Cost of one routine inspection, as a percentage of the initial construction cost or as an amount.]",
         "per_or_val",
         options=3,
-        unit="",
+        unit="Currency",
         percent_of="initial_construction_cost",
         required=True,
         doc_slug=["Maintenance_repair", "Routine_inspection_cost"],
@@ -62,18 +62,18 @@ MAINTENANCE_FIELDS = [
     FieldDef(
         "periodic_maintenance_cost",
         "Periodic Maintenance Cost",
-        "[Cost incurred due to periodic maintenance, expressed as a percentage of the initial construction cost.]",
+        "[Cost of one periodic maintenance, as a percentage of the initial construction cost or as an amount.]",
         "per_or_val",
         options=3,
-        unit="",
+        unit="Currency",
         percent_of="initial_construction_cost",
         required=True,
         doc_slug=["Maintenance_repair", "Periodic_maintenance_cost"],
     ),
     FieldDef(
         "periodic_maintenance_carbon_cost",
-        "Periodic Maintenance Carbon Cost",
-        "[Carbon emissions cost incurred due to periodic maintenance, expressed as a percentage of the initial carbon emissions cost.]",
+        "Periodic Maintenance Carbon Emissions",
+        "[Carbon emissions of one periodic maintenance, as a percentage of the initial construction emissions or as an amount in kgCO₂e.]",
         "per_or_val",
         options=3,
         unit="kgCO₂e",
@@ -102,10 +102,10 @@ MAINTENANCE_FIELDS = [
     FieldDef(
         "major_inspection_cost",
         "Major Inspection Cost",
-        "[Cost incurred due to major inspection, expressed as a percentage of the initial construction cost.]",
+        "[Cost of one major inspection, as a percentage of the initial construction cost or as an amount.]",
         "per_or_val",
         options=3,
-        unit="",
+        unit="Currency",
         percent_of="initial_construction_cost",
         required=True,
         doc_slug=["Maintenance_repair", "Major_inspection_cost"],
@@ -130,18 +130,18 @@ MAINTENANCE_FIELDS = [
     FieldDef(
         "major_repair_cost",
         "Major Repair Cost",
-        "[Cost incurred due to major repairs, expressed as a percentage of the initial construction cost.]",
+        "[Cost of one major repair, as a percentage of the initial construction cost or as an amount.]",
         "per_or_val",
         options=3,
-        unit="",
+        unit="Currency",
         percent_of="initial_construction_cost",
         required=True,
         doc_slug=["Maintenance_repair", "Major_repair_cost"],
     ),
     FieldDef(
         "major_repair_carbon_cost",
-        "Major Repair Carbon Cost",
-        "[Carbon emissions cost incurred due to major repairs, expressed as a percentage of the initial carbon emissions cost.]",
+        "Major Repair Carbon Emissions",
+        "[Carbon emissions of one major repair, as a percentage of the initial construction emissions or as an amount in kgCO₂e.]",
         "per_or_val",
         options=3,
         unit="kgCO₂e",
@@ -181,23 +181,23 @@ MAINTENANCE_FIELDS = [
         ),
         doc_slug=["Maintenance_repair", "Major_repair_duration"],
     ),
-    # ── Bearings & Expansion Joints ──────────────────────────────────────
-    Section("Bearings & Expansion Joints"),
+    # ── Bearings ─────────────────────────────────────────────────────────
+    Section("Bearings"),
     FieldDef(
-        "bearing_exp_joint_cost",
-        "Bearing & Expansion Joint Replacement Cost",
-        "[Cost incurred due to replacement of bearing and expansion joint, expressed as a percentage of the superstructure cost.]",
+        "bearing_replacement_cost",
+        "Bearing Replacement Cost",
+        "[Cost of one replacement of the bearings, as a percentage of the superstructure cost or as an amount.]",
         "per_or_val",
         options=3,
-        unit="",
+        unit="Currency",
         percent_of="superstructure_cost",
         required=True,
         doc_slug=["Maintenance_repair", "Bearing_expansion_joint_replacement_cost"],
     ),
     FieldDef(
-        "bearing_exp_joint_freq",
-        "Bearing & Expansion Joint Replacement Frequency",
-        "[Interval between bearing and expansion joint replacements (expressed in years).]",
+        "bearing_replacement_freq",
+        "Bearing Replacement Frequency",
+        "[Interval between bearing replacements (expressed in years).]",
         "int",
         options=(0, 100),
         unit="(year)",
@@ -206,14 +206,14 @@ MAINTENANCE_FIELDS = [
         warn=(
             1,
             100,
-            "Bearing & Expansion Joint Frequency seems unusual - expected between 1 and 100 years",
+            "Bearing Replacement Frequency seems unusual - expected between 1 and 100 years",
         ),
         doc_slug=["Maintenance_repair", "Bearing_expansion_joint_replacement_frequency"],
     ),
     FieldDef(
-        "bearing_exp_joint_duration",
-        "Bearing & Expansion Joint Replacement Duration",
-        "[Duration of bearing and expansion joint replacement works (expressed in days).]",
+        "bearing_replacement_duration",
+        "Bearing Replacement Duration",
+        "[Duration of one bearing replacement (expressed in days).]",
         "int",
         options=(0, 365),
         unit="(days)",
@@ -222,7 +222,52 @@ MAINTENANCE_FIELDS = [
         warn=(
             1,
             365,
-            "Replacement Duration seems unusual - expected between 1 and 365 days",
+            "Bearing Replacement Duration seems unusual - expected between 1 and 365 days",
+        ),
+        doc_slug=["Maintenance_repair", "Bearing_expansion_joint_replacement_duration"],
+    ),
+    # ── Expansion Joints ─────────────────────────────────────────────────
+    Section("Expansion Joints"),
+    FieldDef(
+        "expansion_joint_replacement_cost",
+        "Expansion Joint Replacement Cost",
+        "[Cost of one replacement of the expansion joints, as a percentage of the superstructure cost or as an amount.]",
+        "per_or_val",
+        options=3,
+        unit="Currency",
+        percent_of="superstructure_cost",
+        required=True,
+        doc_slug=["Maintenance_repair", "Bearing_expansion_joint_replacement_cost"],
+    ),
+    FieldDef(
+        "expansion_joint_replacement_freq",
+        "Expansion Joint Replacement Frequency",
+        "[Interval between expansion joint replacements (expressed in years).]",
+        "int",
+        options=(0, 100),
+        unit="(year)",
+        required=True,
+        default=0,
+        warn=(
+            1,
+            100,
+            "Expansion Joint Replacement Frequency seems unusual - expected between 1 and 100 years",
+        ),
+        doc_slug=["Maintenance_repair", "Bearing_expansion_joint_replacement_frequency"],
+    ),
+    FieldDef(
+        "expansion_joint_replacement_duration",
+        "Expansion Joint Replacement Duration",
+        "[Duration of one expansion joint replacement (expressed in days).]",
+        "int",
+        options=(0, 365),
+        unit="(days)",
+        required=True,
+        default=0,
+        warn=(
+            1,
+            365,
+            "Expansion Joint Replacement Duration seems unusual - expected between 1 and 365 days",
         ),
         doc_slug=["Maintenance_repair", "Bearing_expansion_joint_replacement_duration"],
     ),
@@ -244,10 +289,11 @@ SUGGESTED_VALUES = {
     "major_repair_carbon_cost": 0.55,
     "major_repair_freq": 20,
     "major_repair_duration": 3,
-    # ── Bearings & Expansion Joints ──────────────────────────────────────
-    "bearing_exp_joint_cost": 12.5,
-    "bearing_exp_joint_freq": 25,
-    "bearing_exp_joint_duration": 2,
+    # ── Bearings and Expansion Joints (no suggested cost for each yet) ───
+    "bearing_replacement_freq": 25,
+    "bearing_replacement_duration": 2,
+    "expansion_joint_replacement_freq": 25,
+    "expansion_joint_replacement_duration": 2,
 }
 
 
@@ -280,6 +326,10 @@ class Maintenance(ScrollableForm):
         self.form.addRow(btn_row)
 
     # ── Suggested values ─────────────────────────────────────────────────
+    def showEvent(self, event):
+        super().showEvent(event)
+        sync_currency(self, MAINTENANCE_FIELDS)
+
     def load_suggested_values(self):
         for key, val in SUGGESTED_VALUES.items():
             widget = getattr(self, key, None)

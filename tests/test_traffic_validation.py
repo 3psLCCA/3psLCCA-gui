@@ -246,7 +246,7 @@ _F = {
             "6L": (76.60, .6405, .00128, 0), "8L": (79.03, .6405, .00128, 0),
             "EW": (69.29, .6405, .00128, .696)},
 }
-_CORE = {"o_buses": "buses", "d_buses": "buses"}
+_CORE = {"ordinary_buses": "buses", "deluxe_buses": "buses"}
 # GUI lane name -> (velocity class, width used in the test)
 _LANES = {
     "Single Lane": ("SL", 3.75), "Intermediate Lane": ("IL", 5.5), "Two Lane": ("2L", 7.0),
@@ -396,14 +396,14 @@ def test_speed_ignores_vehicles_without_traffic(page):
     assert _slow_list(errs) is None
 
 
-@pytest.mark.parametrize("bus", ["o_buses", "d_buses"])
+@pytest.mark.parametrize("bus", ["ordinary_buses", "deluxe_buses"])
 def test_buses_use_core_bus_model(page, bus):
     rf0 = _rf0("buses", "SL", 2000, 3.75)
     page.alternate_road_carriageway.setCurrentText("Single Lane")
     page.road_roughness_mm_per_km.setValue(2000)
     page.road_rise_m_per_km.setValue(rf0 + 0.05)
     page.road_fall_m_per_km.setValue(0)
-    _set_vehicles(page, vpd={"o_buses": 5, "d_buses": 5}, acc={bus: 100.0})
+    _set_vehicles(page, vpd={"ordinary_buses": 5, "deluxe_buses": 5}, acc={bus: 100.0})
     errs, _ = _v(page)
     assert _slow_list(errs) == ["Ordinary Buses", "Deluxe Buses"]
     _set_vehicles(page, vpd={bus: 5}, acc={bus: 100.0})

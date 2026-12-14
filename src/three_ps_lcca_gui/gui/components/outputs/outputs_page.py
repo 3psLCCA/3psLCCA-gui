@@ -721,17 +721,6 @@ class LCCInsightsWidget(QWidget):
                 f"{c} {fmt_currency(construction, c, decimals=0, style='both')}. Faster construction directly reduces this social burden.",
             ))
 
-        bej = _get("use_stage", "economic", "replacement_costs_for_bearing_and_expansion_joint")
-        use_eco = _pillar_total("use_stage", "economic") or 1.0
-        if bej > 0:
-            bej_pct = bej / use_eco * 100
-            findings.append((
-                "●", "text",
-                f"Bearing & expansion joint replacements account for <b>{bej_pct:.0f}%</b> of all "
-                f"maintenance expenditure - {c} {fmt_currency(bej, c, decimals=0, style='both')}. "
-                f"This is the single largest recurring maintenance cost item.",
-            ))
-
         recon_soc = _pillar_total("reconstruction", "social")
         eol_soc = _pillar_total("end_of_life", "social")
         if recon_soc > 0 and eol_soc > 0:

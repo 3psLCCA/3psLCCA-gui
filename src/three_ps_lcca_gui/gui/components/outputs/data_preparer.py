@@ -1,450 +1,217 @@
-﻿"""
+"""
 gui/components/outputs/data_preparer.py
-Helper class to map raw UI data dictionaries to Core LCCA objects.
+Map the raw UI data chunks to the input dicts of the core engine
+(three_ps_lcca_core 2.1.1a4).
+
+Values are passed as saved, with no defaults: a blank value reaches the
+engine as None and the engine rejects it.
 """
 
 import datetime
 
-from three_ps_lcca_gui.gui._CONFIG import DEV_MODE
-from three_ps_lcca_gui.gui.components.utils.form_builder.percent_or_value import VALUE, resolve_per_or_val
-from three_ps_lcca_core.inputs.input import (
-    InputMetaData,
-    GeneralParameters,
-    TrafficAndRoadData,
-    VehicleData,
-    VehicleMetaData,
-    AccidentSeverityDistribution,
-    AdditionalInputs,
-    MaintenanceAndStageParameters,
-    UseStageCost,
-    Routine,
-    RoutineInspection,
-    RoutineMaintenance,
-    Major,
-    MajorInspection,
-    MajorRepair,
-    ReplacementCost,
-    EndOfLifeStageCosts,
-    DemolitionDisposal,
-)
-from three_ps_lcca_core.inputs.input_global import (
-    InputGlobalMetaData,
-    DailyRoadUserCost,
-    TotalCarbonEmission,
-)
-from three_ps_lcca_core.inputs.wpi import WPIMetaData
-
-
-def print_dev(*args) -> None:
-    """Print a loud dev warning — only fires when DEV_MODE is True."""
-    if DEV_MODE:
-        msg = " ".join(str(a) for a in args)
-        print(f"\n{'='*60}")
-        print(f"  [DEV] DATA PREPARER WARNING")
-        print(f"  {msg}")
-        print(f"{'='*60}\n")
-
-
-def _check(value, field: str, section: str = "") -> None:
-    """Warn loudly in dev mode when a required field resolved to None."""
-    if value is None:
-        loc = f"{section}.{field}" if section else field
-        print_dev(f"MISSING VALUE: '{loc}' is None — float/int conversion will crash!")
+from three_ps_lcca_gui.gui.components.traffic_data.main import _HAS_PWR, _VEHICLES
+from three_ps_lcca_gui.gui.components.utils.form_builder.percent_or_value import resolve_per_or_val
 
 
 class DataPreparer:
     @staticmethod
-    def _total_kgco2e(carbon_emissions: dict) -> float:
-        """Initial construction emissions: material + transport + machinery."""
-        return sum(
-            float(carbon_emissions.get(k).get("total_kgCO2e"))
-            for k in ("material_emissions_data", "transport_emissions_data",
-                      "machinery_emissions_data")
-        )
+    def _total_kgco2e(data: dict):
+        """Initial construction emissions (material + transport + machinery), or None."""
+        carbon = data.get("carbon_emission_data") or {}
+        try:
+            return sum(
+                float(carbon[k]["total_kgCO2e"])
+                for k in ("material_emissions_data", "transport_emissions_data",
+                          "machinery_emissions_data")
+            )
+        except (KeyError, TypeError, ValueError):
+            return None
 
     @staticmethod
-    def _per_or_val_pct(chunk: dict, key: str, base_of) -> float:
-        """A cost field as the % the engine expects.
+    def _construction_cost(data: dict):
+        return (data.get("construction_work_data") or {}).get("grand_total")
+
+    @staticmethod
+    def _superstructure_cost(data: dict):
+        return ((data.get("construction_work_data") or {}).get("Super-Structure") or {}).get("total")
+
+    @staticmethod
+    def _amount(chunk: dict, key: str, base):
+        """The amount for one event: a % is turned into an amount of its base.
 
         per_or_val fields save {"type": "percent"|"value", "value": x}.
-        A value is turned into a % of its base; base_of() returns that base
-        and is only called when needed. A plain number is already a %.
+        None when it is blank or the base is missing.
         """
-        raw = chunk.get(key)
-        if not isinstance(raw, dict):
-            return float(raw)
-        if raw.get("value") is None:
-            return float(raw.get("value"))  # blank: fail as a plain blank would
-        base = base_of() if raw.get("type") == VALUE else None
-        pct = resolve_per_or_val(raw, base).percent
-        if pct is None:
-            raise ValueError(
-                f"'{key}' is entered as an amount, but its base "
-                f"for the percentage is 0.\nEnter it as a % or fill in the base data."
-            )
-        return pct
+        return resolve_per_or_val((chunk or {}).get(key), base).amount
 
     @staticmethod
-    def prepare_life_cycle_construction_cost(data: dict):
-        """
-        Creates the life cycle construction cost breakdown dict.
-        """
-        if data.get("carbon_emission_data") is None:
-            print_dev("'carbon_emission_data' missing in prepare_life_cycle_construction_cost!")
-        if data.get("construction_work_data") is None:
-            print_dev("'construction_work_data' missing in prepare_life_cycle_construction_cost!")
-        if data.get("recycling_data") is None:
-            print_dev("'recycling_data' missing in prepare_life_cycle_construction_cost!")
-
-        carbon_emissions = data.get("carbon_emission_data")
-        carbon_cost_per_kg = (
-            carbon_emissions.get("social_cost_data")
-            .get("result")
-            .get("cost_of_carbon_local")
-        )
-
-        total_kgCO2e = DataPreparer._total_kgco2e(carbon_emissions)
-
-        construction_work_data = data.get("construction_work_data")
-        grand_total = float(construction_work_data.get("grand_total"))
-        super_total = float(construction_work_data.get("Super-Structure").get("total"))
-        scrap_value = float(data.get("recycling_data").get("total_recovered_value"))
-
+    def prepare_construction_costs(data: dict) -> dict:
+        """The engine's construction_costs block."""
         return {
-            "initial_construction_cost": grand_total,
-            "initial_carbon_emissions_cost": total_kgCO2e * carbon_cost_per_kg,
-            "superstructure_construction_cost": super_total,
-            "total_scrap_value": scrap_value,
+            "initial_construction": {
+                "cost": DataPreparer._construction_cost(data),
+                "emissions_in_kgCO2e": DataPreparer._total_kgco2e(data),
+            },
+            "total_scrap_value_after_demolition": (
+                (data.get("recycling_data") or {}).get("total_recovered_value")
+            ),
         }
 
     @staticmethod
-    def prepare_wpi_object(data: dict):
-        """
-        Creates a WPIMetaData object.
-        """
-        wpi_data = data.get("traffic_and_road_data").get("wpi")
-        wpi_dict = wpi_data.get("data_snapshot").get("ratio")
-        year = int(
-            wpi_data.get("selected_profile_year")
-            or wpi_data.get("selected_profile_name", 0)
-        )
-        return WPIMetaData.from_dict({"year": year, "WPI": wpi_dict})
+    def prepare_wpi(data: dict) -> dict:
+        """The engine's wpi dict, or None when no WPI is chosen (the engine then says so)."""
+        wpi_data = (data.get("traffic_and_road_data") or {}).get("wpi") or {}
+        ratio = (wpi_data.get("data_snapshot") or {}).get("ratio")
+        if not ratio:
+            return None
+        wpi = {"WPI": ratio}
+        year = wpi_data.get("selected_profile_year")
+        if year is not None:
+            wpi["year"] = year
+        return wpi
 
     @staticmethod
-    def prepare_data_object(data: dict, analysis_period_years: int):
-        """
-        Creates Core Data Object (InputMetaData or InputGlobalMetaData).
-        """
-        _financial_data = data.get("financial_data")
-        if _financial_data is None:
-            print_dev("'financial_data' section is entirely missing from inputs!")
+    def prepare_input(data: dict, analysis_period_years) -> tuple[bool, dict]:
+        """(is_global, the engine's input dict)."""
+        financial = data.get("financial_data")
+        if financial is None:
             raise ValueError(
                 "Financial Data is missing from the calculation inputs.\n"
                 "Fill in the Financial Data page and try again."
             )
-
-        _check(_financial_data.get("discount_rate"), "discount_rate", "financial_data")
-        _check(_financial_data.get("inflation_rate"), "inflation_rate", "financial_data")
-        _check(_financial_data.get("interest_rate"), "interest_rate", "financial_data")
-        _check(_financial_data.get("investment_ratio"), "investment_ratio", "financial_data")
-        discount_rate_percent = float(_financial_data.get("discount_rate"))
-        inflation_rate_percent = float(_financial_data.get("inflation_rate"))
-        interest_rate_percent = float(_financial_data.get("interest_rate"))
-        investment_ratio = float(_financial_data.get("investment_ratio"))
-
-        scc_from_fin = _financial_data.get("social_cost_of_carbon")
-        if scc_from_fin is not None:
-            social_cost_of_carbon_per_mtco2e = float(scc_from_fin) * 1000
-        else:
-            _result = (
-                data.get("carbon_emission_data", {})
-                .get("social_cost_data", {})
-                .get("result", {})
+        bridge = data.get("bridge_data") or {}
+        traffic = data.get("traffic_and_road_data") or {}
+        carbon = data.get("carbon_emission_data") or {}
+        maint = data.get("maintenance_data") or {}
+        demol = data.get("demolition_data") or {}
+        mode = traffic.get("mode")
+        if mode not in ("INDIA", "GLOBAL"):
+            raise ValueError(
+                "The traffic mode is not set.\n"
+                "Open the Traffic Data page and try again."
             )
-            social_cost_of_carbon_per_mtco2e = (
-                float(_result.get("cost_of_carbon_local", 0.0)) * 1000
-            )
+        is_global = mode == "GLOBAL"
 
-        currency_conversion = float(_financial_data.get("currency_conversion", 1.0))
+        # Social cost of carbon only from the SCC tab, saved per kgCO2e; the engine takes it per tCO2e
+        scc_per_kg = ((carbon.get("social_cost_data") or {}).get("result") or {}).get("cost_of_carbon_local")
+        scc_per_t = None if scc_per_kg is None else float(scc_per_kg) * 1000
 
-        _bridge_data = data.get("bridge_data")
-        if _bridge_data is None:
-            print_dev("'bridge_data' section is entirely missing from inputs!")
-        else:
-            _check(_bridge_data.get("design_life"), "design_life", "bridge_data")
-            _check(_bridge_data.get("duration_construction_months"), "duration_construction_months", "bridge_data")
-            _check(_bridge_data.get("working_days_per_month"), "working_days_per_month", "bridge_data")
-            _check(_bridge_data.get("days_per_month"), "days_per_month", "bridge_data")
-        service_life_years = int(_bridge_data.get("design_life"))
-        construction_period_months = float(
-            _bridge_data.get("duration_construction_months")
-        )
-        working_days_per_month = float(_bridge_data.get("working_days_per_month"))
-        days_per_month = float(_bridge_data.get("days_per_month"))
+        cost = DataPreparer._construction_cost(data)
+        kg = DataPreparer._total_kgco2e(data)
+        sup = DataPreparer._superstructure_cost(data)
+        amt = DataPreparer._amount
 
-        use_global_road_user_calculations = (
-            data.get("traffic_and_road_data").get("mode") == "GLOBAL"
-        )
+        input_data = {
+            "general_parameters": {
+                "service_life_years": bridge.get("design_life"),
+                "analysis_period_years": analysis_period_years,
+                "discount_rate_percent": financial.get("discount_rate"),
+                "inflation_rate_percent": financial.get("inflation_rate"),
+                "interest_rate_percent": financial.get("interest_rate"),
+                "investment_ratio": financial.get("investment_ratio"),
+                "social_cost_of_carbon_per_tco2e": scc_per_t,
+                "construction_period_months": bridge.get("duration_construction_months"),
+                "use_global_road_user_calculations": is_global,
+            },
+            "construction_costs": DataPreparer.prepare_construction_costs(data),
+            "maintenance_and_stage_parameters": {
+                "stage_costs": {
+                    "routine": {
+                        "inspection": {
+                            "cost_per_inspection": amt(maint, "routine_inspection_cost", cost),
+                            "interval_in_years": maint.get("routine_inspection_freq"),
+                        },
+                        "maintenance": {
+                            "cost_per_maintenance": amt(maint, "periodic_maintenance_cost", cost),
+                            "kgCO2e_per_maintenance": amt(maint, "periodic_maintenance_carbon_cost", kg),
+                            "interval_in_years": maint.get("periodic_maintenance_freq"),
+                        },
+                    },
+                    "major": {
+                        "inspection": {
+                            "cost_per_inspection": amt(maint, "major_inspection_cost", cost),
+                            "interval_in_years": maint.get("major_inspection_freq"),
+                        },
+                        "repair": {
+                            "cost_per_repair": amt(maint, "major_repair_cost", cost),
+                            "kgCO2e_per_repair": amt(maint, "major_repair_carbon_cost", kg),
+                            "interval_in_years": maint.get("major_repair_freq"),
+                            "duration_in_months": maint.get("major_repair_duration"),
+                        },
+                    },
+                    "replacement_of_bearings": {
+                        "cost_per_replacement": amt(maint, "bearing_replacement_cost", sup),
+                        "interval_in_years": maint.get("bearing_replacement_freq"),
+                        "duration_in_days": maint.get("bearing_replacement_duration"),
+                    },
+                    "replacement_of_expansion_joints": {
+                        "cost_per_replacement": amt(maint, "expansion_joint_replacement_cost", sup),
+                        "interval_in_years": maint.get("expansion_joint_replacement_freq"),
+                        "duration_in_days": maint.get("expansion_joint_replacement_duration"),
+                    },
+                },
+                "end_of_life_stage_costs": {
+                    "demolition_and_disposal": {
+                        "cost_per_demolition": amt(demol, "demolition_cost_pct", cost),
+                        "kgCO2e_per_demolition": amt(demol, "demolition_carbon_cost_pct", kg),
+                        "duration_in_months": demol.get("demolition_duration"),
+                    }
+                },
+            },
+        }
 
-        general_parameters = GeneralParameters(
-            service_life_years=service_life_years,
-            analysis_period_years=analysis_period_years,
-            discount_rate_percent=discount_rate_percent,
-            inflation_rate_percent=inflation_rate_percent,
-            interest_rate_percent=interest_rate_percent,
-            investment_ratio=investment_ratio,
-            social_cost_of_carbon_per_mtco2e=social_cost_of_carbon_per_mtco2e,
-            currency_conversion=currency_conversion,
-            construction_period_months=construction_period_months,
-            working_days_per_month=working_days_per_month,
-            days_per_month=days_per_month,
-            use_global_road_user_calculations=use_global_road_user_calculations,
-        )
+        # The diversion tab's mode follows the traffic mode: INDIA calculates, GLOBAL is entered directly
+        diversion = carbon.get("diversion_emissions") or {}
+        expected = "Enter Directly" if is_global else "Calculate by Vehicle"
+        if diversion.get("mode") != expected:
+            raise ValueError(
+                "The traffic diversion emissions do not match the traffic mode.\n"
+                "Open the Carbon Emission page, traffic diversion tab, and try again."
+            )
+        if is_global:
+            kg_per_day = (diversion.get("direct_entry") or {}).get("total_direct_emissions")
+            input_data["daily_road_user_cost_with_vehicular_emissions"] = {
+                "total_daily_ruc": (traffic.get("global_entry") or {}).get("road_user_cost_per_day"),
+                "total_carbon_emission": {"total_emission_kgCO2e": kg_per_day},
+            }
+            return True, input_data
 
-        _maintenance_data = data.get("maintenance_data")
-        _demolition_data = data.get("demolition_data")
+        peak = traffic.get("peak_hour_distribution")
+        factors = diversion.get("emission_factors") or {}
+        vehicle_data = {}
+        for key, _ in _VEHICLES:
+            v = (traffic.get("vehicle_data") or {}).get(key) or {}
+            vehicle_data[key] = {
+                "vehicles_per_day": v.get("vehicles_per_day"),
+                "kgCO2e_per_km": factors.get(key),
+                "accident_share_percent": v.get("accident_percentage"),
+            }
+            if key in _HAS_PWR:
+                vehicle_data[key]["power_weight_ratio"] = v.get("pwr")
 
-        if _maintenance_data is None:
-            print_dev("'maintenance_data' section is entirely missing from inputs!")
-        else:
-            for _mf in (
-                "routine_inspection_cost", "routine_inspection_freq",
-                "periodic_maintenance_cost", "periodic_maintenance_carbon_cost", "periodic_maintenance_freq",
-                "major_inspection_cost", "major_inspection_freq",
-                "major_repair_cost", "major_repair_carbon_cost", "major_repair_freq",
-                "major_repair_duration", "bearing_exp_joint_cost",
-                "bearing_exp_joint_freq", "bearing_exp_joint_duration",
-            ):
-                _check(_maintenance_data.get(_mf), _mf, "maintenance_data")
-
-        if _demolition_data is None:
-            print_dev("'demolition_data' section is entirely missing from inputs!")
-        else:
-            for _df in ("demolition_cost_pct", "demolition_carbon_cost_pct", "demolition_duration"):
-                _check(_demolition_data.get(_df), _df, "demolition_data")
-
-        # Bases for amounts entered in INR / kgCO2e (engine only takes %)
-        def construction():
-            return float(data.get("construction_work_data").get("grand_total"))
-
-        def carbon_kg():
-            return DataPreparer._total_kgco2e(data.get("carbon_emission_data"))
-
-        def superstructure():
-            return float(data.get("construction_work_data").get("Super-Structure").get("total"))
-
-        def pct(key, base_of, chunk=_maintenance_data):
-            return DataPreparer._per_or_val_pct(chunk, key, base_of)
-
-        routine_inspection_picc_per_year = pct("routine_inspection_cost", construction)
-        routine_inspection_interval_in_years = int(
-            _maintenance_data.get("routine_inspection_freq")
-        )
-        routine_maintenance_picc_per_year = pct("periodic_maintenance_cost", construction)
-        routine_maintenance_picec = pct("periodic_maintenance_carbon_cost", carbon_kg)
-        routine_maintenance_interval_in_years = int(
-            _maintenance_data.get("periodic_maintenance_freq")
-        )
-        major_inspection_picc = pct("major_inspection_cost", construction)
-        major_inspection_interval_in_years = int(
-            _maintenance_data.get("major_inspection_freq")
-        )
-        major_repair_picc = pct("major_repair_cost", construction)
-        major_repair_picec = pct("major_repair_carbon_cost", carbon_kg)
-        major_repair_interval_in_years = int(_maintenance_data.get("major_repair_freq"))
-        major_repair_duration_months = int(_maintenance_data.get("major_repair_duration"))
-        replace_bne_joint_pssc = pct("bearing_exp_joint_cost", superstructure)
-        replace_bne_joint_interval_in_years = int(
-            _maintenance_data.get("bearing_exp_joint_freq")
-        )
-        replace_bne_joint_duration_in_days = int(
-            _maintenance_data.get("bearing_exp_joint_duration")
-        )
-        eol_picc = pct("demolition_cost_pct", construction, _demolition_data)
-        eol_picec = pct("demolition_carbon_cost_pct", carbon_kg, _demolition_data)
-        eol_dd_in_months = int(_demolition_data.get("demolition_duration"))
-
-        maintenance_and_stage_parameters = MaintenanceAndStageParameters(
-            use_stage_cost=UseStageCost(
-                routine=Routine(
-                    inspection=RoutineInspection(
-                        percentage_of_initial_construction_cost_per_year=routine_inspection_picc_per_year,
-                        interval_in_years=routine_inspection_interval_in_years,
-                    ),
-                    maintenance=RoutineMaintenance(
-                        percentage_of_initial_construction_cost_per_year=routine_maintenance_picc_per_year,
-                        percentage_of_initial_carbon_emission_cost=routine_maintenance_picec,
-                        interval_in_years=routine_maintenance_interval_in_years,
-                    ),
-                ),
-                major=Major(
-                    inspection=MajorInspection(
-                        percentage_of_initial_construction_cost=major_inspection_picc,
-                        interval_for_repair_and_rehabitation_in_years=major_inspection_interval_in_years,
-                    ),
-                    repair=MajorRepair(
-                        percentage_of_initial_construction_cost=major_repair_picc,
-                        percentage_of_initial_carbon_emission_cost=major_repair_picec,
-                        interval_for_repair_and_rehabitation_in_years=major_repair_interval_in_years,
-                        repairs_duration_months=major_repair_duration_months,
-                    ),
-                ),
-                replacement_costs_for_bearing_and_expansion_joint=ReplacementCost(
-                    percentage_of_super_structure_cost=replace_bne_joint_pssc,
-                    interval_of_replacement_in_years=replace_bne_joint_interval_in_years,
-                    duration_of_replacement_in_days=replace_bne_joint_duration_in_days,
-                ),
-            ),
-            end_of_life_stage_costs=EndOfLifeStageCosts(
-                demolition_and_disposal=DemolitionDisposal(
-                    percentage_of_initial_construction_cost=eol_picc,
-                    percentage_of_initial_carbon_emission_cost=eol_picec,
-                    duration_for_demolition_and_disposal_in_months=eol_dd_in_months,
-                )
-            ),
-        )
-
-        if not use_global_road_user_calculations:
-            _traffic_road_data = data.get("traffic_and_road_data")
-            _traffic_vehicle_data = _traffic_road_data.get("vehicle_data")
-            _ef = (
-                data.get("carbon_emission_data", {})
-                .get("diversion_emissions", {})
-                .get("emission_factors", {})
-            )
-            _emission_factors = {k: float(v or 0.0) for k, v in _ef.items()}
-
-            small_cars = VehicleMetaData(
-                int(_traffic_vehicle_data.get("small_cars").get("vehicles_per_day")),
-                _emission_factors.get("small_cars", 0.0),
-                float(_traffic_vehicle_data.get("small_cars").get("accident_percentage")),
-            )
-            big_cars = VehicleMetaData(
-                int(_traffic_vehicle_data.get("big_cars").get("vehicles_per_day")),
-                _emission_factors.get("big_cars", 0.0),
-                float(_traffic_vehicle_data.get("big_cars").get("accident_percentage")),
-            )
-            two_wheelers = VehicleMetaData(
-                int(_traffic_vehicle_data.get("two_wheelers").get("vehicles_per_day")),
-                _emission_factors.get("two_wheelers", 0.0),
-                float(_traffic_vehicle_data.get("two_wheelers").get("accident_percentage")),
-            )
-            o_buses = VehicleMetaData(
-                int(_traffic_vehicle_data.get("o_buses").get("vehicles_per_day")),
-                _emission_factors.get("o_buses", 0.0),
-                float(_traffic_vehicle_data.get("o_buses").get("accident_percentage")),
-            )
-            d_buses = VehicleMetaData(
-                int(_traffic_vehicle_data.get("d_buses").get("vehicles_per_day")),
-                _emission_factors.get("d_buses", 0.0),
-                float(_traffic_vehicle_data.get("d_buses").get("accident_percentage")),
-            )
-            lcv = VehicleMetaData(
-                int(_traffic_vehicle_data.get("lcv").get("vehicles_per_day")),
-                _emission_factors.get("lcv", 0.0),
-                float(_traffic_vehicle_data.get("lcv").get("accident_percentage")),
-            )
-            hcv = VehicleMetaData(
-                int(_traffic_vehicle_data.get("hcv").get("vehicles_per_day")),
-                _emission_factors.get("hcv", 0.0),
-                float(_traffic_vehicle_data.get("hcv").get("accident_percentage")),
-                pwr=float(_traffic_vehicle_data.get("hcv").get("pwr")),
-            )
-            mcv = VehicleMetaData(
-                int(_traffic_vehicle_data.get("mcv").get("vehicles_per_day")),
-                _emission_factors.get("mcv", 0.0),
-                float(_traffic_vehicle_data.get("mcv").get("accident_percentage")),
-                pwr=float(_traffic_vehicle_data.get("mcv").get("pwr")),
-            )
-
-            minor = float(_traffic_road_data.get("severity_minor"))
-            major = float(_traffic_road_data.get("severity_major"))
-            fatal = float(_traffic_road_data.get("severity_fatal"))
-
-            alternate_road_carriageway = _traffic_road_data.get("alternate_road_carriageway")
-            carriage_width_in_m = float(_traffic_road_data.get("carriage_width_in_m"))
-            road_roughness_mm_per_km = float(_traffic_road_data.get("road_roughness_mm_per_km"))
-            road_rise_m_per_km = float(_traffic_road_data.get("road_rise_m_per_km"))
-            road_fall_m_per_km = float(_traffic_road_data.get("road_fall_m_per_km"))
-            additional_reroute_distance_km = float(
-                _traffic_road_data.get("additional_reroute_distance_km")
-            )
-            additional_travel_time_min = float(
-                _traffic_road_data.get("additional_travel_time_min")
-            )
-            crash_rate_accidents_per_million_km = float(
-                _traffic_road_data.get("crash_rate_accidents_per_million_km")
-            )
-            work_zone_multiplier = float(_traffic_road_data.get("work_zone_multiplier"))
-            peak_hour_traffic_percent_per_hour = list(
-                _traffic_road_data.get("peak_hour_distribution").values()
-            )
-            hourly_capacity = int(_traffic_road_data.get("hourly_capacity"))
-            force_free_flow_off_peak = bool(_traffic_road_data.get("force_free_flow_off_peak"))
-
-            traffic_and_road_data = TrafficAndRoadData(
-                vehicle_data=VehicleData(
-                    small_cars=small_cars,
-                    big_cars=big_cars,
-                    two_wheelers=two_wheelers,
-                    o_buses=o_buses,
-                    d_buses=d_buses,
-                    lcv=lcv,
-                    hcv=hcv,
-                    mcv=mcv,
-                ),
-                accident_severity_distribution=AccidentSeverityDistribution(
-                    minor=minor,
-                    major=major,
-                    fatal=fatal,
-                ),
-                additional_inputs=AdditionalInputs(
-                    alternate_road_carriageway=alternate_road_carriageway,
-                    carriage_width_in_m=carriage_width_in_m,
-                    road_roughness_mm_per_km=road_roughness_mm_per_km,
-                    road_rise_m_per_km=road_rise_m_per_km,
-                    road_fall_m_per_km=road_fall_m_per_km,
-                    additional_reroute_distance_km=additional_reroute_distance_km,
-                    additional_travel_time_min=additional_travel_time_min,
-                    crash_rate_accidents_per_million_km=crash_rate_accidents_per_million_km,
-                    work_zone_multiplier=work_zone_multiplier,
-                    peak_hour_traffic_percent_per_hour=peak_hour_traffic_percent_per_hour,
-                    hourly_capacity=hourly_capacity,
-                    force_free_flow_off_peak=force_free_flow_off_peak,
-                ),
-            )
-            return False, InputMetaData(
-                general_parameters=general_parameters,
-                traffic_and_road_data=traffic_and_road_data,
-                maintenance_and_stage_parameters=maintenance_and_stage_parameters,
-            )
-        else:
-            _global_diversion = data.get("carbon_emission_data", {}).get(
-                "diversion_emissions", {}
-            )
-            if _global_diversion.get("mode") == "Calculate by Vehicle":
-                total_vehicular_carbon_emission = float(
-                    _global_diversion.get("total_calculated_emissions", 0.0)
-                )
-            else:
-                total_vehicular_carbon_emission = float(
-                    _global_diversion.get("direct_entry", {}).get("total_direct_emissions", 0.0)
-                )
-
-            total_daily_ruc = float(
-                data.get("traffic_and_road_data", {}).get("global_entry", {}).get("road_user_cost_per_day", 0.0)
-            )
-            daily_road_user_cost_with_vehicular_emissions = DailyRoadUserCost(
-                total_daily_ruc=total_daily_ruc,
-                total_carbon_emission=TotalCarbonEmission(
-                    total_emission_kgCO2e=total_vehicular_carbon_emission
-                ),
-            )
-            return True, InputGlobalMetaData(
-                general_parameters=general_parameters,
-                daily_road_user_cost_with_vehicular_emissions=daily_road_user_cost_with_vehicular_emissions,
-                maintenance_and_stage_parameters=maintenance_and_stage_parameters,
-            )
+        input_data["traffic_and_road_data"] = {
+            "vehicle_data": vehicle_data,
+            "accident_severity_distribution": {
+                "minor_percent": traffic.get("severity_minor"),
+                "major_percent": traffic.get("severity_major"),
+                "fatal_percent": traffic.get("severity_fatal"),
+            },
+            "road_and_detour": {
+                "alternate_road_lane_type": traffic.get("alternate_road_carriageway"),
+                "carriage_width_in_m": traffic.get("carriage_width_in_m"),
+                "road_roughness_mm_per_km": traffic.get("road_roughness_mm_per_km"),
+                "road_rise_m_per_km": traffic.get("road_rise_m_per_km"),
+                "road_fall_m_per_km": traffic.get("road_fall_m_per_km"),
+                "additional_reroute_distance_km": traffic.get("additional_reroute_distance_km"),
+                "additional_travel_time_min": traffic.get("additional_travel_time_min"),
+                "crash_rate_accidents_per_million_road_km_per_day": traffic.get("crash_rate_accidents_per_million_km"),
+                "work_zone_multiplier": traffic.get("work_zone_multiplier"),
+                "peak_hour_traffic_fraction_per_hour": None if peak is None else list(peak.values()),
+                "hourly_capacity": traffic.get("hourly_capacity"),
+                "force_free_flow_off_peak": traffic.get("force_free_flow_off_peak"),
+            },
+        }
+        return False, input_data
 
     @staticmethod
     def build_export_dict(all_data: dict, lcc_breakdown: dict, results: dict) -> dict:
