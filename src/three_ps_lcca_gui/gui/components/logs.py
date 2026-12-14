@@ -43,7 +43,8 @@ class Logs(QWidget):
         header_row.addWidget(self.health_label)
 
         clear_btn = QPushButton("Clear")
-        clear_btn.setFixedWidth(60)
+        clear_btn.setObjectName("logsClear")  # plain danger text, see main.qss
+        clear_btn.setCursor(Qt.PointingHandCursor)
         clear_btn.clicked.connect(self._clear_display)
         header_row.addWidget(clear_btn)
 

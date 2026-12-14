@@ -860,6 +860,16 @@ QGroupBox#remarksEditor QTextEdit {
 }
 QGroupBox#remarksEditor QToolButton#notesClear { color: $danger; }
 QGroupBox#remarksEditor QToolButton#notesClear:disabled { color: $text_disabled; }
+
+/* Logs page Clear: plain danger text like the Notes Clear, no button look */
+QPushButton#logsClear {
+    background-color: transparent;
+    border: none;
+    min-height: 0px;
+    padding: 2px 6px;
+    color: $danger;
+}
+QPushButton#logsClear:hover { text-decoration: underline; }
 QGroupBox#remarksEditor:disabled {
     background-color: $window;
 }
