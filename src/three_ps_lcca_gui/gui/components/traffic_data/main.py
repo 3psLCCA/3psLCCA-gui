@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSizePolicy,
     QSpinBox,
-    QStackedWidget,
+    QVBoxLayout,
     QTableWidget,
     QTableWidgetItem,
     QWidget,
@@ -689,8 +689,12 @@ class TrafficData(ScrollableForm):
             )
         self.mode.currentIndexChanged.connect(self._on_mode_changed)
 
-        self._stack = QStackedWidget()
-        # self._stack.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
+        # INDIA and GLOBAL panels; only the one for the mode is shown. Not a
+        # QStackedWidget: its height-for-width counts hidden pages, so GLOBAL
+        # got the INDIA panel's height. A box layout skips hidden widgets.
+        self._panels = QWidget()
+        panels_layout = QVBoxLayout(self._panels)
+        panels_layout.setContentsMargins(0, 0, 0, 0)
 
         # ── Panel 0: INDIA ────────────────────────────────────────────────────
         india_widget = QWidget()
@@ -761,7 +765,6 @@ class TrafficData(ScrollableForm):
         # Table
         self._wpi_table = _WPITable(strict_read_only=True)
         self._wpi_table.data_changed.connect(self._on_field_changed)
-        self._wpi_table.verticalHeader().sectionResized.connect(self._shrink_stack_to_current)
         wpi_card = TableCard(self._wpi_table, "WPI Profile")
         wpi_card.add_heading_widget(self._wpi_selector)
         wpi_card.set_menu(self._wpi_selector.menu)  # New / Edit / Delete profile
@@ -778,7 +781,7 @@ class TrafficData(ScrollableForm):
             self._wpi_table.load_from_data(first.data)
             self._wpi_table.set_editable(False)
 
-        self._stack.addWidget(india_widget)  # index 0
+        panels_layout.addWidget(india_widget)  # index 0
 
         # ── Panel 1: GLOBAL ───────────────────────────────────────────────────
         outside_widget = QWidget()
@@ -794,11 +797,11 @@ class TrafficData(ScrollableForm):
         build_form(self, OUTSIDE_INDIA_FIELDS)
         self.form = _temp_form
 
-        self._stack.addWidget(outside_widget)
-        self._shrink_stack_to_current()
+        panels_layout.addWidget(outside_widget)  # index 1
+        self._show_panel(self.mode.currentIndex())
 
         # ── Shared bottom ─────────────────────────────────────────────────────
-        main_form.addRow(self._stack)
+        main_form.addRow(self._panels)
 
         self._remarks = RemarksEditor(
             title="Notes", on_change=self._on_field_changed
@@ -847,8 +850,7 @@ class TrafficData(ScrollableForm):
     # ── Slot handlers ─────────────────────────────────────────────────────────
 
     def _on_mode_changed(self, idx: int):
-        self._stack.setCurrentIndex(idx)
-        self._shrink_stack_to_current()
+        self._show_panel(idx)
         self._on_field_changed()
 
     def _apply_carriageway_enabled(self):
@@ -906,24 +908,13 @@ class TrafficData(ScrollableForm):
                 self.mode.blockSignals(True)
                 self.mode.setCurrentIndex(idx)
                 self.mode.blockSignals(False)
-                self._stack.setCurrentIndex(idx)
-        else:
-            self._stack.setCurrentIndex(self.mode.currentIndex())
-        self._shrink_stack_to_current()
+        self._show_panel(self.mode.currentIndex())
 
-    def _shrink_stack_to_current(self):
-        """Size the stack to the current panel only: hidden panels are
-        Ignored, so their height doesn't count."""
-        if not self._stack.currentWidget():
-            return
-
-        for i in range(self._stack.count()):
-            w = self._stack.widget(i)
-            if i == self._stack.currentIndex():
-                w.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
-            else:
-                w.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
-        self._stack.updateGeometry()
+    def _show_panel(self, idx: int):
+        """Show panel idx (0 INDIA, 1 GLOBAL) and hide the other."""
+        layout = self._panels.layout()
+        for i in range(layout.count()):
+            layout.itemAt(i).widget().setVisible(i == idx)
 
     # ── WPI slot handlers ─────────────────────────────────────────────────────
 
@@ -1055,7 +1046,7 @@ class TrafficData(ScrollableForm):
             super().load_data_dict(load_data)
             self._loading = True  # load_data_dict clears it when done
             self.mode.blockSignals(False)
-            self._stack.setCurrentIndex(self.mode.currentIndex())
+            self._show_panel(self.mode.currentIndex())
 
             self._vehicle_table.load_from_dict(data.get("vehicle_data", {}))
 
@@ -1078,7 +1069,6 @@ class TrafficData(ScrollableForm):
             self._suppress_lane_signal = False
             self._vehicle_table.update_height()
             self._peak_table.update_height()
-            self._shrink_stack_to_current()
             self._apply_carriageway_enabled()
 
         # Save at once, so outputs and reports read the detected custom
