@@ -207,6 +207,8 @@ class WrapAnywhereDelegate(QStyledItemDelegate):
     def sizeHint(self, option, index):
         opt = QStyleOptionViewItem(option); self.initStyleOption(opt, index)
         view = self.parent()
+        if opt.widget is None and view is not None:
+            opt.widget = view  # measure with the same insets paint() uses
         width = view.columnWidth(index.column()) if view is not None else option.rect.width()
         opt.rect = QRect(0, 0, width, max(option.rect.height(), 1))
         left, right = self._text_x(opt)
