@@ -56,6 +56,35 @@ def setup_dev_menu(parent_window, menubar):
     action_first_launch.triggered.connect(_open_first_launch)
     dev_menu.addAction(action_first_launch)
 
+    # --- Snackbar demo ---
+    def _show_snackbar():
+        from three_ps_lcca_gui.gui.components.snackbar import Snackbar
+        Snackbar.show_message(parent_window, "This is a snackbar message")
+
+    action_snackbar = QAction("Show Snackbar", parent_window)
+    action_snackbar.triggered.connect(_show_snackbar)
+    dev_menu.addAction(action_snackbar)
+
+    def _show_long_snackbar():
+        from three_ps_lcca_gui.gui.components.snackbar import Snackbar
+        Snackbar.show_message(parent_window, "This is a long snackbar message. " * 12)
+
+    action_long_snackbar = QAction("Show Snackbar (long)", parent_window)
+    action_long_snackbar.triggered.connect(_show_long_snackbar)
+    dev_menu.addAction(action_long_snackbar)
+
+    def _bombard_snackbars():
+        from PySide6.QtCore import QTimer
+        from three_ps_lcca_gui.gui.components.snackbar import Snackbar
+        for i in range(10):  # 10 messages, 150 ms apart, every third one long
+            text = f"Snackbar {i + 1} of 10" + (" with a long message." * 15 if i % 3 == 2 else "")
+            QTimer.singleShot(i * 150, parent_window,
+                              lambda t=text: Snackbar.show_message(parent_window, t))
+
+    action_bombard = QAction("Bombard Snackbars", parent_window)
+    action_bombard.triggered.connect(_bombard_snackbars)
+    dev_menu.addAction(action_bombard)
+
     # --- Project Inspector ---
     dev_menu.addSeparator()
 

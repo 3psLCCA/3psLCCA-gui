@@ -619,6 +619,32 @@ QLabel#importEmpty {
     font-style: italic;
 }
 
+/* ── Snackbar (components/snackbar.py) ──────────────────────────────────── */
+/* inverse surface: text colour as background, so it stands out in both themes */
+QFrame#snackbar {
+    background-color: $text;
+    border-radius: $radius-md;
+}
+QLabel#snackbarText,
+QLabel#snackbarCount {
+    color: $base;
+}
+QLabel#snackbarCount { font-weight: $weight-semibold; }
+QPushButton#snackbarAction,
+QPushButton#snackbarMore,
+QPushButton#snackbarClose {
+    background-color: transparent;
+    border: none;
+    min-height: 0px;  /* not the 36px of every QPushButton: keeps the bar one line tall */
+    padding: 2px 6px;
+    color: $base;
+    font-weight: $weight-semibold;
+}
+QPushButton#snackbarAction:hover,
+QPushButton#snackbarMore:hover,
+QPushButton#snackbarClose:hover { text-decoration: underline; }
+
+
 /* ── Scrollbar ──────────────────────────────────────────────────────────── */
 QScrollBar {
     background: transparent;
