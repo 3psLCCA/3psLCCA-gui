@@ -620,6 +620,10 @@ class ProjectWindow(QMainWindow):
         self.log_action.setShortcut(QKeySequence("Ctrl+L"))
         self.menuView.addAction(self.log_action)
 
+        action_notifications = QAction("Notifications", self)
+        action_notifications.triggered.connect(self._open_notifications)
+        self.menuView.addAction(action_notifications)
+
         # ── Help menu ─────────────────────────────────────────────────────
         self.menuHelp = QMenu("&Help", self.menubar)
 
@@ -1071,6 +1075,12 @@ class ProjectWindow(QMainWindow):
                 self.drawer_overlay.raise_()
             if hasattr(self, "actionToggleSidebar"):
                 self.actionToggleSidebar.setText("Hide Sidebar" if self.drawer_overlay.isVisible() else "Show Sidebar")
+
+    def _open_notifications(self):
+        from three_ps_lcca_gui.gui.components.notifications_dialog import NotificationsDialog
+        dlg = NotificationsDialog(self)
+        dlg.setAttribute(Qt.WA_DeleteOnClose)  # not kept as a hidden child of the window
+        dlg.exec()
 
     def _toggle_sidebar(self):
         """Toggle sidebar visibility: splitter collapse on wide screens, drawer on compact screens."""
