@@ -158,8 +158,10 @@ class ProjectController(QObject):
         if self.engine and self.engine.is_active():
             success = self.engine.rollback_chunk(chunk_name, source_path)
             if success:
-                self._chunk_cache.pop(chunk_name, None)
+                # Clear all: pages that save straight to the engine leave the cache old
+                self._chunk_cache.clear()
                 self.chunk_updated.emit(chunk_name)
+                self.project_loaded.emit()  # every page reloads, as after a restore
             return success
         return False
 
