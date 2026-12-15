@@ -104,7 +104,7 @@ class SCCWidget(BaseDataWidget):
             self._sub_a.load_data_dict(data.get("ricke", {}))
             custom_data = data.get("custom", {})
             if "entered_value" in custom_data and "scc_value" not in custom_data:
-                custom_data = {"scc_value": custom_data["entered_value"]}
+                custom_data = {**custom_data, "scc_value": custom_data["entered_value"]}
             self._sub_b.load_data_dict(custom_data)
         finally:
             self._loading = False
