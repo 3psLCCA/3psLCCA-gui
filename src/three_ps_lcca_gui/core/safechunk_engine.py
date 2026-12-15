@@ -1795,6 +1795,8 @@ class SafeChunkEngine:
             # Clear staged data for this chunk so next read gets rolled-back version
             with self._write_lock:
                 self._staged_data.pop(chunk_name, None)
+                # ...and from the WAL, or a crash replay would undo the rollback
+                self._wal_remove(chunk_name)
             self._log(f"Rolled back {chunk_name} from {src.name}.")
             return True
         except Exception as e:
