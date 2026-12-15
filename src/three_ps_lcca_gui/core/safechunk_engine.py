@@ -1297,13 +1297,15 @@ class SafeChunkEngine:
         except Exception:
             return True  # if anything fails, create checkpoint to be safe
 
-    def _create_auto_checkpoint(self) -> str | None:
+    def _create_auto_checkpoint(
+        self, label: str = "auto_close", notes: str = "Automatic checkpoint on clean close."
+    ) -> str | None:
         """Creates an auto checkpoint in checkpoints/auto/.
         Never includes blobs - must stay fast for clean close."""
         return self._write_checkpoint(
             folder=self.checkpoint_auto,
-            label="auto_close",
-            notes="Automatic checkpoint on clean close.",
+            label=label,
+            notes=notes,
             retention=AUTO_CHECKPOINT_RETENTION,
             include_blobs=False,
         )

@@ -121,7 +121,18 @@ class ProjectController(QObject):
     def load_checkpoint(self, zip_name: str) -> bool:
         """Restores project from a checkpoint ZIP."""
         if self.engine and self.engine.is_active():
+            if self.engine._resolve_checkpoint_path(zip_name) is None:
+                return False  # no such checkpoint: don't save one before failing
             self.engine.force_sync()
+            # Save the current data first, so the restore can be undone. In the
+            # other folder: retention there can't delete the checkpoint restored.
+            label, notes = "Before restore", f"Data just before restoring {zip_name}."
+            if (self.engine.checkpoint_auto / zip_name).exists():
+                saved = self.engine.create_checkpoint(label=label, notes=notes)
+            else:
+                saved = self.engine._create_auto_checkpoint(label=label, notes=notes)
+            if not saved:
+                return False
             success = self.engine.restore_checkpoint(zip_name)
             if success:
                 self._chunk_cache.clear()
