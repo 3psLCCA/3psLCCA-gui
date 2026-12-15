@@ -779,7 +779,7 @@ class MachineryEmissions(ScrollableForm):
         self._shrink_stack_to_current()
         self._on_totals_changed()
 
-    def _on_totals_changed(self):
+    def _on_totals_changed(self, save: bool = True):
         if self._loading:
             return
         # Guard: may fire during build_form before all labels are created
@@ -793,7 +793,8 @@ class MachineryEmissions(ScrollableForm):
             self._lbl_lumpsum_total.setText(f"<b>Lump Sum Subtotal:</b> {fmt_comma(total)} kgCO₂e")
 
         self._lbl_grand_total.setText(f"{fmt_comma(total)} kgCO₂e")
-        self._on_field_changed()
+        if save:
+            self._on_field_changed()
 
     # ── Currency ──────────────────────────────────────────────────────────
 
@@ -839,14 +840,17 @@ class MachineryEmissions(ScrollableForm):
         }
 
     def load_data(self, data: dict):
-        if not data:
-            return
+        # No machinery data saved (e.g. a restored checkpoint from before this
+        # page was filled in): every value below falls back to a new page's value
         self._loading = True
         try:
             mode = data.get("mode", "detailed")
             self.mode.setCurrentIndex(1 if mode == "lumpsum" else 0)
 
-            self._detailed_table.load(data.get("detailed", {}))
+            if data:
+                self._detailed_table.load(data.get("detailed", {}))
+            else:
+                self._detailed_table.load_defaults()
 
             if hasattr(self, "default_days"):
                 self.default_days.blockSignals(True)
@@ -867,7 +871,8 @@ class MachineryEmissions(ScrollableForm):
             self._loading = False
         # Shrink/expand stack AFTER all rows are loaded so sizeHint is correct
         self._shrink_stack_to_current()
-        self._on_totals_changed()
+        # A restore loads {} before the restored data: saving here would overwrite it
+        self._on_totals_changed(save=bool(data))
 
     # ── Base overrides ────────────────────────────────────────────────────
 

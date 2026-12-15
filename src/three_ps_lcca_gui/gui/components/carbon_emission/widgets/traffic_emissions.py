@@ -541,8 +541,8 @@ class TrafficEmissions(ScrollableForm):
     # ── Data Loading ──────────────────────────────────────────────────────────
 
     def _load_own_data(self, data: dict):
-        if not data:
-            return
+        # Empty data (a restore with none saved): every value below falls back
+        # to a new page's value
         self._suppress_mode_signal = True
         try:
             self.mode.blockSignals(True)

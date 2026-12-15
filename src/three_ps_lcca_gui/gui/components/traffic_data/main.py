@@ -615,6 +615,7 @@ class TrafficData(ScrollableForm):
         # Load WPI manager - DB profiles loaded once at startup
         self._wpi_manager = WPIManager(_WPI_DB_PATH)
         self._build_ui()
+        self._new_page = self.collect_data()  # a new page's values
         theme_manager().theme_changed.connect(self._refresh_styles)
 
     def showEvent(self, event):
@@ -1036,11 +1037,13 @@ class TrafficData(ScrollableForm):
     # ── Data loading ──────────────────────────────────────────────────────────
 
     def load_data(self, data: dict):
-        if not data:
-            return
         # Safety: load_data can be called by controller before _build_ui finishes.
         if not hasattr(self, "_remarks") or not hasattr(self, "_vehicle_table"):
             return
+        if not data:
+            # Nothing saved (e.g. a checkpoint from before this page was filled
+            # in): show a new page, not the old values
+            data = self._new_page
 
         self.blockSignals(True)
         self._suppress_lane_signal = True

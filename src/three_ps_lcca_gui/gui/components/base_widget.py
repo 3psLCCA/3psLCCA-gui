@@ -38,6 +38,7 @@ class BaseDataWidget(QWidget):
         self.controller = controller
         self.chunk_name = chunk_name
         self._field_map = {}  # key -> widget
+        self._new_values = {}  # key -> the field's value on a new page
         self._loading = False
         self._loaded_data: dict = {}  # last data loaded into widgets
 
@@ -100,15 +101,12 @@ class BaseDataWidget(QWidget):
         if default is not None:
             self._apply_value(widget, default)
 
-        # Register
-        self._field_map[key] = widget
-        self._connect_widget(widget)
-
-        return widget
+        return self.register_field(key, widget)
 
     def register_field(self, key: str, widget: QWidget) -> QWidget:
-        """Back-compat alias for field() without options."""
+        """Register a field; its value now (default applied) is its new-page value."""
         self._field_map[key] = widget
+        self._new_values[key] = self._read_value(widget)
         self._connect_widget(widget)
         return widget
 
@@ -134,26 +132,12 @@ class BaseDataWidget(QWidget):
 
     def get_data_dict(self) -> dict:
         """Extracts current widget values into a plain dict for saving."""
-        data = {}
-        for key, widget in self._field_map.items():
-            if hasattr(widget, "get_value"):  # composite inputs, e.g. per_or_val
-                data[key] = widget.get_value()
-            elif isinstance(widget, QLineEdit):
-                data[key] = widget.text()
-            elif isinstance(widget, QTextEdit):
-                data[key] = widget.toPlainText()
-            elif isinstance(widget, (QDoubleSpinBox, QSpinBox)):
-                data[key] = widget.value()
-            elif isinstance(widget, QComboBox):
-                data[key] = widget.currentText()
-            elif isinstance(widget, QCheckBox):
-                data[key] = widget.isChecked()
-        return data
+        return {key: self._read_value(w) for key, w in self._field_map.items()}
 
     def load_data_dict(self, data: dict):
         """
         Populates widgets from a dict.
-        Passing an empty dict clears all fields.
+        A key missing from data (an empty dict: all keys) gets its new-page value.
         Blocks all change signals during load to prevent feedback-loop autosaves.
         """
         self._loading = True
@@ -161,7 +145,7 @@ class BaseDataWidget(QWidget):
             for key, widget in self._field_map.items():
                 widget.blockSignals(True)
                 try:
-                    self._apply_value(widget, data.get(key, ""))
+                    self._apply_value(widget, data.get(key, self._new_values.get(key, "")))
                 finally:
                     widget.blockSignals(False)
         finally:
@@ -192,6 +176,23 @@ class BaseDataWidget(QWidget):
             data = self.get_data_dict()
             self._loaded_data = data
             self.controller.save_chunk_data(self.chunk_name, data)
+
+    @staticmethod
+    def _read_value(widget: QWidget):
+        """Read the value of any supported widget type (the reverse of _apply_value)."""
+        if hasattr(widget, "get_value"):  # composite inputs, e.g. per_or_val
+            return widget.get_value()
+        if isinstance(widget, QLineEdit):
+            return widget.text()
+        if isinstance(widget, QTextEdit):
+            return widget.toPlainText()
+        if isinstance(widget, (QDoubleSpinBox, QSpinBox)):
+            return widget.value()
+        if isinstance(widget, QComboBox):
+            return widget.currentText()
+        if isinstance(widget, QCheckBox):
+            return widget.isChecked()
+        return None
 
     @staticmethod
     def _apply_value(widget: QWidget, val):
