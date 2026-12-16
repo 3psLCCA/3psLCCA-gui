@@ -217,6 +217,11 @@ def _derive_compat_tokens(raw: dict[str, str], state: dict[str, float]) -> dict[
         aa = round(alpha * 255)
         return f"#{aa:02x}{c.red():02x}{c.green():02x}{c.blue():02x}"
 
+    def _strong(hex_color: str) -> str:
+        """Same hue, more saturated and darker: a pale stage colour made strong."""
+        h, s, v, _ = QColor(hex_color).getHsvF()
+        return QColor.fromHsvF(max(h, 0.0), min(1.0, s * 2.2), v * 0.7).name()
+
     # Start with the base palette
     tokens = dict(raw)
     
@@ -242,6 +247,9 @@ def _derive_compat_tokens(raw: dict[str, str], state: dict[str, float]) -> dict[
         "init":                LCC.get("init_color", "#CCCCCC"),
         "use":                 LCC.get("use_color", "#00C49A"),
         "end":                 LCC.get("end_color", "#EA9E9E"),
+        # stronger shades of init / end, for marks too thin to read in the pale colour
+        "init-strong":         _strong(LCC.get("init_color", "#CCCCCC")),
+        "end-strong":          _strong(LCC.get("end_color", "#EA9E9E")),
 
         "danger-bg":           _alpha("danger",  "hover"),
         "danger-bg-pressed":   _alpha("danger",  "pressed"),

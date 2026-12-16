@@ -68,6 +68,7 @@ from three_ps_lcca_gui.gui.components.utils.display_format import fmt_currency
 from .lcc_plot import LCCBreakdownTable, LCCDetailsTable
 from .plots_helper.Pie import LCCPieWidget
 from .plots_helper.AggregateChart import AggregateChartWidget
+from .plots_helper.timeline_chart import TimelineWindow
 from .helper_functions.lifecycle_summary import compute_all_summaries
 from .data_preparer import DataPreparer
 from .report_section_dialog import ReportSectionDialog
@@ -783,6 +784,18 @@ class OutputsPage(ScrollableForm):
     compare_requested = Signal(str)
 
     CALC_TIMEOUT_MS = 30_000
+
+    @property
+    def _has_results(self) -> bool:
+        return self.__has_results
+
+    @_has_results.setter
+    def _has_results(self, value: bool):
+        self.__has_results = value
+        if not value:
+            # results cleared (unlock, new run, issues, error): the Dev menu's timeline
+            # windows of this project would show stale data, so close them
+            TimelineWindow.close_for(self.window())
 
     def __init__(self, controller=None):
         super().__init__(controller=controller, chunk_name=CHUNK)
