@@ -133,21 +133,21 @@ def setup_dev_menu(parent_window, menubar):
     action_open_inspector.triggered.connect(_open_project_inspector)
     dev_menu.addAction(action_open_inspector)
 
-    # --- Life-cycle Timeline (last analysis) ---
+    # --- Life Cycle Timeline (last analysis) ---
     def _open_timeline():
         try:
             from three_ps_lcca_gui.gui.components.outputs.plots_helper.timeline_chart import TimelineWindow
             page = parent_window.outputs_page
             if not page._has_results:  # unlocking clears the results but keeps _last_results
-                QMessageBox.information(parent_window, "Life-cycle Timeline",
+                QMessageBox.information(parent_window, "Life Cycle Timeline",
                                         "Run the LCC analysis first.")
                 return
             project = parent_window.controller.active_display_name or parent_window.project_id
             TimelineWindow.open(page._last_results, page._last_all_data, page._currency, project, parent_window)
         except Exception as exc:
-            QMessageBox.critical(parent_window, "Life-cycle Timeline", str(exc))
+            QMessageBox.critical(parent_window, "Life Cycle Timeline", str(exc))
 
-    action_timeline = QAction("Life-cycle Timeline", parent_window)
+    action_timeline = QAction("Life Cycle Timeline", parent_window)
     action_timeline.triggered.connect(_open_timeline)
     dev_menu.addAction(action_timeline)
 

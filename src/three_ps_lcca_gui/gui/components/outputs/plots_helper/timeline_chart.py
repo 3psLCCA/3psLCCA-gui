@@ -1,7 +1,7 @@
 """
 gui/components/outputs/plots_helper/timeline_chart.py
 
-Life-cycle timeline of the last LCC analysis (Dev menu, separate window):
+Life cycle timeline of the last LCC analysis (Dev menu, separate window):
   Top    - one bar per bridge: construction, in service, demolition & disposal
   Bottom - one lane per use-stage activity, a mark at each year it happens
 
@@ -276,7 +276,7 @@ class TimelinePlotter:
 
 
 class TimelineWindow(QWidget):
-    """Separate window (Dev menu) with the life-cycle timeline of the last analysis."""
+    """Separate window (Dev menu) with the life cycle timeline of the last analysis."""
 
     _open: list["TimelineWindow"] = []  # every open timeline window, of every project window
 
@@ -312,7 +312,7 @@ class TimelineWindow(QWidget):
         # destroyed is sent before the C++ object is gone: release on the next loop pass
         # (the lambda holds no reference to this window)
         self.destroyed.connect(lambda: QTimer.singleShot(0, TimelineWindow._release))
-        self.setWindowTitle(f"Life-cycle Timeline - {project}")  # several can be open: name the project
+        self.setWindowTitle(f"Life Cycle Timeline - {project}")  # several can be open: name the project
         self.resize(1200, 720)
 
         # the chart fills the whole window, with no card border, only a small inset;
