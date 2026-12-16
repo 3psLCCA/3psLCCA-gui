@@ -12,6 +12,7 @@ class ProjectController(QObject):
     fault_occurred = Signal(str)
     dirty_changed = Signal(bool)
     project_loaded = Signal()
+    about_to_restore = Signal()  # a checkpoint restore or a rollback is about to replace the project's data
     chunk_updated = Signal(str)
     material_trashed = Signal(str)   # emits the material UUID when moved to trash
 
@@ -123,6 +124,8 @@ class ProjectController(QObject):
         if self.engine and self.engine.is_active():
             if self.engine._resolve_checkpoint_path(zip_name) is None:
                 return False  # no such checkpoint: don't save one before failing
+            # First, so the window can unlock and clear its results; force_sync then saves that
+            self.about_to_restore.emit()
             self.engine.force_sync()
             # Save the current data first, so the restore can be undone. In the
             # other folder: retention there can't delete the checkpoint restored.
@@ -167,6 +170,7 @@ class ProjectController(QObject):
     def rollback_chunk(self, chunk_name: str, source_path: str) -> bool:
         """Rolls back a chunk to a specific copy."""
         if self.engine and self.engine.is_active():
+            self.about_to_restore.emit()  # unlock and clear the results, as before a restore
             success = self.engine.rollback_chunk(chunk_name, source_path)
             if success:
                 # Clear all: pages that save straight to the engine leave the cache old

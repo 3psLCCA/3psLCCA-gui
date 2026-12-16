@@ -258,7 +258,7 @@ class CheckpointManagerDialog(QDialog):
             return
         result = QMessageBox.warning(
             self, "Confirm Restore",
-            f"Restore '{cp['label']}' from {cp['date']}?\n\nAll current data will be replaced. Unsaved changes will be lost.",
+            f"Restore '{cp['label']}' from {cp['date']}?\n\nAll current data will be replaced, and the results will be cleared. Unsaved changes will be lost.",
             QMessageBox.Ok | QMessageBox.Cancel,
             QMessageBox.Cancel,
         )

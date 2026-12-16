@@ -459,6 +459,7 @@ class ProjectWindow(QMainWindow):
         # ── Controller signals ────────────────────────────────────────────
         self.controller.fault_occurred.connect(self._on_fault)
         self.controller.project_loaded.connect(self._on_project_loaded)
+        self.controller.about_to_restore.connect(self._unlock_for_restore)
         self.controller.sync_completed.connect(self._on_saved)
         self.controller.dirty_changed.connect(self._on_dirty_changed)
 
@@ -1117,7 +1118,7 @@ class ProjectWindow(QMainWindow):
             else:
                 self._open_drawer()
 
-    def _on_lock_toggled(self, checked: bool):
+    def _on_lock_toggled(self, checked: bool, confirm: bool = True):
         if not checked and self.outputs_page._has_results:
             reply = QMessageBox.warning(
                 self,
@@ -1125,7 +1126,7 @@ class ProjectWindow(QMainWindow):
                 "Unlocking will clear the current results. Your inputs are kept; run Calculate again after editing.\n\nContinue?",
                 QMessageBox.Yes | QMessageBox.No,
                 QMessageBox.No,
-            )
+            ) if confirm else QMessageBox.Yes
             if reply != QMessageBox.Yes:
                 self.btn_lock.blockSignals(True)
                 self.btn_lock.setChecked(True)
@@ -1150,6 +1151,11 @@ class ProjectWindow(QMainWindow):
         for page in self.widget_map.values():
             if hasattr(page, "freeze"):
                 page.freeze(checked)
+
+    def _unlock_for_restore(self):
+        # a restore replaces the inputs: unlock (clears the results); its confirm already said so
+        self.btn_lock.setChecked(False)
+        self._on_lock_toggled(False, confirm=False)
 
     def _run_calculate(self):
         # Ensure all pages exist - needed for full validation and calculation

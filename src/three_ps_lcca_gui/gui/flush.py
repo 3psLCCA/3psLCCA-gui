@@ -58,6 +58,7 @@ def flush_project_window(window: "ProjectWindow"):
     if ctrl is not None:
         _disconnect(ctrl.fault_occurred, getattr(window, "_on_fault", None))
         _disconnect(ctrl.project_loaded, getattr(window, "_on_project_loaded", None))
+        _disconnect(ctrl.about_to_restore, getattr(window, "_unlock_for_restore", None))
         _disconnect(ctrl.sync_completed, getattr(window, "_on_saved", None))
         _disconnect(ctrl.dirty_changed, getattr(window, "_on_dirty_changed", None))
 
