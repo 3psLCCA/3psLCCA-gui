@@ -202,6 +202,7 @@ class BaseDataWidget(QWidget):
                 widget.set_value(val)
             elif isinstance(widget, QLineEdit):
                 widget.setText(str(val))
+                widget.setCursorPosition(0)  # setText leaves the cursor at the end; show the start of long text
             elif isinstance(widget, QTextEdit):
                 widget.setPlainText(str(val))
             elif isinstance(widget, (QDoubleSpinBox, QSpinBox)):
