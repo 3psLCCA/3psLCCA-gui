@@ -46,6 +46,7 @@ from three_ps_lcca_gui.gui.theme import FS_SM, FW_MEDIUM, SP10
 from three_ps_lcca_gui.gui.components.agency_profile_dialog import AgencyProfileForm
 from three_ps_lcca_gui.gui.components.utils.busy_status import busy_status
 from three_ps_lcca_gui.gui.themes import get_token
+from three_ps_lcca_gui.gui import zoom
 
 
 # Subfolder created inside a user-chosen location to hold the projects
@@ -201,6 +202,24 @@ class SettingsPanel(QWidget):
         theme_hint.setFont(font(FS_SM))
         layout.addWidget(theme_hint)
 
+        layout.addSpacing(8)
+
+        # ── Zoom (Qt scale factor) ────────────────────────────────────────
+        layout.addWidget(QLabel("<b>Zoom</b>"))
+        zoom_hint = QLabel("Size of text, icons and spacing. Restart 3psLCCA to apply.")
+        zoom_hint.setEnabled(False)
+        zoom_hint.setFont(font(FS_SM))
+        zoom_hint.setWordWrap(True)
+        layout.addWidget(zoom_hint)
+
+        self._zoom_combo = QComboBox()
+        current = zoom.saved()
+        for f in zoom.STEPS:
+            self._zoom_combo.addItem(zoom.label(f), userData=f)
+            if f == current:
+                self._zoom_combo.setCurrentIndex(self._zoom_combo.count() - 1)
+        layout.addWidget(self._zoom_combo)
+
         if not self._stacked:
             return
 
@@ -244,6 +263,8 @@ class SettingsPanel(QWidget):
         if self._projects_dir != self._saved_projects_dir:
             sm.set_pref("projects_dir", self._projects_dir)
             SafeChunkEngine.PROJECTS_DIR = self._projects_dir or None
+
+        zoom.save(self._zoom_combo.currentData())  # applies on the next start
 
         mode = self._mode_combo.currentData()
         light_mod = self._light_combo.currentData()

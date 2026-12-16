@@ -50,6 +50,7 @@ from three_ps_lcca_gui.gui.themes import reapply as _reapply
 from three_ps_lcca_gui.gui.version import VERSION
 from three_ps_lcca_gui.gui.theme import FONT_FAMILY, FS_MD
 from three_ps_lcca_gui.launcher import SESSION_ENV
+from three_ps_lcca_gui.gui import zoom
 
 # Set in main() - used by _TableHeaderWordWrapFilter.
 GroupedHeaderView = WordWrapHeaderView = None
@@ -260,7 +261,7 @@ def main():
 
     # Configure High DPI and Scaling
     os.environ["QT_ENABLE_HIGHDPI_SCALING"] = "1"
-    os.environ["QT_SCALE_FACTOR"] = "1"
+    os.environ["QT_SCALE_FACTOR"] = str(zoom.load())  # Zoom from Settings, saved
     QCoreApplication.setAttribute(
         Qt.ApplicationAttribute.AA_DontUseNativeMenuBar)
 
