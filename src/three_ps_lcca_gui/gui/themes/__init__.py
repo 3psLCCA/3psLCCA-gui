@@ -260,6 +260,9 @@ def _derive_compat_tokens(raw: dict[str, str], state: dict[str, float]) -> dict[
         # solid shades for a button filled with warning (alphas would see through)
         "warning-hover":       QColor(raw.get("warning", "#000000")).darker(110).name(),
         "warning-pressed":     QColor(raw.get("warning", "#000000")).darker(125).name(),
+        # the same for a button filled with primary (the home Compare button)
+        "primary-solid-hover":   QColor(primary_hex).darker(110).name(),
+        "primary-solid-pressed": QColor(primary_hex).darker(125).name(),
         "warn-bg":             _alpha("warning", "pressed"),  # warning callout fill
         "warn-edge":           _alpha("warning", "hover"),    # warning callout border
         "cell-editable-bg":    _alpha("primary", "hover"),

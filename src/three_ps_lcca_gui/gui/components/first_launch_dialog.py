@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from three_ps_lcca_gui.gui.styles import font, btn_primary, btn_outline
+from three_ps_lcca_gui.gui.styles import font
 from three_ps_lcca_gui.gui.theme import (
     SP2, SP8, SP10,
     BTN_MD,
@@ -105,7 +105,7 @@ class FirstLaunchDialog(QDialog):
         self._btn_back = QPushButton("Back")
         self._btn_back.setFixedHeight(BTN_MD)
         self._btn_back.setFont(font(FS_MD))
-        self._btn_back.setStyleSheet(btn_outline())
+        self._btn_back.setProperty("variant", "outline")  # see main.qss
         self._btn_back.setAutoDefault(False)
         self._btn_back.clicked.connect(lambda: self._go_to(self._pages.currentIndex() - 1))
         policy = self._btn_back.sizePolicy()
@@ -118,7 +118,7 @@ class FirstLaunchDialog(QDialog):
         self._btn_next.setFixedHeight(BTN_MD)
         self._btn_next.setFont(font(FS_MD, FW_MEDIUM))
         self._btn_next.setDefault(True)
-        self._btn_next.setStyleSheet(btn_primary())
+        self._btn_next.setProperty("variant", "primary")  # see main.qss
         self._btn_next.clicked.connect(self._next)
         # As wide as its longest label, so its edge doesn't move on the last step
         self._btn_next.setText("Get Started")

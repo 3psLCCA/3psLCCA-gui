@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from three_ps_lcca_gui.gui.theme import RADIUS_MD, RADIUS_SM
+from three_ps_lcca_gui.gui.theme import RADIUS_SM
 from three_ps_lcca_gui.gui.themes import get_token
 
 # User-provided save table / floppy disk SVG path
@@ -240,23 +240,7 @@ def create_export_button(
     btn.setFixedSize(32, 32)
     btn.setToolTip(f"{tooltip}\nClick or right-click for export options")
     btn.setCursor(Qt.PointingHandCursor)
-    btn.setStyleSheet(
-        f"""
-        QPushButton {{
-            background-color: transparent;
-            border: 1px solid {get_token('surface_mid')};
-            border-radius: {RADIUS_MD}px;
-            padding: 3px;
-        }}
-        QPushButton:hover {{
-            background-color: {get_token('surface')};
-            border: 1px solid {get_token('primary')};
-        }}
-        QPushButton:pressed {{
-            background-color: {get_token('surface_pressed')};
-        }}
-        """
-    )
+    btn.setObjectName("tableExportBtn")  # see main.qss
 
     def _open_options_menu():
         menu = create_table_context_menu(

@@ -808,6 +808,110 @@ QPushButton#formActionBtn {
 /* Clear All: same button, danger colours (like the blob manager's delete button) */
 QPushButton#formActionBtn[danger="true"] { color: $danger; border-color: $danger; }
 QPushButton#formActionBtn[danger="true"]:hover { background-color: $danger; color: $base; }
+/* Delete buttons (setProperty("danger", True)): the same outline look; grey while disabled */
+QPushButton[danger="true"]:enabled { color: $danger; border-color: $danger; }
+/* a focused button in a dialog is the default one: keep the danger look, not QPushButton:default */
+QPushButton[danger="true"]:enabled:default { background-color: $base; color: $danger; border-color: $danger; font-weight: $weight-medium; }
+QPushButton[danger="true"]:enabled:hover { background-color: $danger; color: $base; }
+
+/* ── Button variants: setProperty("variant", "primary" | "outline" | "ghost") ──
+   Placed after QPushButton:default and :disabled so a variant keeps its look
+   when it has focus in a dialog. */
+QPushButton[variant="primary"]         { background-color: $primary; color: $base; border: none; font-weight: $weight-semibold; }
+QPushButton[variant="primary"]:hover   { background-color: $primary-hover; color: $base; }
+QPushButton[variant="primary"]:pressed { background-color: $primary-active; color: $base; }
+/* outline: secondary action; ghost: the same, a little tighter (toolbar actions) */
+QPushButton[variant="outline"],
+QPushButton[variant="ghost"]           { background-color: transparent; border: 1px solid $border-subtle; color: $text; }
+QPushButton[variant="ghost"]           { padding: 0px $sp3; }
+QPushButton[variant="outline"]:hover,
+QPushButton[variant="ghost"]:hover     { background-color: transparent; border-color: $primary; color: $primary; }
+QPushButton[variant="outline"]:pressed { background-color: $surface_mid; }
+QPushButton[variant="ghost"]:pressed   { background-color: transparent; }
+/* a focused button in a dialog is the default one: keep it off QPushButton:default:pressed */
+QPushButton[variant="outline"]:default:pressed,
+QPushButton[variant="ghost"]:default:pressed       { border-color: $border-subtle; color: $text; }
+QPushButton[variant="outline"]:default:pressed:hover,
+QPushButton[variant="ghost"]:default:pressed:hover { border-color: $primary; color: $primary; }
+/* warning-outline (Fix Warnings) and danger-outline (Download Error Log): coloured
+   outline, thicker border on hover */
+QPushButton[variant="warning-outline"],
+QPushButton[variant="warning-outline"]:hover,
+QPushButton[variant="warning-outline"]:pressed { background-color: transparent; border: 1px solid $warning; color: $warning; font-weight: $weight-semibold; }
+QPushButton[variant="danger-outline"],
+QPushButton[variant="danger-outline"]:hover,
+QPushButton[variant="danger-outline"]:pressed  { background-color: transparent; border: 1px solid $danger; color: $danger; font-weight: $weight-semibold; }
+QPushButton[variant="warning-outline"]:hover,
+QPushButton[variant="danger-outline"]:hover    { border-width: 1.5px; }
+
+/* ── Home page tabs: Projects | Comparison History (history_tab.py) ── */
+QPushButton#homeTab,
+QPushButton#homeTab:hover,
+QPushButton#homeTab:pressed   { background-color: transparent; border: none; border-bottom: 2px solid transparent; border-radius: 0px;
+                                color: $text_secondary; padding: 0px $sp4; font-weight: $weight-normal; font-size: $font-size-md; }
+QPushButton#homeTab:hover     { color: $text; }
+QPushButton#homeTab:checked   { border-bottom-color: $primary; color: $text; font-weight: $weight-semibold; }
+
+/* ── Comparison history card: ↗ re-run and ✕ remove, text only ── */
+QPushButton#histRerun, QPushButton#histRemove,
+QPushButton#histRerun:hover, QPushButton#histRemove:hover,
+QPushButton#histRerun:pressed, QPushButton#histRemove:pressed { background-color: transparent; border: none; padding: 0px; }
+QPushButton#histRerun          { color: $text; }
+QPushButton#histRerun:hover    { color: $primary; }
+QPushButton#histRerun:disabled { color: $text_disabled; }
+QPushButton#histRemove         { color: $text_secondary; }
+QPushButton#histRemove:hover   { color: $danger; }
+
+/* ── History pager: ‹ 1 2 3 › ; the current page has active="true" ── */
+QPushButton#pagerBtn,
+QPushButton#pagerBtn:pressed   { background-color: transparent; border: 1px solid $surface_mid; color: $text_secondary; border-radius: $radius-sm; }
+QPushButton#pagerBtn:hover     { background-color: transparent; border-color: $primary; color: $primary; }
+QPushButton#pagerBtn:disabled  { background-color: transparent; border-color: $surface_mid; color: $text_disabled; }
+QPushButton#pagerBtn[active="true"],
+QPushButton#pagerBtn[active="true"]:hover,
+QPushButton#pagerBtn[active="true"]:pressed { background-color: $primary; color: $base; border: none; }
+
+/* ── Home page: round refresh button next to the project count ── */
+QPushButton#homeRefresh         { border: 1px solid $surface_mid; border-radius: $radius-pill-sm; padding: 0px; background-color: transparent;
+                                  min-width: $btn-sm; max-width: $btn-sm; min-height: $btn-sm; max-height: $btn-sm; }
+QPushButton#homeRefresh:hover   { border-color: $primary; background-color: $surface; }
+QPushButton#homeRefresh:pressed { background-color: $surface_pressed; }
+
+/* ── Home page: Recent | All | Starred | Compare sort control ── */
+QFrame#sortSegmentedControl     { background-color: $surface; border: 1px solid $surface_mid; border-radius: $radius-md; padding: 0px; }
+QFrame#sortSegmentedControl QPushButton,
+QFrame#sortSegmentedControl QPushButton:hover,
+QFrame#sortSegmentedControl QPushButton:pressed {
+    min-height: 0px; height: $segment-btn-h; margin: 0px; padding: 0px $segment-btn-pad;
+    background-color: transparent; border: none; border-radius: $radius-md-inner;
+    color: $text_secondary; font-size: $font-size-md; font-weight: $weight-medium;
+}
+QFrame#sortSegmentedControl QPushButton:hover:!checked { color: $text; }
+QFrame#sortSegmentedControl QPushButton:checked,
+QFrame#sortSegmentedControl QPushButton:checked:hover,
+QFrame#sortSegmentedControl QPushButton:checked:pressed { background-color: $base; color: $text; font-weight: $weight-semibold; }
+
+/* ── Home page: floating "Compare N Projects →" button (solid shades: it floats over cards) ── */
+QPushButton#compareFab          { background-color: $primary; color: $base; border: none; border-radius: $radius-pill-lg; padding: 0px $sp6; }
+QPushButton#compareFab:hover    { background-color: $primary-solid-hover; }
+QPushButton#compareFab:pressed  { background-color: $primary-solid-pressed; }
+
+/* ── Table export icon button (table_export.py) ── */
+QPushButton#tableExportBtn         { background-color: transparent; border: 1px solid $surface_mid; border-radius: $radius-md; padding: $pad-icon-btn; }
+QPushButton#tableExportBtn:hover   { background-color: $surface; border: 1px solid $primary; }
+QPushButton#tableExportBtn:pressed { background-color: $surface_pressed; }
+
+/* ── Project window top bar: sidebar toggle (square) and lock (round, filled when locked) ── */
+QPushButton#sidebarToggle, QPushButton#lockBtn { border: none; padding: 0px; min-width: $btn-topbar; min-height: $btn-topbar; background-color: transparent; }
+QPushButton#sidebarToggle                       { border-radius: $radius-sm; }
+QPushButton#lockBtn                             { border-radius: $radius-pill-topbar; }
+QPushButton#sidebarToggle:hover, QPushButton#lockBtn:hover,
+QPushButton#sidebarToggle:pressed, QPushButton#lockBtn:pressed { background-color: $surface_mid; }
+QPushButton#lockBtn:checked, QPushButton#lockBtn:checked:hover  { background-color: $primary; }
+
+/* ── Settings dialog Save / Cancel: fixed text colours in every state ── */
+QPushButton#settingsSave   { color: $base; }
+QPushButton#settingsCancel { color: $text; }
 
 /* ── Split button: Export Priced BOQ | format (summary.py) ───────────────── */
 /* Standard button height (theme.py BTN_MD); no vertical padding or border,

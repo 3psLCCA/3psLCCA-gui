@@ -29,7 +29,7 @@ try:
     from three_ps_lcca_gui.gui._CONFIG import COMPARISON_MODE
 except ImportError:
     COMPARISON_MODE = True
-from three_ps_lcca_gui.gui.styles import font as _f, btn_primary, btn_outline, btn_ghost
+from three_ps_lcca_gui.gui.styles import font as _f, btn_ghost
 from three_ps_lcca_gui.gui.theme import (
     SP1,
     SP2,
@@ -235,19 +235,14 @@ def _make_issue_card(page_name: str, issues: list, severity: str, navigate_cb) -
     f_lay.setContentsMargins(0, 0, 0, SP2)
     f_lay.addStretch()
 
-    go_btn = QPushButton("Fix Issues →" if severity == "error" else "Fix Warnings →")
+    go_btn = QPushButton("Fix Issues" if severity == "error" else "Fix Warnings")
     go_btn.setFixedHeight(BTN_MD)
     go_btn.setFixedWidth(140)
     go_btn.setFont(_f(FS_SM, FW_SEMIBOLD))
     if severity == "error":
-        go_btn.setStyleSheet(btn_primary())
+        go_btn.setProperty("variant", "primary")  # see main.qss
     else:
-        go_btn.setStyleSheet(
-            f"QPushButton {{ border: 1px solid {get_token('warning')}; border-radius: {RADIUS_MD}px;"
-            f"  padding: 0 16px; background: transparent; color: {get_token('warning')};"
-            f"  font-weight: {FW_SEMIBOLD}; }}"
-            f"QPushButton:hover {{ background: transparent; color: {get_token('warning')}; border-width: 1.5px; }}"
-        )
+        go_btn.setProperty("variant", "warning-outline")
     go_btn.setCursor(Qt.PointingHandCursor)
     go_btn.clicked.connect(lambda checked=False, p=page_name: navigate_cb(p))
     f_lay.addWidget(go_btn)
@@ -840,7 +835,7 @@ class OutputsPage(ScrollableForm):
             self._ctx_btn_compare = QPushButton("Add to Comparison ↗")
             self._ctx_btn_compare.setFixedHeight(BTN_MD)
             self._ctx_btn_compare.setFont(_f(FS_MD, FW_MEDIUM))
-            self._ctx_btn_compare.setStyleSheet(btn_outline())
+            self._ctx_btn_compare.setProperty("variant", "outline")  # see main.qss
             self._ctx_btn_compare.setToolTip("Close project and add to the comparison workspace")
             self._ctx_btn_compare.setCursor(Qt.PointingHandCursor)
             self._ctx_btn_compare.setEnabled(False)
@@ -851,7 +846,7 @@ class OutputsPage(ScrollableForm):
         self._ctx_btn_pdf = QPushButton("Generate PDF Report")
         self._ctx_btn_pdf.setFixedHeight(BTN_MD)
         self._ctx_btn_pdf.setFont(_f(FS_MD, FW_MEDIUM))
-        self._ctx_btn_pdf.setStyleSheet(btn_primary())
+        self._ctx_btn_pdf.setProperty("variant", "primary")  # see main.qss
         self._ctx_btn_pdf.setCursor(Qt.PointingHandCursor)
         self._ctx_btn_pdf.setEnabled(False)
         self._ctx_btn_pdf.setVisible(False)
@@ -875,7 +870,7 @@ class OutputsPage(ScrollableForm):
         self.btn_calculate.setFixedHeight(BTN_LG)
         self.btn_calculate.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         self.btn_calculate.setFont(_f(FS_MD, FW_MEDIUM))
-        self.btn_calculate.setStyleSheet(btn_primary())
+        self.btn_calculate.setProperty("variant", "primary")  # see main.qss
         self.btn_calculate.clicked.connect(self.validate_requested.emit)
         btn_layout.addWidget(self.btn_calculate)
         btn_layout.addStretch()
@@ -973,11 +968,6 @@ class OutputsPage(ScrollableForm):
                 f"}}"
             )
         self._header.setFont(_f(FS_DISP, FW_BOLD))
-        self.btn_calculate.setStyleSheet(btn_primary())
-        if hasattr(self, "_ctx_btn_pdf"):
-            self._ctx_btn_pdf.setStyleSheet(btn_primary())
-        if hasattr(self, "_ctx_btn_compare"):
-            self._ctx_btn_compare.setStyleSheet(btn_outline())
         self._update_context_bar()
         s = self._current_status
         if s == "idle":
@@ -1186,7 +1176,7 @@ class OutputsPage(ScrollableForm):
         if not all_errors:
             run_btn = QPushButton("Run the Life Cycle Cost (LCC) analysis")
             run_btn.setFixedHeight(BTN_LG)
-            run_btn.setStyleSheet(btn_primary())
+            run_btn.setProperty("variant", "primary")  # see main.qss
             run_btn.clicked.connect(self._on_proceed)
             self._status_layout.addWidget(run_btn)
 
@@ -1287,19 +1277,14 @@ class OutputsPage(ScrollableForm):
         retry_btn = QPushButton("Re-validate & Run")
         retry_btn.setFixedHeight(BTN_MD)
         retry_btn.setFont(_f(FS_MD, FW_MEDIUM))
-        retry_btn.setStyleSheet(btn_primary())
+        retry_btn.setProperty("variant", "primary")  # see main.qss
         retry_btn.clicked.connect(self.validate_requested.emit)
         btn_row.addWidget(retry_btn)
 
         dl_btn = QPushButton("Download Error Log")
         dl_btn.setFixedHeight(BTN_MD)
         dl_btn.setFont(_f(FS_MD, FW_MEDIUM))
-        dl_btn.setStyleSheet(
-            f"QPushButton {{ border: 1px solid {get_token('danger')}; border-radius: {RADIUS_MD}px;"
-            f"  padding: 0 16px; background: transparent; color: {get_token('danger')};"
-            f"  font-weight: {FW_SEMIBOLD}; }}"
-            f"QPushButton:hover {{ border-width: 1.5px; }}"
-        )
+        dl_btn.setProperty("variant", "danger-outline")  # see main.qss
         dl_btn.clicked.connect(lambda: self._download_error_log(error, tb))
         btn_row.addWidget(dl_btn)
 

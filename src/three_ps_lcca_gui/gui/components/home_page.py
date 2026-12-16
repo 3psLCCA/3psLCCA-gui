@@ -53,7 +53,6 @@ from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
 import three_ps_lcca_gui.core.start_manager as sm
 from three_ps_lcca_gui.launcher import report_running_session
 from three_ps_lcca_gui.gui.theme import (
-    FONT_FAMILY,
     SP2,
     SP3,
     SP4,
@@ -81,7 +80,6 @@ from three_ps_lcca_gui.gui.theme import (
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
 from three_ps_lcca_gui.gui.styles import (
     font as _f,
-    btn_primary,
     btn_ghost,
     btn_ghost_checkable,
 )
@@ -935,6 +933,7 @@ class _EmptyState(QWidget):
             self._cta.setFixedWidth(180)
             self._cta.setFont(_f(FS_MD, FW_MEDIUM))
             self._cta.setCursor(Qt.PointingHandCursor)
+            self._cta.setProperty("variant", "primary")  # see main.qss
             self._cta.clicked.connect(
                 lambda: manager.open_project(is_new=True))
             layout.addWidget(self._cta, 0, Qt.AlignCenter)
@@ -953,8 +952,6 @@ class _EmptyState(QWidget):
             self._icon_lbl.setStyleSheet(f"color: {disabled};")
         if self._sub_lbl is not None:
             self._sub_lbl.setStyleSheet(f"color: {disabled};")
-        if self._cta is not None:
-            self._cta.setStyleSheet(btn_primary())
         if self._logo_widget is not None:
             logo_file = "logo-3psLCCA-dark.svg" if is_dark() else "logo-3psLCCA-light.svg"
             path = os.path.join(_ASSETS_DIR, "logo", logo_file)
@@ -1057,7 +1054,6 @@ class HomePage(QWidget):
         if n >= 2:
             self._comp_fab.setText(f"Compare {n} Projects  →")
             self._comp_fab.show()
-            self._apply_fab_style()
             self._reposition_comp_fab()
         else:
             self._comp_fab.hide()
@@ -1175,7 +1171,6 @@ class HomePage(QWidget):
         if n >= 2:
             self._comp_fab.setText(f"Compare {n} Projects  →")
             self._comp_fab.show()
-            self._apply_fab_style()
             self._reposition_comp_fab()
         else:
             self._comp_fab.hide()
@@ -1317,6 +1312,7 @@ class HomePage(QWidget):
 
         from three_ps_lcca_gui.gui.components.utils.icons import make_icon
         self.refresh_btn = QPushButton()
+        self.refresh_btn.setObjectName("homeRefresh")  # see main.qss
         self.refresh_btn.setIcon(make_icon("autorenew"))
         self.refresh_btn.setIconSize(QSize(12, 12))
         self.refresh_btn.setFixedSize(28, 28)
@@ -1343,7 +1339,7 @@ class HomePage(QWidget):
 
         # Segmented sort buttons container (Recent / All / Starred / Compare)
         self.sort_container = QFrame()
-        self.sort_container.setObjectName("sortSegmentedControl")
+        self.sort_container.setObjectName("sortSegmentedControl")  # it and its buttons: see main.qss
         self.sort_container.setFixedHeight(32)
         sc_layout = QHBoxLayout(self.sort_container)
         sc_layout.setContentsMargins(0, 0, 0, 0)
@@ -1436,6 +1432,7 @@ class HomePage(QWidget):
 
         # ── Floating Compare FAB (child of panel, not in layout) ──────────
         self._comp_fab = QPushButton("Compare Selected")
+        self._comp_fab.setObjectName("compareFab")  # see main.qss
         self._comp_fab.setParent(panel)
         self._comp_fab.setFixedHeight(BTN_LG)
         self._comp_fab.setFont(_f(FS_MD, FW_SEMIBOLD))
@@ -1443,7 +1440,6 @@ class HomePage(QWidget):
         self._comp_fab.clicked.connect(self._on_home_compare_clicked)
         self._comp_fab.hide()
         self._comp_fab.adjustSize()
-        self._apply_fab_style()
 
         self._panel_resize_filter = _ResizeFilter(self._reposition_comp_fab, panel)
         panel.installEventFilter(self._panel_resize_filter)
@@ -1457,22 +1453,6 @@ class HomePage(QWidget):
             self._tab_bar_sep.hide()
 
         return panel
-
-    def _apply_fab_style(self):
-        prim   = get_token("primary")
-        base   = get_token("base")
-        r      = BTN_LG // 2
-        hover  = QColor(prim).darker(110).name()
-        active = QColor(prim).darker(125).name()
-        self._comp_fab.setStyleSheet(
-            f"QPushButton {{"
-            f"  background: {prim}; color: {base};"
-            f"  border-radius: {r}px; border: none;"
-            f"  padding: 0 {SP6}px;"
-            f"}}"
-            f"QPushButton:hover {{ background: {hover}; }}"
-            f"QPushButton:pressed {{ background: {active}; }}"
-        )
 
     def _reposition_comp_fab(self):
         if not hasattr(self, "_comp_fab") or not self._comp_fab.isVisible():
@@ -1534,13 +1514,7 @@ class HomePage(QWidget):
         if hasattr(self, "footer"):
             self.footer.refresh_theme()
 
-        # 3. Refresh Button
-        self.refresh_btn.setStyleSheet(
-            f"QPushButton {{ border: 1px solid {get_token('surface_mid')}; border-radius: 14px; "
-            f"padding: 0; min-width: 28px; max-width: 28px; min-height: 28px; max-height: 28px; background: transparent; }} "
-            f"QPushButton:hover {{ border-color: {get_token('primary')}; background: {get_token('surface')}; }} "
-            f"QPushButton:pressed {{ background: {get_token('surface_pressed')}; }}"
-        )
+        # 3. Refresh button, sort control and Compare button: styled in main.qss
 
         self.grid_section_lbl.setStyleSheet(
             f"color: {get_token('text_disabled')}; letter-spacing: 2px;")
@@ -1549,56 +1523,6 @@ class HomePage(QWidget):
             f"QLineEdit {{ min-height: 0px; height: 30px; border-radius: {RADIUS_MD}px; border: 1px solid palette(mid); padding: 0 8px; }}"
             f"QLineEdit:focus {{ border: 1px solid {get_token('primary')}; }}"
         )
-
-        # Segmented sort buttons styling
-        if hasattr(self, "sort_container"):
-            bg_container = get_token("surface")
-            border_container = get_token("surface_mid")
-            active_bg = get_token("base")
-            active_border = get_token("surface_mid")
-            text_active = get_token("text")
-            text_inactive = get_token("text_secondary")
-
-            self.sort_container.setStyleSheet(
-                f"#sortSegmentedControl {{"
-                f"  background-color: {bg_container};"
-                f"  border: 1px solid {border_container};"
-                f"  border-radius: {RADIUS_MD}px;"
-                f"  padding: 0px;"
-                f"}}"
-            )
-
-            btn_style = (
-                f"QPushButton {{"
-                f"  min-height: 0px;"
-                f"  height: 30px;"
-                f"  background-color: transparent;"
-                f"  border: none;"
-                f"  margin: 0px;"
-                f"  border-radius: {RADIUS_MD - 1}px;"
-                f"  color: {text_inactive};"
-                f"  padding: 0 10px;"
-                f"  font-family: {FONT_FAMILY};"
-                f"  font-size: {FS_MD}pt;"
-                f"  font-weight: {FW_MEDIUM};"
-                f"}}"
-                f"QPushButton:hover:!checked {{"
-                f"  color: {text_active};"
-                f"}}"
-                f"QPushButton:checked {{"
-                f"  background-color: {active_bg};"
-                f"  border: none;"
-                f"  margin: 0px;"
-                f"  color: {text_active};"
-                f"  font-weight: {FW_SEMIBOLD};"
-                f"}}"
-            )
-            for btn in self._sort_btns:
-                btn.setStyleSheet(btn_style)
-
-
-        if hasattr(self, "_comp_fab"):
-            self._apply_fab_style()
 
         self._update_greeting()
 

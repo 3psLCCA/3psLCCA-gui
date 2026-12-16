@@ -41,7 +41,7 @@ from three_ps_lcca_gui.gui.themes import (
 )
 import three_ps_lcca_gui.gui.themes as _themes
 from three_ps_lcca_gui.gui.theme import FS_SM
-from three_ps_lcca_gui.gui.styles import btn_outline, font
+from three_ps_lcca_gui.gui.styles import font
 from three_ps_lcca_gui.gui.theme import FS_SM, FW_MEDIUM, SP10
 from three_ps_lcca_gui.gui.components.agency_profile_dialog import AgencyProfileForm
 from three_ps_lcca_gui.gui.components.utils.busy_status import busy_status
@@ -131,12 +131,12 @@ class SettingsPanel(QWidget):
         folder_row.addWidget(self._folder_status, stretch=1)
         self._btn_default = QPushButton("Reset to Default")
         self._btn_default.setAutoDefault(False)
-        self._btn_default.setStyleSheet(btn_outline())
+        self._btn_default.setProperty("variant", "outline")  # see main.qss
         self._btn_default.clicked.connect(lambda: self._set_folder(""))
         folder_row.addWidget(self._btn_default)
         btn_browse = QPushButton("Change")
         btn_browse.setAutoDefault(False)
-        btn_browse.setStyleSheet(btn_outline())
+        btn_browse.setProperty("variant", "outline")  # see main.qss
         btn_browse.clicked.connect(self._browse_folder)
         folder_row.addWidget(btn_browse)
         layout.addLayout(folder_row)
@@ -518,7 +518,7 @@ class SettingsDialog(QDialog):
 
         self.btn_delete = QPushButton("Delete Profile")
         self.btn_delete.setFixedHeight(34)
-        self.btn_delete.setStyleSheet(f"color: {get_token('danger')};")
+        self.btn_delete.setProperty("danger", True)  # outline danger look, see main.qss
         self.btn_delete.clicked.connect(self._on_delete_profile)
         selector_row.addWidget(self.btn_delete)
 
@@ -534,8 +534,8 @@ class SettingsDialog(QDialog):
 
         # ── Action Buttons ────────────────────────────────────────────────
         btn_box = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        btn_box.button(QDialogButtonBox.Save).setStyleSheet(f"color: {get_token('base')};")
-        btn_box.button(QDialogButtonBox.Cancel).setStyleSheet(f"color: {get_token('text')};")
+        btn_box.button(QDialogButtonBox.Save).setObjectName("settingsSave")  # text colours: main.qss
+        btn_box.button(QDialogButtonBox.Cancel).setObjectName("settingsCancel")
         btn_box.accepted.connect(self._on_accept)
         btn_box.rejected.connect(self.reject)
         layout.addWidget(btn_box)

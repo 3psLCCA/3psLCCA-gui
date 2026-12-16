@@ -54,7 +54,7 @@ from PySide6.QtWidgets import (
 )
 
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
-from three_ps_lcca_gui.gui.styles import font as _f, btn_primary, btn_ghost
+from three_ps_lcca_gui.gui.styles import font as _f
 from three_ps_lcca_gui.gui.theme import (
     SP1, SP2, SP3, SP4, SP5, SP6, SP8, SP10,
     RADIUS_SM, RADIUS_MD,
@@ -1958,7 +1958,7 @@ class ComparisonResultWindow(QWidget):
         if mixed:
             cur_btn = QPushButton("Currency settings")
             cur_btn.setFixedHeight(BTN_MD)
-            cur_btn.setStyleSheet(btn_ghost())
+            cur_btn.setProperty("variant", "ghost")  # see main.qss
             cur_btn.setFont(_f(FS_MD, FW_SEMIBOLD))
             cur_btn.setCursor(Qt.PointingHandCursor)
             cur_btn.clicked.connect(lambda: self._prompt_currency(sorted(currencies)))
@@ -2045,7 +2045,7 @@ class ComparisonResultWindow(QWidget):
 
         btn = QPushButton("Set currency conversion")
         btn.setFixedHeight(BTN_MD)
-        btn.setStyleSheet(btn_primary())
+        btn.setProperty("variant", "primary")  # see main.qss
         btn.setFont(_f(FS_MD, FW_SEMIBOLD))
         btn.setCursor(Qt.PointingHandCursor)
         btn.clicked.connect(lambda: self._prompt_currency(currencies))

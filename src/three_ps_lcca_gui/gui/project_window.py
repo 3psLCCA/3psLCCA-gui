@@ -664,12 +664,7 @@ class ProjectWindow(QMainWindow):
         self.btn_sidebar_toggle.setFixedSize(30, 30)
         self.btn_sidebar_toggle.setToolTip("Toggle Sidebar (Ctrl+B)")
         self.btn_sidebar_toggle.setCursor(Qt.PointingHandCursor)
-        _r_menu = "border-radius:4px; min-width:30px; min-height:30px; padding:0px; border:none;"
-        self.btn_sidebar_toggle.setStyleSheet(
-            f"QPushButton         {{ {_r_menu} background:transparent; }}"
-            f"QPushButton:hover   {{ {_r_menu} background:palette(midlight); }}"
-            f"QPushButton:pressed {{ {_r_menu} background:palette(mid); }}"
-        )
+        self.btn_sidebar_toggle.setObjectName("sidebarToggle")  # see main.qss
         self.btn_sidebar_toggle.clicked.connect(self._toggle_sidebar)
         top_bar_layout.addWidget(
             self.btn_sidebar_toggle, alignment=Qt.AlignmentFlag.AlignVCenter)
@@ -690,14 +685,8 @@ class ProjectWindow(QMainWindow):
             "lock-open", tooltip=self._lock_tooltip, size=30)
         self.btn_lock.setIcon(make_icon("lock-open", color=get_token("text")))
         self.btn_lock.setFixedSize(30, 30)
-        _r = "border-radius:15px; min-width:30px; min-height:30px; padding:0px; border:none;"
-        self.btn_lock.setStyleSheet(
-            f"QPushButton               {{ {_r} background:transparent; }}"
-            f"QPushButton:hover         {{ {_r} background:palette(midlight); }}"
-            f"QPushButton:pressed       {{ {_r} background:palette(mid); }}"
-            f"QPushButton:checked       {{ {_r} background:{get_token('primary')}; }}"
-            f"QPushButton:checked:hover {{ {_r} background:{get_token('primary')}; }}"
-        )
+        self.btn_lock.setStyleSheet("")  # drop make_icon_btn's style: #lockBtn in main.qss
+        self.btn_lock.setObjectName("lockBtn")
         self.btn_lock.setCheckable(True)
         self.btn_lock.installEventFilter(self)
         self.btn_lock.clicked.connect(self._on_lock_toggled)
@@ -998,25 +987,11 @@ class ProjectWindow(QMainWindow):
     def _refresh_lock_btn(self):
         if not self._project_ui_ready:
             return
-        _r = "border-radius:15px; min-width:30px; min-height:30px; padding:0px; border:none;"
-        self.btn_lock.setStyleSheet(
-            f"QPushButton               {{ {_r} background:transparent; }}"
-            f"QPushButton:hover         {{ {_r} background:palette(midlight); }}"
-            f"QPushButton:pressed       {{ {_r} background:palette(mid); }}"
-            f"QPushButton:checked       {{ {_r} background:{get_token('primary')}; }}"
-            f"QPushButton:checked:hover {{ {_r} background:{get_token('primary')}; }}"
-        )
         self.btn_lock.setIcon(
             make_icon("lock", color=get_token("base")) if self._frozen
             else make_icon("lock-open", color=get_token("text"))
         )
         if hasattr(self, "btn_sidebar_toggle"):
-            _r_menu = "border-radius:4px; min-width:30px; min-height:30px; padding:0px; border:none;"
-            self.btn_sidebar_toggle.setStyleSheet(
-                f"QPushButton         {{ {_r_menu} background:transparent; }}"
-                f"QPushButton:hover   {{ {_r_menu} background:palette(midlight); }}"
-                f"QPushButton:pressed {{ {_r_menu} background:palette(mid); }}"
-            )
             self.btn_sidebar_toggle.setIcon(make_icon("menu"))
 
     def _open_drawer(self):

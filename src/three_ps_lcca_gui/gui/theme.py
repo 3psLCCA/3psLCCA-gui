@@ -88,6 +88,7 @@ FW_BOLD     = 600
 
 # Centralized weight tokens for QSS substitution
 QSS_WEIGHTS = {
+    "weight-normal":   str(FW_NORMAL),
     "weight-medium":   str(FW_MEDIUM),
     "weight-semibold": str(FW_SEMIBOLD),
     "weight-bold":     str(FW_BOLD),
@@ -107,11 +108,17 @@ QSS_RADII = {
     "radius-md": f"{RADIUS_MD}px",
     "radius-lg": f"{RADIUS_LG}px",
     "radius-xl": f"{RADIUS_XL}px",
+    "radius-md-inner": f"{RADIUS_MD - 1}px",   # inside a 1px border with radius-md
+    "radius-pill-sm":  f"{BTN_SM // 2}px",     # round ends on a btn-sm high button
+    "radius-pill-lg":  f"{BTN_LG // 2}px",     # round ends on a btn-lg high button
+    "radius-pill-topbar": "15px",              # a round btn-topbar button
 }
 
 # Centralized component height tokens for QSS substitution
 QSS_HEIGHTS = {
     "notes-h": f"{NOTES_H}px",
+    "segment-btn-h":   "30px",   # home sort buttons: the 32px control minus its 1px border
+    "segment-btn-pad": "10px",   # their side padding
 }
 
 # Centralized button height tokens for QSS substitution
@@ -119,6 +126,7 @@ QSS_BUTTONS = {
     "btn-sm": f"{BTN_SM}px",
     "btn-md": f"{BTN_MD}px",
     "btn-lg": f"{BTN_LG}px",
+    "btn-topbar": "30px",   # sidebar toggle and lock in the project window top bar
 }
 
 # Centralized spacing tokens for QSS substitution ($sp1 ... $sp10)
@@ -131,6 +139,7 @@ QSS_SPACING = {
     "sp6":  f"{SP6}px",
     "sp8":  f"{SP8}px",
     "sp10": f"{SP10}px",
+    "pad-icon-btn": "3px",   # around the icon in the table export button
 }
 
 # ── Table column minimum widths ────────────────────────────────────────────

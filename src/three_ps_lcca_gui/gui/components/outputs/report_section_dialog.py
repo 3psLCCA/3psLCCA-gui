@@ -38,7 +38,7 @@ from three_ps_lcca_gui.gui.theme import (
     FW_BOLD, FW_SEMIBOLD, FW_MEDIUM, FW_NORMAL,
     SP4, RADIUS_MD, BTN_LG
 )
-from three_ps_lcca_gui.gui.styles import font as _f, btn_primary, btn_outline
+from three_ps_lcca_gui.gui.styles import font as _f
 from three_ps_lcca_gui.gui._CONFIG import ALLOW_TEX
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -480,14 +480,14 @@ class ReportSectionDialog(QDialog):
         self.btn_cancel = QPushButton("Cancel")
         self.btn_cancel.setFixedWidth(110)
         self.btn_cancel.setMinimumHeight(BTN_LG)
-        self.btn_cancel.setStyleSheet(btn_outline())
+        self.btn_cancel.setProperty("variant", "outline")  # see main.qss
         self.btn_cancel.clicked.connect(self.reject)
         bottom_layout.addWidget(self.btn_cancel)
 
         self.btn_save_as = QPushButton("Generate PDF")
         self.btn_save_as.setFixedWidth(170)
         self.btn_save_as.setMinimumHeight(BTN_LG)
-        self.btn_save_as.setStyleSheet(btn_primary())
+        self.btn_save_as.setProperty("variant", "primary")  # see main.qss
         self.btn_save_as.clicked.connect(self.generate_report_with_path)
         bottom_layout.addWidget(self.btn_save_as)
 
@@ -594,7 +594,7 @@ class ReportSectionDialog(QDialog):
         self._animating = False
         self._dot_timer.stop()
         self._bg_anim.stop()
-        self.btn_save_as.setStyleSheet(btn_primary())
+        self.btn_save_as.setStyleSheet("")  # drop the animation colour; main.qss takes over
         self.lbl_status.setText("")
 
     def _on_pdf_success(self, pdf_path):

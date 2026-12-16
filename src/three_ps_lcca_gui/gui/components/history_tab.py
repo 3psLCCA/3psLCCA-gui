@@ -26,7 +26,7 @@ from three_ps_lcca_gui.gui.theme import (
     RADIUS_SM, RADIUS_MD, RADIUS_LG,
     BTN_SM, BTN_MD, HIST_CARD_H,
     FS_SM, FS_MD, FS_MD, FS_MD,
-    FW_NORMAL, FW_MEDIUM, FW_SEMIBOLD, FW_BOLD,
+    FW_MEDIUM, FW_BOLD,
     FONT_FAMILY,
 )
 
@@ -131,7 +131,6 @@ class _HomeTabBar(QWidget):
         self._current = 0
         self._btns: list[QPushButton] = []
         self._build()
-        theme_manager().theme_changed.connect(self._apply_style)
 
     def _build(self):
         self.setFixedHeight(40)
@@ -146,6 +145,7 @@ class _HomeTabBar(QWidget):
             btn.setCursor(Qt.PointingHandCursor)
             btn.setFixedHeight(40)
             btn.setProperty("tab_idx", i)
+            btn.setObjectName("homeTab")  # look and checked state in main.qss
             btn.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
             btn.clicked.connect(self._on_clicked)
             lay.addWidget(btn)
@@ -153,7 +153,6 @@ class _HomeTabBar(QWidget):
 
         lay.addStretch()
         self._btns[0].setChecked(True)
-        self._apply_style()
 
     def update_history_count(self, count: int):
         self._btns[1].setText(
@@ -164,7 +163,6 @@ class _HomeTabBar(QWidget):
         self._current = idx
         for i, btn in enumerate(self._btns):
             btn.setChecked(i == idx)
-        self._apply_style()
 
     def _on_clicked(self):
         sender = self.sender()
@@ -174,36 +172,7 @@ class _HomeTabBar(QWidget):
         for i, btn in enumerate(self._btns):
             btn.setChecked(i == idx)
         self._current = idx
-        self._apply_style()
         self.tab_changed.emit(idx)
-
-    def _apply_style(self):
-        prim = get_token("primary")
-        active = get_token("text")
-        muted = get_token("text_secondary")
-        for btn in self._btns:
-            is_active = btn.isChecked()
-            border_bottom = prim if is_active else "transparent"
-            text_color = active if is_active else muted
-            weight = FW_SEMIBOLD if is_active else FW_NORMAL
-            btn.setStyleSheet(
-                f"QPushButton {{"
-                f"  background: transparent;"
-                f"  border: none;"
-                f"  border-bottom: 2px solid {border_bottom};"
-                f"  border-radius: 0px;"
-                f"  color: {text_color};"
-                f"  padding: 0 {SP4}px;"
-                f"  font-weight: {weight};"
-                f"  font-family: {FONT_FAMILY};"
-                f"  font-size: {FS_MD}pt;"
-                f"}}"
-                f"QPushButton:hover {{"
-                f"  color: {active};"
-                f"  background: transparent;"
-                f"  border-radius: 0px;"
-                f"}}"
-            )
 
 
 class _HistoryRow(QFrame):
@@ -349,6 +318,7 @@ class _HistoryRow(QFrame):
 
         # Re-run button (28x28 square)
         self._rerun_btn = QPushButton("↗")
+        self._rerun_btn.setObjectName("histRerun")  # see main.qss
         self._rerun_btn.setFixedSize(28, 28)
         self._rerun_btn.setFont(_f(FS_MD, FW_BOLD))
         self._rerun_btn.setCursor(Qt.PointingHandCursor if self._avail_count >= 2 else Qt.ForbiddenCursor)
@@ -359,6 +329,7 @@ class _HistoryRow(QFrame):
 
         # Remove button (28x28 square)
         self._del_btn = QPushButton("✕")
+        self._del_btn.setObjectName("histRemove")  # see main.qss
         self._del_btn.setFixedSize(28, 28)
         self._del_btn.setFont(_f(FS_SM, FW_BOLD))
         self._del_btn.setToolTip("Remove from history")
@@ -414,37 +385,7 @@ class _HistoryRow(QFrame):
             w_col = get_token("warning" if self._n_not_ready > 0 else "danger")
             self._warn_lbl.setStyleSheet(f"color: {w_col}; background: transparent; border: none; padding: 0 2px;")
 
-        # Re-run button styling (borderless)
-        if self._avail_count >= 2:
-            self._rerun_btn.setStyleSheet(
-                f"QPushButton {{"
-                f"  background: transparent;"
-                f"  border: none;"
-                f"  color: {text_color};"
-                f"  padding: 0;"
-                f"}}"
-                f"QPushButton:hover {{ color: {prim}; }}"
-            )
-        else:
-            self._rerun_btn.setStyleSheet(
-                f"QPushButton {{"
-                f"  background: transparent;"
-                f"  border: none;"
-                f"  color: {get_token('text_disabled')};"
-                f"  padding: 0;"
-                f"}}"
-            )
-
-        # Delete button styling (borderless)
-        self._del_btn.setStyleSheet(
-            f"QPushButton {{"
-            f"  background: transparent;"
-            f"  border: none;"
-            f"  color: {sec_color};"
-            f"  padding: 0;"
-            f"}}"
-            f"QPushButton:hover {{ color: {get_token('danger')}; }}"
-        )
+        # ↗ and ✕ buttons: styled in main.qss (#histRerun, #histRemove)
 
         # Star button styling
         if hasattr(self, "_star_btn"):
@@ -488,6 +429,7 @@ class _PaginationBar(QWidget):
         lay.addStretch()
 
         self._prev = QPushButton("‹")
+        self._prev.setObjectName("pagerBtn")  # see main.qss
         self._prev.setFixedSize(self._BTN_SZ, self._BTN_SZ)
         self._prev.setFont(_f(FS_MD))
         self._prev.setCursor(Qt.PointingHandCursor)
@@ -501,6 +443,7 @@ class _PaginationBar(QWidget):
         lay.addWidget(self._pages_widget)
 
         self._next = QPushButton("›")
+        self._next.setObjectName("pagerBtn")
         self._next.setFixedSize(self._BTN_SZ, self._BTN_SZ)
         self._next.setFont(_f(FS_MD))
         self._next.setCursor(Qt.PointingHandCursor)
@@ -540,10 +483,7 @@ class _PaginationBar(QWidget):
             if item.widget():
                 item.widget().deleteLater()
 
-        prim = get_token("primary")
-        base = get_token("base")
-        mid = get_token("surface_mid")
-        muted = get_token("text_secondary")
+        muted = get_token("text_secondary")  # the "…" label
 
         for p in self._visible_pages():
             if p is None:
@@ -558,43 +498,13 @@ class _PaginationBar(QWidget):
                 btn.setFixedSize(self._BTN_SZ, self._BTN_SZ)
                 btn.setFont(_f(FS_SM, FW_MEDIUM))
                 btn.setCursor(Qt.PointingHandCursor)
-                is_active = (p == self._current)
-                if is_active:
-                    btn.setStyleSheet(
-                        f"QPushButton {{"
-                        f"  background: {prim}; color: {base}; border: none;"
-                        f"  border-radius: {RADIUS_SM}px;"
-                        f"}}"
-                    )
-                else:
-                    btn.setStyleSheet(
-                        f"QPushButton {{"
-                        f"  background: transparent;"
-                        f"  border: 1px solid {mid};"
-                        f"  color: {muted};"
-                        f"  border-radius: {RADIUS_SM}px;"
-                        f"}}"
-                        f"QPushButton:hover {{ border-color: {prim}; color: {prim}; }}"
-                    )
+                btn.setObjectName("pagerBtn")  # see main.qss
+                btn.setProperty("active", p == self._current)
                 pg = p
                 btn.clicked.connect(lambda _, pg=pg: self._emit(pg))
                 self._pages_layout.addWidget(btn)
 
     def _refresh_nav_style(self):
-        prim = get_token("primary")
-        mid = get_token("surface_mid")
-        muted = get_token("text_secondary")
-        dis = get_token("text_disabled")
-        nav_ss = (
-            f"QPushButton {{"
-            f"  background: transparent; border: 1px solid {mid};"
-            f"  color: {muted}; border-radius: {RADIUS_SM}px;"
-            f"}}"
-            f"QPushButton:hover {{ border-color: {prim}; color: {prim}; }}"
-            f"QPushButton:disabled {{ color: {dis}; border-color: {mid}; }}"
-        )
-        self._prev.setStyleSheet(nav_ss)
-        self._next.setStyleSheet(nav_ss)
         self._prev.setEnabled(self._current > 1)
         self._next.setEnabled(self._current < self._total)
 

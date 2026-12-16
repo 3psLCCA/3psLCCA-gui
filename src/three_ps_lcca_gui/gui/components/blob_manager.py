@@ -102,10 +102,7 @@ class BlobManagerDialog(QDialog):
         self.delete_btn = QPushButton("Delete")
         self.delete_btn.setFixedHeight(34)
         self.delete_btn.setEnabled(False)
-        self.delete_btn.setStyleSheet(
-            f"QPushButton:enabled {{ color: {get_token('danger')}; border-color: {get_token('danger')}; }}"
-            f"QPushButton:enabled:hover {{ background-color: {get_token('danger')}; color: {get_token('base')}; }}"
-        )
+        self.delete_btn.setProperty("danger", True)  # outline danger look, see main.qss
         self.delete_btn.clicked.connect(self._delete)
         btn_row.addWidget(self.delete_btn)
 

@@ -188,6 +188,7 @@ class CheckpointManagerDialog(QDialog):
         self.delete_btn = QPushButton("Delete")
         self.delete_btn.setFixedHeight(BTN_SM)
         self.delete_btn.setEnabled(False)
+        self.delete_btn.setProperty("danger", True)  # outline danger look, see main.qss
         self.delete_btn.clicked.connect(self._on_delete)
         btn_row.addWidget(self.delete_btn)
 

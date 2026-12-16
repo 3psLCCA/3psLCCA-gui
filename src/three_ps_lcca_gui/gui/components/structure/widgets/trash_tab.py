@@ -35,10 +35,7 @@ class TrashTabWidget(ItemsByTabView):
         )
         header.setStyleSheet(f"color: {get_token('text_secondary')}; margin-bottom: 10px;")
         self.delete_all_btn = QPushButton("Delete All")
-        self.delete_all_btn.setStyleSheet(
-            f"QPushButton {{ background-color: {get_token('danger')}; color: white; }}"
-            f"QPushButton:disabled {{ background-color: {get_token('danger', 'disabled')}; color: white; }}"
-        )
+        self.delete_all_btn.setProperty("danger", True)  # outline danger look, see main.qss
         self.delete_all_btn.clicked.connect(self._delete_all)
         self.header_row.addWidget(header, 1)
         self.header_row.addWidget(self.delete_all_btn)
