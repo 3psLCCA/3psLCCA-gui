@@ -40,6 +40,7 @@ from PySide6.QtGui import QPainter, QColor
 from shiboken6 import isValid
 from three_ps_lcca_gui.gui.assets.themes.table_style import COL_MIN_ROLE
 from three_ps_lcca_gui.gui.theme import BTN_SM, SP2, SP3
+from three_ps_lcca_gui.gui.components.utils.icons import make_icon
 from three_ps_lcca_gui.gui.themes import get_token
 
 
@@ -615,7 +616,7 @@ class TableCard(QFrame):
     def set_menu(self, menu) -> QToolButton:
         """Add a "more actions" button at the end of the heading row; returns it."""
         btn = QToolButton()
-        btn.setText("•••")
+        btn.setIcon(make_icon("more-vert"))
         btn.setToolTip("More actions")
         btn.setCursor(Qt.PointingHandCursor)
         btn.setPopupMode(QToolButton.InstantPopup)

@@ -569,9 +569,6 @@ class ProjectWindow(QMainWindow):
 
         # ── Export submenu ────────────────────────────────────────────────
         self.menuExport = QMenu("Export", self.menuProject)
-        self.menuExport.setStyleSheet(
-            f"QMenu::item:disabled {{ color: {get_token('text_disabled')}; }}"
-        )
 
         self.actionExportInputsJSON = QAction("Export Inputs as JSON", self)
         self.actionExportInputsJSON.setShortcut(QKeySequence("Ctrl+E"))

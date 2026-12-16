@@ -20,7 +20,6 @@ from __future__ import annotations
 from typing import Optional
 
 from three_ps_lcca_gui.gui.themes import get_token
-from three_ps_lcca_gui.gui.theme import SP1, SP2, SP3, SP4
 from ..utils.icons import make_icon
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QFont, QScreen
@@ -219,12 +218,7 @@ class _WPISelector(QWidget):
         # the Adjustment Factors card, as on Machinery
         self._frozen = False
         menu = self.menu = QMenu(self)
-        menu.setStyleSheet(
-            f"QMenu {{ padding: {SP1}px; }}"
-            f"QMenu::item {{ padding: {SP2}px {SP4}px {SP2}px {SP2}px; }}"
-            f"QMenu::icon {{ padding-left: {SP3}px; }}"
-            f"QMenu::separator {{ margin: {SP1}px {SP2}px; }}"
-        )
+        menu.setObjectName("cardMenu")  # look: QMenu#cardMenu in main.qss
         # built-in profiles are read-only: Duplicate makes one you can change
         self._act_duplicate = menu.addAction("Duplicate…")
         self._act_edit = menu.addAction("Edit…")

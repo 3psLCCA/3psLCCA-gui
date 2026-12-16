@@ -18,7 +18,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from three_ps_lcca_gui.gui.theme import RADIUS_SM
 from three_ps_lcca_gui.gui.themes import get_token
 
 # User-provided save table / floppy disk SVG path
@@ -145,29 +144,7 @@ def create_table_context_menu(
     """Builds a standardized theme-styled context menu for exporting widgets."""
     target = target_widget or widget
     menu = QMenu(widget)
-    menu.setStyleSheet(
-        f"""
-        QMenu {{
-            background-color: {get_token('surface')};
-            color: {get_token('text')};
-            border: 1px solid {get_token('surface_mid')};
-            border-radius: {RADIUS_SM}px;
-            padding: 4px;
-        }}
-        QMenu::item {{
-            padding: 6px 20px;
-            border-radius: {RADIUS_SM}px;
-        }}
-        QMenu::item:selected {{
-            background-color: {get_token('surface_mid')};
-        }}
-        QMenu::separator {{
-            height: 1px;
-            background-color: {get_token('surface_mid')};
-            margin: 4px 8px;
-        }}
-        """
-    )
+    menu.setObjectName("tableExportMenu")  # look: QMenu#tableExportMenu in main.qss
 
     icon = make_save_table_icon()
 

@@ -272,12 +272,7 @@ class VehicleCard(TableCard):
         self.count_lbl.setToolTip(specs)
 
         menu = QMenu(self)
-        menu.setStyleSheet(
-            f"QMenu {{ padding: {SP1}px; }}"
-            f"QMenu::item {{ padding: {SP2}px {SP4}px {SP2}px {SP2}px; }}"
-            f"QMenu::icon {{ padding-left: {SP3}px; }}"
-            f"QMenu::separator {{ margin: {SP1}px {SP2}px; }}"
-        )
+        menu.setObjectName("cardMenu")  # look: QMenu#cardMenu in main.qss
         edit_act = menu.addAction(make_icon("edit"), "Edit delivery")
         edit_act.triggered.connect(on_edit)
         menu.addSeparator()

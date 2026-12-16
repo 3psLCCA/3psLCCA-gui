@@ -347,13 +347,7 @@ class StructureManagerWidget(QWidget):
         group = table.card()
 
         menu = QMenu(group)
-        # even spacing: icon, gap, text and separator share the SP2/SP3 grid
-        menu.setStyleSheet(
-            f"QMenu {{ padding: {SP1}px; }}"
-            f"QMenu::item {{ padding: {SP2}px {SP4}px {SP2}px {SP2}px; }}"
-            f"QMenu::icon {{ padding-left: {SP3}px; }}"
-            f"QMenu::separator {{ margin: {SP1}px {SP2}px; }}"
-        )
+        menu.setObjectName("cardMenu")  # look: QMenu#cardMenu in main.qss
         rename_act = menu.addAction("Rename component")
         rename_act.triggered.connect(lambda checked=False, n=name: self.rename_component(n))
         menu.addSeparator()

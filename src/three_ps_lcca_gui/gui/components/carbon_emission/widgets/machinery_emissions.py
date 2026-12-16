@@ -510,13 +510,7 @@ class _DetailedTable(QWidget):
         card = self._card = TableCard(t, "Equipment")
         card.count_rows()
         menu = QMenu(card)
-        # even spacing: icon, gap, text and separator share the SP2/SP3 grid
-        menu.setStyleSheet(
-            f"QMenu {{ padding: {SP1}px; }}"
-            f"QMenu::item {{ padding: {SP2}px {SP4}px {SP2}px {SP2}px; }}"
-            f"QMenu::icon {{ padding-left: {SP3}px; }}"
-            f"QMenu::separator {{ margin: {SP1}px {SP2}px; }}"
-        )
+        menu.setObjectName("cardMenu")  # look: QMenu#cardMenu in main.qss
         defaults_act = menu.addAction("Load defaults")
         defaults_act.triggered.connect(lambda checked=False: self.load_defaults(confirm=True))
         menu.addSeparator()

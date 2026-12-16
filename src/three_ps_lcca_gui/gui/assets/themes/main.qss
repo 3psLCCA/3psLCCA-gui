@@ -749,6 +749,33 @@ QMenu::separator {
     margin: 6px 8px;
 }
 
+/* ••• menu in a table card heading: tighter rows, icon on the sp grid */
+QMenu#cardMenu { padding: $sp1; }
+QMenu#cardMenu::item { padding: $sp2 $sp4 $sp2 $sp2; }
+QMenu#cardMenu::icon { padding-left: $sp3; }
+QMenu#cardMenu::separator { margin: $sp1 $sp2; }
+
+/* right-click Save table menu on output tables and charts */
+QMenu#tableExportMenu {
+    background-color: $surface;
+    color: $text;
+    border: 1px solid $surface_mid;
+    border-radius: $radius-sm;
+    padding: $sp1;
+}
+QMenu#tableExportMenu::item { padding: $pad-menu-item-y $sp5; border-radius: $radius-sm; }
+QMenu#tableExportMenu::item:selected { background-color: $surface_mid; }
+QMenu#tableExportMenu::separator { height: 1px; background-color: $surface_mid; margin: $sp1 $sp2; }
+
+/* Export as menu on the Structure summary; its panel shows the menu's colour */
+QMenu#fmtMenu {
+    background-color: $surface;
+    border: 1px solid $surface_mid;
+    border-radius: $radius-menu;
+    padding: $pad-fmt-menu;
+}
+#fmtPanel { background: transparent; }
+
 /* ── Status bar ─────────────────────────────────────────────────────────── */
 QStatusBar {
     background-color: $window;

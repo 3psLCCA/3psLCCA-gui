@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
-from three_ps_lcca_gui.gui.theme import FS_SECTION, FW_BOLD, SP1, SP2, SP3, SP4
+from three_ps_lcca_gui.gui.theme import FS_SECTION, FW_BOLD, SP1, SP2, SP3
 from three_ps_lcca_gui.gui.styles import font
 
 from ...base_widget import ScrollableForm
@@ -337,11 +337,7 @@ class TrafficEmissions(ScrollableForm):
         card = TableCard(self._emissions_table, "Vehicle Emission Factors")
         # ••• menu in the card heading, as on Machinery
         menu = QMenu(card)
-        menu.setStyleSheet(
-            f"QMenu {{ padding: {SP1}px; }}"
-            f"QMenu::item {{ padding: {SP2}px {SP4}px {SP2}px {SP2}px; }}"
-            f"QMenu::icon {{ padding-left: {SP3}px; }}"
-        )
+        menu.setObjectName("cardMenu")  # look: QMenu#cardMenu in main.qss
         defaults_act = menu.addAction("Load default factors")
         defaults_act.triggered.connect(lambda checked=False: self._on_load_defaults())
         # icons follow the theme, so set them on open

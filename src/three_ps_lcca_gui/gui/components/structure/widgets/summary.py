@@ -268,13 +268,9 @@ class StructureSummaryWidget(ItemsByTabView):
         self._menu = QMenu(self)
         self._menu.setWindowFlags(self._menu.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self._menu.setAttribute(Qt.WA_TranslucentBackground)
-        self._menu.setStyleSheet(
-            f"QMenu {{ background-color: {get_token('surface')}; border: 1px solid {get_token('surface_mid')};"
-            f" border-radius: 10px; padding: 6px; }}"
-        )
+        self._menu.setObjectName("fmtMenu")  # look: QMenu#fmtMenu in main.qss
         panel = QWidget()
         panel.setObjectName("fmtPanel")
-        panel.setStyleSheet("#fmtPanel { background: transparent; }")  # one colour: the menu's
         col = QVBoxLayout(panel)
         col.setContentsMargins(4, 6, 4, 4)
         col.setSpacing(2)
