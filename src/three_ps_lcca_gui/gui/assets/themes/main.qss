@@ -968,6 +968,10 @@ QToolBar#chartToolbar QToolButton:checked {
     background-color: $surface;
     border: 1px solid $surface_mid;
 }
+/* the timeline window (Dev menu) has no card: its toolbar takes the window colour */
+QWidget#timelineWindow QToolBar#chartToolbar {
+    background-color: $window;
+}
 /* hint + toolbar strip under a results chart (Pie, Aggregate, Comparison) */
 QFrame#chartFooter {
     border: none;

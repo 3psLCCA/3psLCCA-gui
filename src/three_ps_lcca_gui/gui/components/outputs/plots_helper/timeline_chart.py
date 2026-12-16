@@ -308,6 +308,7 @@ class TimelineWindow(QWidget):
     def __init__(self, results: dict, all_data: dict, currency: str, project: str, parent=None):
         super().__init__(parent, Qt.Window)
         self.setAttribute(Qt.WA_DeleteOnClose)
+        self.setObjectName("timelineWindow")  # main.qss
         # destroyed is sent before the C++ object is gone: release on the next loop pass
         # (the lambda holds no reference to this window)
         self.destroyed.connect(lambda: QTimer.singleShot(0, TimelineWindow._release))
