@@ -52,7 +52,8 @@ QLineEdit:focus,
 QTextEdit:focus,
 QPlainTextEdit:focus {
     border: 2px solid $primary;
-    padding: 6px 11px;
+    /* the border grows by 1px: padding shrinks by 1px, so the size and text stay put */
+    padding: 5px 9px;
 }
 
 QLineEdit:read-only,
@@ -94,7 +95,8 @@ QDoubleSpinBox:hover {
 QSpinBox:focus,
 QDoubleSpinBox:focus {
     border: 2px solid $primary;
-    padding: 6px 11px;
+    /* the border grows by 1px: padding shrinks by 1px, so the size and text stay put */
+    padding: 5px 9px;
 }
 
 QSpinBox:disabled,
@@ -169,7 +171,8 @@ QComboBox:hover {
 
 QComboBox:focus {
     border: 2px solid $primary;
-    padding: 6px 37px 6px 11px;
+    /* the border grows by 1px: padding shrinks by 1px, so the size and text stay put */
+    padding: 5px 35px 5px 9px;
 }
 
 QComboBox:disabled {
