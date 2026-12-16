@@ -115,6 +115,44 @@ class _TitleBarColorFilter(QObject):
         return super().eventFilter(obj, event)
 
 
+class _FitScreenFilter(QObject):
+    """Keeps every window and dialog inside the screen when it opens: its
+    size and minimum size shrink to fit (any zoom), and it moves on screen."""
+
+    def eventFilter(self, obj, event):
+        if (
+            event.type() == QEvent.Show
+            and not event.spontaneous()
+            and isinstance(obj, QWidget)
+            and obj.isWindow()
+            and obj.windowType() in (Qt.Window, Qt.Dialog)
+            and not obj.windowState() & (Qt.WindowMaximized | Qt.WindowFullScreen)
+        ):
+            self._fit(obj)
+        return super().eventFilter(obj, event)
+
+    @staticmethod
+    def _fit(w):
+        # The screen under the window's centre (safer with two monitors).
+        screen = QApplication.screenAt(w.frameGeometry().center()) or w.screen()
+        avail = screen.availableGeometry()
+        # The real title bar and borders, already known when the window shows.
+        fw = w.frameGeometry().width() - w.width()
+        fh = w.frameGeometry().height() - w.height()
+        max_w = avail.width() - fw
+        max_h = avail.height() - fh
+        mn = w.minimumSize()
+        if mn.width() > max_w or mn.height() > max_h:
+            w.setMinimumSize(min(mn.width(), max_w), min(mn.height(), max_h))
+        if w.width() > max_w or w.height() > max_h:
+            w.resize(min(w.width(), max_w), min(w.height(), max_h))
+        # Pull it back if part of it is off screen (move() places the frame).
+        x = max(avail.x(), min(w.x(), avail.x() + max_w - w.width()))
+        y = max(avail.y(), min(w.y(), avail.y() + max_h - w.height()))
+        if (x, y) != (w.x(), w.y()):
+            w.move(x, y)
+
+
 class _TableHeaderWordWrapFilter(QObject):
     """Installs WordWrapHeaderView on every QTableWidget/QTableView that does not
     already use GroupedHeaderView (which handles word wrap itself)."""
@@ -406,6 +444,7 @@ def _load_app(app, splash):
         ((QEvent.MouseButtonRelease,), SelectTextOnFocus()),
         ((QEvent.Polish,), _TableHeaderWordWrapFilter()),
         ((QEvent.Show,), _TitleBarColorFilter()),
+        ((QEvent.Show,), _FitScreenFilter()),
     ])
     app.installEventFilter(app_filter)
     # Keep it alive after _load_app() returns.
