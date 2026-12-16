@@ -1519,6 +1519,12 @@ class ImportPreviewWindow(QDialog):
                 if not rec.get("_errors") and self._name_exists(rec):
                     rec["_duplicate_name"] = True
 
+        # flagged items and sheets, right above the tabs whose * it explains;
+        # text set in _refresh_summary, shown only when any
+        self._star_note = QLabel()
+        self._star_note.setObjectName("statLabel")
+        root.addWidget(self._star_note)
+
         # ── Tabs - one per sheet ─────────────────────────────────────────────
         self.tabs = QTabWidget()
         root.addWidget(self.tabs, stretch=1)
@@ -1539,22 +1545,18 @@ class ImportPreviewWindow(QDialog):
 
         # ── Summary label ────────────────────────────────────────────────────
         self._summary_lbl = QLabel()
-        root.addWidget(self._summary_lbl)
-
-        # explains the count on sheet tabs; shown only while a tab carries one
-        self._star_note = QLabel("(n) rows with errors or warnings")
-        self._star_note.setObjectName("statLabel")
-        root.addWidget(self._star_note)
 
         # ── Buttons ──────────────────────────────────────────────────────────
+        # the totals and the import button share one line
         btn_row = QHBoxLayout()
 
-        self._import_valid_btn = QPushButton("Import Rows")
+        self._import_valid_btn = QPushButton("Import Items")
         self._import_valid_btn.setToolTip(
-            "Import selected rows - error rows are always skipped, warnings are included"
+            "Import selected items - items with errors are always skipped, warnings are included"
         )
         self._import_valid_btn.clicked.connect(self._on_import_valid)
 
+        btn_row.addWidget(self._summary_lbl)
         btn_row.addStretch()
         btn_row.addWidget(self._import_valid_btn)
         root.addLayout(btn_row)
@@ -1605,7 +1607,9 @@ class ImportPreviewWindow(QDialog):
             return name
         flagged = sum(1 for r in rows if r.get("_errors") or _is_warning(r))
         if flagged:
-            return f"{name} ({flagged})"  # the count is explained under the totals
+            # * marks a sheet that has errors (not only warnings)
+            star = "*" if any(r.get("_errors") for r in rows) else ""
+            return f"{name} ({flagged}{star})"  # the count is explained under the totals
         return name
 
     def _refresh_summary(self):
@@ -1625,16 +1629,26 @@ class ImportPreviewWindow(QDialog):
         )
 
         # Tab labels follow the rows, so fixing a row by editing updates them
-        starred = False
+        flagged_rows = flagged_sheets = 0
+        has_errors = False
         for sheet_name, widget in self._sheet_tables.items():
-            label = self._tab_label(sheet_name, self._parsed[sheet_name])
-            starred |= label != sheet_name.removeprefix("CAT#")
-            self.tabs.setTabText(self.tabs.indexOf(widget), label)
-        self._star_note.setVisible(starred)
+            rows = self._parsed[sheet_name]
+            self.tabs.setTabText(self.tabs.indexOf(widget), self._tab_label(sheet_name, rows))
+            n = sum(1 for r in rows if r.get("_errors") or _is_warning(r))
+            flagged_rows += n
+            flagged_sheets += n > 0
+            has_errors |= any(r.get("_errors") for r in rows)  # a tab shows *
+        self._star_note.setText(
+            f"{flagged_rows} item{'s' if flagged_rows != 1 else ''} in "
+            f"{flagged_sheets} sheet{'s' if flagged_sheets != 1 else ''} "
+            f"{'are' if flagged_rows != 1 else 'is'} with errors or warnings"
+            + (". Sheets marked * have errors." if has_errors else "")
+        )
+        self._star_note.setVisible(flagged_rows > 0)
 
         # Update import button label
         if hasattr(self, "_import_valid_btn"):
-            self._import_valid_btn.setText(f"Import {sel} Row{'s' if sel != 1 else ''}")
+            self._import_valid_btn.setText(f"Import {sel} Item{'s' if sel != 1 else ''}")
             self._import_valid_btn.setEnabled(sel > 0)
 
         # Update top-level select-all checkbox
@@ -1725,7 +1739,7 @@ class ImportPreviewWindow(QDialog):
     def _show_import_result(self, imported: int, skipped: int, failures: list[str]):
         if not failures:
             QMessageBox.information(
-                self, "Import Complete", f"{imported} row(s) imported."
+                self, "Import Complete", f"{imported} item(s) imported."
             )
             return
 
@@ -1744,7 +1758,7 @@ class ImportPreviewWindow(QDialog):
         layout.setSpacing(10)
 
         summary = QLabel(
-            f"<b>{imported}</b> row(s) imported.  " f"<b>{skipped}</b> row(s) skipped:"
+            f"<b>{imported}</b> item(s) imported.  " f"<b>{skipped}</b> item(s) skipped:"
         )
         layout.addWidget(summary)
 

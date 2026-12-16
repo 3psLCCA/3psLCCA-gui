@@ -95,7 +95,7 @@ def frac(lbl):
 
 
 def button_n(w):
-    m = re.fullmatch(r"Import (\d+) Rows?", w._import_valid_btn.text())
+    m = re.fullmatch(r"Import (\d+) Items?", w._import_valid_btn.text())
     assert m, w._import_valid_btn.text()
     return int(m.group(1))
 
@@ -803,12 +803,12 @@ class TestInitialState:
 
     def test_initial_button(self, make):
         w = make(std_sheets())
-        assert w._import_valid_btn.text() == "Import 5 Rows"
+        assert w._import_valid_btn.text() == "Import 5 Items"
         assert w._import_valid_btn.isEnabled()
 
     def test_tabs(self, make):
         w = make(std_sheets())
-        assert all_tabs(w) == ["Foundation (2)", "Misc"]
+        assert all_tabs(w) == ["Foundation (2*)", "Misc"]
 
     def test_metadata_tab_present_when_passed(self, make):
         w = make(std_sheets(), metadata=[{"key": "Source", "value": "SOR"}])
@@ -840,15 +840,15 @@ class TestInitialState:
 
     def test_all_error_rows(self, make):
         w = make({FOUND: [H, good(1, "", ), good(2, "B", unit="")]})
-        assert w._import_valid_btn.text() == "Import 0 Rows"
+        assert w._import_valid_btn.text() == "Import 0 Items"
         assert not w._import_valid_btn.isEnabled()
         assert w._select_all_count_lbl.text() == "(0 / 0)"
         assert w._collect() == {} or all(not c for c in w._collect().values())
-        assert tab_text(w, FOUND) == "Foundation (2)"
+        assert tab_text(w, FOUND) == "Foundation (2*)"
 
     def test_single_row_button_singular(self, make):
         w = make({FOUND: [H, good(1, "Solo")]})
-        assert w._import_valid_btn.text() == "Import 1 Row"
+        assert w._import_valid_btn.text() == "Import 1 Item"
 
     def test_unicode_and_long_names_shown(self, make):
         long = "Ω" * 1000
@@ -883,7 +883,7 @@ class TestWarningsAndTabs:
         w = make({FOUND: [H + ["CID#Bogus"], good(1, "", ) + ["x"], good(2, "B") + ["y"]]})
         f = footer(w)
         assert f["Errors"] == 1 and f["Warnings"] == 1
-        assert tab_text(w, FOUND) == "Foundation (2)"  # the count covers both
+        assert tab_text(w, FOUND) == "Foundation (2*)"  # the count covers both
 
     def test_formula_row_errors_and_warnings(self, make):
         w = make({FOUND: [H, ["1", "A", "1", "m", "=5*2", "Exc"], good(2, "B")]})
@@ -1023,7 +1023,7 @@ class TestExisting:
                  existing={"str_foundation": {"Excavation": [item("Backfilling")]}})
         f = footer(w)
         assert f["Errors"] == 1 and f["Warnings"] == 0
-        assert tab_text(w, FOUND) == "Foundation (1)"
+        assert tab_text(w, FOUND) == "Foundation (1*)"
 
 
 class TestSelection:
@@ -1038,7 +1038,7 @@ class TestSelection:
         qapp.processEvents()
         assert assert_consistent(w) == (0, 5)
         assert w._select_all_chk.checkState() == Qt.Unchecked
-        assert w._import_valid_btn.text() == "Import 0 Rows"
+        assert w._import_valid_btn.text() == "Import 0 Items"
         assert not w._import_valid_btn.isEnabled()
         w._on_select_all_clicked()
         qapp.processEvents()
@@ -1063,7 +1063,7 @@ class TestSelection:
         assert block(w, FOUND, "Excavation")._count_lbl.text() == "·  1 / 2 selected"
         assert block(w, FOUND, "Excavation")._chk.checkState() == Qt.PartiallyChecked
         assert w._select_all_chk.checkState() == Qt.PartiallyChecked
-        assert w._import_valid_btn.text() == "Import 4 Rows"
+        assert w._import_valid_btn.text() == "Import 4 Items"
         assert footer(w)["Selected"] == 4
         assert_consistent(w)
 
@@ -1096,7 +1096,7 @@ class TestSelection:
                     tick(qapp, blk._tbl, r, False)
         assert assert_consistent(w) == (0, 5)
         assert w._select_all_chk.checkState() == Qt.Unchecked
-        assert w._import_valid_btn.text() == "Import 0 Rows"
+        assert w._import_valid_btn.text() == "Import 0 Items"
         assert not w._import_valid_btn.isEnabled()
         assert flat_collected(w) == []
 
@@ -1105,7 +1105,7 @@ class TestSelection:
         w._on_select_all_clicked()
         qapp.processEvents()
         tick(qapp, block(w, "CAT#Misc", "Finish")._tbl, 1)
-        assert w._import_valid_btn.text() == "Import 1 Row"
+        assert w._import_valid_btn.text() == "Import 1 Item"
         assert flat_collected(w) == ["Primer"]
         assert_consistent(w)
 
@@ -1147,8 +1147,8 @@ class TestLiveEdits:
         assert not is_ticked(t, 0) and not is_tickable(t, 0)
         f = footer(w)
         assert f["Errors"] == 3 and f["Valid"] == 4 and f["Selected"] == 4
-        assert tab_text(w, FOUND) == "Foundation (3)"
-        assert w._import_valid_btn.text() == "Import 4 Rows"
+        assert tab_text(w, FOUND) == "Foundation (3*)"
+        assert w._import_valid_btn.text() == "Import 4 Items"
         assert "Backfilling" not in flat_collected(w)
         assert t.item(0, ISSUES).text().strip()
         assert_consistent(w)
@@ -1161,7 +1161,7 @@ class TestLiveEdits:
         edit(qapp, t, 0, col, val)
         assert footer(w)["Errors"] == 1
         assert not is_tickable(t, 0)
-        assert tab_text(w, FOUND) == "Foundation (1)"
+        assert tab_text(w, FOUND) == "Foundation (1*)"
         assert flat_collected(w) == ["B"]
         assert_consistent(w)
 
@@ -1171,7 +1171,7 @@ class TestLiveEdits:
         edit(qapp, t, 2, RATE, "250")
         assert is_tickable(t, 2)
         assert footer(w)["Errors"] == 1
-        assert tab_text(w, FOUND) == "Foundation (1)"
+        assert tab_text(w, FOUND) == "Foundation (1*)"
         p = block(w, FOUND, "Pile")._tbl
         edit(qapp, p, 1, QTY, "3")
         assert footer(w)["Errors"] == 0 and footer(w)["Valid"] == 7
@@ -1192,8 +1192,8 @@ class TestLiveEdits:
         t = block(w, FOUND, "Excavation")._tbl
         for _ in range(3):
             edit(qapp, t, 0, UNIT, "")
-            assert tab_text(w, FOUND) == "Foundation (1)"
-            assert w._import_valid_btn.text() == "Import 0 Rows"
+            assert tab_text(w, FOUND) == "Foundation (1*)"
+            assert w._import_valid_btn.text() == "Import 0 Items"
             assert not w._import_valid_btn.isEnabled()
             edit(qapp, t, 0, UNIT, "kg")
             assert tab_text(w, FOUND) == "Foundation"
@@ -1242,8 +1242,8 @@ class TestLiveEdits:
         w = make(std_sheets())
         t = block(w, "CAT#Misc", "Finish")._tbl
         edit(qapp, t, 0, RATE, "bad")
-        assert tab_text(w, "CAT#Misc") == "Misc (1)"
-        assert tab_text(w, FOUND) == "Foundation (2)"
+        assert tab_text(w, "CAT#Misc") == "Misc (1*)"
+        assert tab_text(w, FOUND) == "Foundation (2*)"
         assert footer(w)["Errors"] == 3
         assert_consistent(w)
 

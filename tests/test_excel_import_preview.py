@@ -118,15 +118,15 @@ def test_counts_once_rows_are_filled(preview):
 
 def test_import_button_follows_selection(preview, qapp):
     btn = preview._import_valid_btn
-    assert btn.text() == "Import 2 Rows" and btn.isEnabled()
+    assert btn.text() == "Import 2 Items" and btn.isEnabled()
 
     preview._on_select_all_clicked()  # 2 of 3 ticked -> ticks all
     qapp.processEvents()
-    assert btn.text() == "Import 3 Rows"
+    assert btn.text() == "Import 3 Items"
 
     preview._on_select_all_clicked()  # all ticked -> unticks all
     qapp.processEvents()
-    assert btn.text() == "Import 0 Rows" and not btn.isEnabled()
+    assert btn.text() == "Import 0 Items" and not btn.isEnabled()
 
 
 def test_error_rows_cannot_be_ticked(preview):
@@ -138,7 +138,7 @@ def test_error_rows_cannot_be_ticked(preview):
 def test_existing_rows_count_as_warnings(preview):
     # the existing "Backfilling" row is tinted as a warning, so it is counted
     assert "Warnings: 1" in _text(preview._summary_lbl)
-    assert "(3)" in preview.tabs.tabText(0)  # 2 error rows + 1 warning row
+    assert "(3*)" in preview.tabs.tabText(0)  # 2 error rows + 1 warning row
 
 
 def _status(tbl, row):

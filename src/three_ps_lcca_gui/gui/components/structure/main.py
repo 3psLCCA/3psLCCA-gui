@@ -607,7 +607,7 @@ class StructureTabView(QWidget):
                 msg = f"{total} item(s) exported to the Bill of Quantities."
             else:
                 total, sheets = export_all_chunks(self.controller.engine, path, fmt)
-                msg = f"{total} row(s) exported across {len(sheets)} sheet(s)."
+                msg = f"{total} item(s) exported across {len(sheets)} sheet(s)."
             self._set_exporting(False)
             QMessageBox.information(
                 self, "Export Complete", f"{msg}\n\nFile saved to:\n{path}"
