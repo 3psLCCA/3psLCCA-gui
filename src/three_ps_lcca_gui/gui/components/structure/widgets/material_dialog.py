@@ -174,7 +174,6 @@ class CustomUnitDialog(QDialog):
         self._existing_symbols = {s.lower() for s in (existing_symbols or [])}
 
         self.setWindowTitle("Add Custom Unit")
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowContextHelpButtonHint)
         self.setMinimumWidth(420)
         self.setMaximumWidth(520)
 
@@ -270,15 +269,14 @@ class CustomUnitDialog(QDialog):
         # ── Buttons ───────────────────────────────────────────────────────────
         btn_row = QHBoxLayout()
         self._add_btn = QPushButton("Add Unit")
-        self._add_btn.setStyleSheet("font-weight: bold; padding: 6px 20px;")
         self._add_btn.setMinimumHeight(32)
         self._add_btn.clicked.connect(self._validate_and_accept)
         cancel_btn = QPushButton("Cancel")
         cancel_btn.setMinimumHeight(32)
         cancel_btn.clicked.connect(self.reject)
+        btn_row.addStretch()  # buttons on the right, like the QDialogButtonBox dialogs
         btn_row.addWidget(self._add_btn)
         btn_row.addWidget(cancel_btn)
-        btn_row.addStretch()
         layout.addLayout(btn_row)
 
         # ── Wire signals ──────────────────────────────────────────────────────
@@ -1467,31 +1465,8 @@ class MaterialDialog(QDialog):
                 self._active_completer.setCaseSensitivity(Qt.CaseInsensitive)
                 self._active_completer.setMaxVisibleItems(10)
 
-                popup = self._active_completer.popup()
-                popup.setStyleSheet(
-                    f"QListView {{"
-                    f"  background: {get_token('base')};"
-                    f"  border: 1px solid {get_token('surface_mid')};"
-                    f"  border-radius: 8px;"
-                    f"  padding: 4px 0;"
-                    f"  outline: none;"
-                    f"}}"
-                    f"QListView::item {{"
-                    f"  padding: 6px 12px;"
-                    f"  color: {get_token('text')};"
-                    f"  border: none;"
-                    f"  border-radius: 4px;"
-                    f"  margin: 1px 6px;"
-                    f"  min-height: 22px;"
-                    f"}}"
-                    f"QListView::item:hover {{"
-                    f"  background: {get_token('surface')};"
-                    f"}}"
-                    f"QListView::item:selected {{"
-                    f"  background: {get_token('surface_pressed')};"
-                    f"  color: {get_token('text')};"
-                    f"}}"
-                )
+                # styled in main.qss with the combo box drop-down list
+                self._active_completer.popup().setObjectName("suggestPopup")
 
                 self._active_completer.activated.connect(self._on_suggestion_selected)
                 self.name_in.setCompleter(self._active_completer)
