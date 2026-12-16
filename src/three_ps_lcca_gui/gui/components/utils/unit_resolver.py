@@ -186,6 +186,13 @@ def get_unit_info(
 # CF suggestion - mirrors MaterialDialog._update_cf
 # ---------------------------------------------------------------------------
 
+def has_co2_label(text: str) -> bool:
+    """True when *text* names CO₂ with any prefix (kgCO₂e, tCO2e, gCO2, CO₂;
+    any case, ₂ or 2), e.g. a full emission unit where only the 'per' unit
+    was expected."""
+    return "co2" in (text or "").lower().replace("₂", "2")  # co2e too
+
+
 def suggest_cf(
     mat_code: str,
     denom_code: str,

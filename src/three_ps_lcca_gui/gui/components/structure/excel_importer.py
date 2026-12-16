@@ -78,13 +78,14 @@ from ..utils.unit_resolver import (
     get_known_units as _gku,
 )
 from ..utils.unit_resolver import get_known_units as _gku
-from ..utils.unit_resolver import get_unit_info, suggest_cf
+from ..utils.unit_resolver import get_unit_info, has_co2_label, suggest_cf
 from ..utils.table_widgets import TableCard, fit_to_contents
 from three_ps_lcca_gui.gui.assets.themes.column_style import apply_column_style
 from PySide6.QtWidgets import QPlainTextEdit
 import traceback
 import json
 import re
+import textwrap
 import datetime as _dt
 
 # ---------------------------------------------------------------------------
@@ -447,6 +448,13 @@ def verify_schema(parsed: dict[str, list[dict]]) -> dict[str, list[dict]]:
             # what it asks to continue with is a warning
             ef_str = record.get("carbon_emission", "")
             den = record.get("carbon_emission_units_den", "")
+            # the top unit is always kgCO₂e, so the cell is only the "per" unit
+            # (kg): "tCO2e/kg" is saved as "kgCO₂e/tCO2e/kg"; a warning that
+            # shows this, so the user can still import it
+            if has_co2_label(den):
+                warns.append(
+                    f"Carbon unit saved as 'kgCO₂e/{den.strip()}'"
+                )
             # as the dialog does: a blank conversion factor is 1 only when
             # the material and carbon units are the same
             if ef_str and den and not record.get("conversion_factor") \
@@ -727,7 +735,13 @@ def _short_issue(msg: str) -> str:
     for start, text in _SHORT_WARNINGS:
         if msg.startswith(start):
             return text
-    return msg[:30]
+    if msg.startswith("Carbon unit saved as"):  # the saved unit is the point
+        msg = "Saved as" + msg[len("Carbon unit saved as"):]
+    # no short label: break at words, two lines at most, "…" when cut
+    lines = textwrap.wrap(msg, 30) or [""]
+    if len(lines) > 2:
+        lines = [lines[0], textwrap.shorten(" ".join(lines[1:]), 30, placeholder="…")]
+    return "\n".join(lines)
 
 
 def _status(record: dict) -> tuple[str, str]:
@@ -763,7 +777,8 @@ class _StatusPillDelegate(QStyledItemDelegate):
             return
         fg, bg = colors
         fm = opt.fontMetrics
-        pill = QRect(0, 0, fm.horizontalAdvance(text) + 2 * SP2, fm.height() + SP1)
+        text_rect = fm.boundingRect(QRect(), Qt.AlignCenter, text)  # one or two lines
+        pill = QRect(0, 0, text_rect.width() + 2 * SP2, text_rect.height() + SP1)
         pill.moveCenter(opt.rect.center())
         pill.moveLeft(opt.rect.left() + SP2)  # the cell's left padding
         radius = pill.height() / 2

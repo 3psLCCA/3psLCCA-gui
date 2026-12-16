@@ -328,7 +328,7 @@ class _Controller(QObject):
                     bar.setValue(bar.value() - d.x() // 2 if d.y() == 0 else bar.value() - d.y() // 2)
                     ev.accept()
                     return True
-        except RuntimeError:            # the table is being destroyed
+        except (RuntimeError, AttributeError):  # the table is being destroyed
             pass
         return False
 
