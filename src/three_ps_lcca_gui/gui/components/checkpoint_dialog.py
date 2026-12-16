@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QLabel, QLineEdit, QTextEdit, QPushButton,
     QDialogButtonBox,
     QTableWidget, QTableWidgetItem, QHeaderView,
-    QMessageBox, QAbstractItemView,
+    QMessageBox, QAbstractItemView, QComboBox,
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
@@ -129,10 +129,20 @@ class CheckpointManagerDialog(QDialog):
         layout.setSpacing(10)
         layout.setContentsMargins(24, 24, 24, 24)
 
-        # Header
+        # Header, with the filter on the right: the user's own checkpoints by default
+        header_row = QHBoxLayout()
         header = QLabel("Checkpoint Manager")
         header.setFont(_f(FS_MD, FW_SEMIBOLD))
-        layout.addWidget(header)
+        header_row.addWidget(header)
+        header_row.addStretch()
+        header_row.addWidget(QLabel("Show:"))
+        self.filter_cb = QComboBox()
+        for text, cp_type in (("User saved", "manual"), ("Auto", "auto"),
+                              ("Exports", "export"), ("All", None)):
+            self.filter_cb.addItem(text, cp_type)
+        self.filter_cb.currentIndexChanged.connect(self._populate_table)
+        header_row.addWidget(self.filter_cb)
+        layout.addLayout(header_row)
 
         desc = QLabel(
             "Select a checkpoint to restore or delete it. "
@@ -147,12 +157,11 @@ class CheckpointManagerDialog(QDialog):
 
         # Table
         self.table = QTableWidget()
-        self.table.setColumnCount(4)
-        self.table.setHorizontalHeaderLabels(["Label", "Date & Time", "Notes", "File"])
+        self.table.setColumnCount(3)
+        self.table.setHorizontalHeaderLabels(["Label", "Date & Time", "Notes"])
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
-        self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeToContents)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -194,8 +203,13 @@ class CheckpointManagerDialog(QDialog):
         self._populate_table()
 
     def _populate_table(self):
-        checkpoints = self.controller.list_checkpoints()
+        cp_type = self.filter_cb.currentData()
+        checkpoints = [cp for cp in self.controller.list_checkpoints()
+                       if cp_type is None or cp["type"] == cp_type]
         self._checkpoints = checkpoints
+        self.table.clearSpans()
+        self.table.clearSelection()  # the rows change: nothing stays selected
+        self.table.setCurrentCell(-1, -1)
         self.table.setRowCount(len(checkpoints))
 
         for row, cp in enumerate(checkpoints):
@@ -218,23 +232,20 @@ class CheckpointManagerDialog(QDialog):
             notes_item = QTableWidgetItem(cp.get("notes", ""))
             notes_item.setFlags(_ro)
 
-            file_item = QTableWidgetItem(cp.get("filename", ""))
-            file_item.setFlags(_ro)
-
             self.table.setItem(row, 0, label_item)
             self.table.setItem(row, 1, date_item)
             self.table.setItem(row, 2, notes_item)
-            self.table.setItem(row, 3, file_item)
 
         if not checkpoints:
             self.table.setRowCount(1)
             empty_item = QTableWidgetItem(
                 "No checkpoints yet. Use '+ New Checkpoint' to create one."
+                if cp_type in ("manual", None) else "No checkpoints of this type."
             )
             empty_item.setForeground(QColor(get_token("text_disabled")))
             empty_item.setFlags(Qt.ItemIsEnabled)
             self.table.setItem(0, 0, empty_item)
-            self.table.setSpan(0, 0, 1, 4)
+            self.table.setSpan(0, 0, 1, 3)
 
     def _on_selection_changed(self):
         has = bool(self.table.selectedItems()) and bool(self._checkpoints)
@@ -258,7 +269,7 @@ class CheckpointManagerDialog(QDialog):
             return
         result = QMessageBox.warning(
             self, "Confirm Restore",
-            f"Restore '{cp['label']}' from {cp['date']}?\n\nAll current data will be replaced, and the results will be cleared. Unsaved changes will be lost.",
+            f"Restore '{cp['label']}' from {cp['date']}?\n\nAll current data will be replaced, and the results will be cleared.",
             QMessageBox.Ok | QMessageBox.Cancel,
             QMessageBox.Cancel,
         )

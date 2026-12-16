@@ -2061,10 +2061,19 @@ class HomePage(QWidget):
                 engine, status = SafeChunkEngine.new(
                     project_id=project_id, display_name=final_display_name)
                 if engine:
-                    shutil.copy2(path, engine.checkpoint_manual /
-                                 os.path.basename(path))
-                    engine.restore_checkpoint(os.path.basename(path))
-                    engine.detach()
+                    copy = engine.checkpoint_manual / os.path.basename(path)
+                    try:
+                        shutil.copy2(path, copy)
+                        restored = engine.restore_checkpoint(copy.name)
+                    except OSError:
+                        restored = False
+                    if restored:
+                        copy.unlink()  # only needed to restore from
+                        engine.detach()
+                    else:
+                        engine.delete_project(confirmed=True)  # made just now and empty: leave nothing behind
+                        QMessageBox.warning(
+                            self, "Load Failed", f"Could not load the project from:\n{path}")
                     self.manager.refresh_all_home_screens()
                 else:
                     QMessageBox.warning(self, "Load Failed", status)

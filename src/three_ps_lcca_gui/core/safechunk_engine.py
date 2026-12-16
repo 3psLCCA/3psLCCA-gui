@@ -39,8 +39,10 @@ EBAK_EXT = ".lcca.ebak"
 BLOB_EXT = ".blob"
 MAGIC = b"\x4c\x43\x43\x41"  # LCCA in hex
 ENGINE_VER = "3.1.0"
-MANUAL_CHECKPOINT_RETENTION = 10
+MANUAL_CHECKPOINT_RETENTION = None  # made by the user: never deleted automatically
 AUTO_CHECKPOINT_RETENTION = 5
+EXPORT_CHECKPOINT_RETENTION = 2
+EXPORT_LABEL = "export"  # an export is a manual-folder checkpoint with this label and blobs
 MIN_ROTATE_AGE = 0.0  # seconds an ebak must age before being replaced; 0 = rotate on every save (set to 30.0 for production)
 
 
@@ -1298,16 +1300,20 @@ class SafeChunkEngine:
             return True  # if anything fails, create checkpoint to be safe
 
     def _create_auto_checkpoint(
-        self, label: str = "auto_close", notes: str = "Automatic checkpoint on clean close."
+        self, label: str = "auto_close", notes: str = "Automatic checkpoint on clean close.",
+        keep: str | None = None, include_blobs: bool = False,
     ) -> str | None:
         """Creates an auto checkpoint in checkpoints/auto/.
-        Never includes blobs - must stay fast for clean close."""
+        No blobs by default - must stay fast for clean close.
+        keep: a checkpoint retention must not delete (the one about to be restored).
+        include_blobs: before restoring one with blobs, which replaces them all."""
         return self._write_checkpoint(
             folder=self.checkpoint_auto,
             label=label,
             notes=notes,
             retention=AUTO_CHECKPOINT_RETENTION,
-            include_blobs=False,
+            include_blobs=include_blobs,
+            keep=keep,
         )
 
     @requires_active
@@ -1316,7 +1322,8 @@ class SafeChunkEngine:
     ) -> str | None:
         """
         Creates a manual checkpoint in checkpoints/manual/.
-        Keeps last MANUAL_CHECKPOINT_RETENTION checkpoints.
+        The user's own are all kept; an export (label EXPORT_LABEL, with blobs)
+        keeps only the last EXPORT_CHECKPOINT_RETENTION exports.
 
         include_blobs=False (default): chunks only - fast, small ZIP.
         include_blobs=True: chunks + blobs - full snapshot, can be large.
@@ -1324,21 +1331,37 @@ class SafeChunkEngine:
           Blob hashes are always recorded in checkpoint_meta.json regardless,
           so mismatches can be detected even when blobs are not included.
         """
+        export = label == EXPORT_LABEL and include_blobs
         return self._write_checkpoint(
             folder=self.checkpoint_manual,
             label=label,
             notes=notes,
-            retention=MANUAL_CHECKPOINT_RETENTION,
+            retention=EXPORT_CHECKPOINT_RETENTION if export else MANUAL_CHECKPOINT_RETENTION,
             include_blobs=include_blobs,
         )
+
+    def _checkpoint_type(self, zp: Path, meta: dict | None = None) -> str:
+        """auto, manual or export. Older exports say "manual" in their meta: tell
+        them by label and blobs (a checkpoint the user saves never has blobs)."""
+        if zp.parent == self.checkpoint_auto:
+            return "auto"
+        if meta is None:
+            try:
+                with zipfile.ZipFile(zp, "r") as zf:
+                    meta = json.loads(zf.read("checkpoint_meta.json").decode("utf-8"))
+            except Exception:
+                meta = {}
+        export = meta.get("label") == EXPORT_LABEL and meta.get("includes_blobs")
+        return "export" if export else "manual"
 
     def _write_checkpoint(
         self,
         folder: Path,
         label: str,
         notes: str,
-        retention: int,
+        retention: int | None,
         include_blobs: bool = False,
+        keep: str | None = None,
     ) -> str | None:
         """
         Core checkpoint writer.
@@ -1366,6 +1389,8 @@ class SafeChunkEngine:
         )
         zip_name = f"cp_{clean_label}_{timestamp}.3ps"
         zip_path = folder / zip_name
+        cp_type = self._checkpoint_type(
+            zip_path, {"label": label, "includes_blobs": include_blobs})
 
         # Snapshot blob hashes at checkpoint time (always, regardless of include_blobs)
         blob_manifest = self._load_blob_manifest()
@@ -1414,9 +1439,7 @@ class SafeChunkEngine:
                             "engine_ver": self.VERSION,
                             "app_ver": self.app_version,
                             "readable": self.readable,
-                            "type": (
-                                "auto" if folder == self.checkpoint_auto else "manual"
-                            ),
+                            "type": cp_type,
                             "includes_blobs": include_blobs,
                             "blob_hashes": blob_hashes,  # always recorded
                         },
@@ -1428,9 +1451,13 @@ class SafeChunkEngine:
             sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
             (folder / f"{zip_name}.sha256").write_text(sha)
 
-            # Enforce retention for this folder only
-            zips = sorted(folder.glob("cp_*.3ps"), key=os.path.getmtime)
-            while len(zips) > retention:
+            # Retention: only checkpoints of the same type count (an export never
+            # deletes one the user made), and never `keep`. None: keep them all.
+            zips = [] if retention is None else [
+                z for z in sorted(folder.glob("cp_*.3ps"), key=os.path.getmtime)
+                if z.name != keep and self._checkpoint_type(z) == cp_type
+            ]
+            while retention is not None and len(zips) > retention:
                 oldest = zips.pop(0)
                 oldest.unlink()
                 sha_file = folder / f"{oldest.name}.sha256"
@@ -1606,12 +1633,7 @@ class SafeChunkEngine:
         Unverified checkpoints include a warning message.
         """
         results = []
-        sources = [
-            (self.checkpoint_manual, "manual"),
-            (self.checkpoint_auto, "auto"),
-        ]
-
-        for folder, cp_type in sources:
+        for folder in (self.checkpoint_manual, self.checkpoint_auto):
             for zp in folder.glob("cp_*.3ps"):
                 try:
                     verified = self.verify_checkpoint(zp.name)
@@ -1627,7 +1649,7 @@ class SafeChunkEngine:
                     results.append(
                         {
                             "filename": zp.name,
-                            "type": cp_type,
+                            "type": self._checkpoint_type(zp, meta),
                             "label": meta.get("label", ""),
                             "date": meta.get("timestamp", ""),
                             "notes": meta.get("notes", ""),
@@ -1783,6 +1805,8 @@ class SafeChunkEngine:
         """
         Rolls back a chunk to a specific copy (by file path).
         source_path must be one of the paths returned by get_rollback_options().
+        A swap, so rolling back again undoes it: the current version becomes the
+        previous save (ebak), the chosen copy becomes current (lcca, mirrored to bak).
         """
         src = Path(source_path)
         lcca = self.chunks_path / f"{chunk_name}{LCCA_EXT}"
@@ -1792,13 +1816,34 @@ class SafeChunkEngine:
             return False
 
         try:
-            _decode(src.read_bytes())  # verify source is decodable
-            shutil.copy2(src, lcca)
-            # Clear staged data for this chunk so next read gets rolled-back version
+            # All under the write lock, as a commit writes: an autosave can't write
+            # this chunk mid-swap, and its pending edit is dropped first, so the
+            # commit loop skips it instead of overwriting the rollback afterwards
             with self._write_lock:
+                # Clear staged data for this chunk so next read gets rolled-back version
                 self._staged_data.pop(chunk_name, None)
                 # ...and from the WAL, or a crash replay would undo the rollback
                 self._wal_remove(chunk_name)
+                data = src.read_bytes()  # read first: the swap may overwrite src (ebak)
+                _decode(data)  # verify source is decodable
+                current = lcca.read_bytes() if lcca.exists() else None
+                if data != current:  # the same as current (e.g. its bak mirror): nothing to swap
+                    bak = self.chunks_bak_path / f"{chunk_name}{BAK_EXT}"
+                    ebak = self.chunks_bak_path / f"{chunk_name}{EBAK_EXT}"
+                    if current is not None:
+                        try:
+                            _decode(current)  # never keep a corrupt file as the previous save
+                            shutil.copy2(lcca, ebak)
+                        except Exception:
+                            pass
+                    tmp = lcca.with_suffix(".tmp")
+                    with open(tmp, "wb") as f:
+                        f.write(data)
+                        f.flush()
+                        os.fsync(f.fileno())
+                    tmp.replace(lcca)
+                    bak.write_bytes(data)
+                    self._session_dirty = True
             self._log(f"Rolled back {chunk_name} from {src.name}.")
             return True
         except Exception as e:

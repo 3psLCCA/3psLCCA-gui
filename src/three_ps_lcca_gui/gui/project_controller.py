@@ -1,3 +1,5 @@
+import zipfile
+
 from PySide6.QtCore import QObject, Signal, QTimer
 from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
 
@@ -122,18 +124,23 @@ class ProjectController(QObject):
     def load_checkpoint(self, zip_name: str) -> bool:
         """Restores project from a checkpoint ZIP."""
         if self.engine and self.engine.is_active():
-            if self.engine._resolve_checkpoint_path(zip_name) is None:
+            path = self.engine._resolve_checkpoint_path(zip_name)
+            if path is None:
                 return False  # no such checkpoint: don't save one before failing
+            # a checkpoint with blobs replaces them all on restore: keep the current ones too
+            try:
+                with zipfile.ZipFile(path) as zf:
+                    has_blobs = any(n.startswith("blobs/") for n in zf.namelist())
+            except (zipfile.BadZipFile, OSError):
+                return False  # damaged or can't be opened: it can't be restored
             # First, so the window can unlock and clear its results; force_sync then saves that
             self.about_to_restore.emit()
             self.engine.force_sync()
-            # Save the current data first, so the restore can be undone. In the
-            # other folder: retention there can't delete the checkpoint restored.
-            label, notes = "Before restore", f"Data just before restoring {zip_name}."
-            if (self.engine.checkpoint_auto / zip_name).exists():
-                saved = self.engine.create_checkpoint(label=label, notes=notes)
-            else:
-                saved = self.engine._create_auto_checkpoint(label=label, notes=notes)
+            # Save the current data first, so the restore can be undone. Made by the
+            # app, so auto; retention there must not delete the checkpoint restored.
+            saved = self.engine._create_auto_checkpoint(
+                label="Before restore", notes=f"Data just before restoring {zip_name}.",
+                keep=zip_name, include_blobs=has_blobs)
             if not saved:
                 return False
             success = self.engine.restore_checkpoint(zip_name)
