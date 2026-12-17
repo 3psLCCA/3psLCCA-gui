@@ -129,6 +129,24 @@ def _get_tools() -> list[dict]:
     except ImportError as e:
         tools.append(_error_card("Material Importer", str(e)))
 
+    # ── Material Import Template ───────────────────────────────────────────
+    try:
+        from material_template_gui import MaterialTemplateDialog
+        tools.append({
+            "key":    "material_template",
+            "icon":   "📋",
+            "name":   "Material Import Template",
+            "desc":   (
+                "Save the Excel template users fill in and import on Construction Work Data.\n"
+                "Built fresh on every save, no copy kept: Download .xlsx for Excel, "
+                "Export .ods for LibreOffice."
+            ),
+            "accent": _TEAL,
+            "open":   lambda parent: _open_dialog(MaterialTemplateDialog, parent),
+        })
+    except ImportError as e:
+        tools.append(_error_card("Material Import Template", str(e)))
+
     # ── Excel Formula Check ────────────────────────────────────────────────
     try:
         from excel_formula_check_gui import ExcelFormulaCheckDialog
