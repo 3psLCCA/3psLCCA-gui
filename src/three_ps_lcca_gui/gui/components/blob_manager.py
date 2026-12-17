@@ -25,6 +25,7 @@ from PySide6.QtGui import QFont, QColor
 from three_ps_lcca_gui.gui.themes import get_token
 from three_ps_lcca_gui.gui.theme import FS_SECTION, FW_BOLD
 from three_ps_lcca_gui.gui.styles import font as _f
+from three_ps_lcca_gui.gui.components.utils.export_file import export_file
 
 
 class BlobManagerDialog(QDialog):
@@ -190,26 +191,15 @@ class BlobManagerDialog(QDialog):
         if not blob_name:
             return
 
-        dest, _ = QFileDialog.getSaveFileName(
-            self,
-            "Save File",
-            blob_name,
-            "All Files (*)",
-        )
-        if not dest:
-            return
-
-        data = self.controller.engine.fetch_blob(blob_name)
-        if data is None:
-            QMessageBox.critical(self, "Download Failed", f"Could not read '{blob_name}'.")
-            return
-
-        try:
+        def write(dest, _filter):
+            data = self.controller.engine.fetch_blob(blob_name)
+            if data is None:
+                raise OSError(f"Could not read '{blob_name}' from the project.")
             with open(dest, "wb") as f:
                 f.write(data)
-            QMessageBox.information(self, "Download Complete", f"Saved to:\n{dest}")
-        except Exception as e:
-            QMessageBox.critical(self, "Download Failed", f"Could not write file:\n{e}")
+
+        # on_dialog: this dialog stays open (modal), so the message shows on it
+        export_file(self, "Save File", blob_name, "All Files (*)", write, on_dialog=True)
 
     def _delete(self):
         blob_name = self._selected_blob_name()

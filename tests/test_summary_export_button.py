@@ -153,8 +153,8 @@ def tab_view(qapp, monkeypatch, tmp_path):
     monkeypatch.setattr(structure_main.QFileDialog, "getSaveFileName",
                         staticmethod(lambda *a, **k: (out, "Excel Workbook (*.xlsx)")))
     monkeypatch.setattr(structure_main.QMessageBox, "information", staticmethod(lambda *a, **k: None))
-    monkeypatch.setattr(structure_main.QMessageBox, "critical", staticmethod(lambda *a, **k: None))
-    monkeypatch.setattr(structure_main.QDesktopServices, "openUrl", staticmethod(lambda *a, **k: True))
+    # export_file shows "Export Failed" with QMessageBox.warning
+    monkeypatch.setattr(structure_main.QMessageBox, "warning", staticmethod(lambda *a, **k: None))
     yield view
     view.close()
 

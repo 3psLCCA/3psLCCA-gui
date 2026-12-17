@@ -2,12 +2,11 @@ import os
 import sys
 import time
 
-from PySide6.QtCore import Qt, QRect, QSize, QEvent, QPoint, QTimer, QStandardPaths
+from PySide6.QtCore import Qt, QRect, QSize, QEvent, QPoint, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
     QInputDialog,
-    QFileDialog,
     QGraphicsDropShadowEffect,
     QLabel,
     QMainWindow,
@@ -63,6 +62,9 @@ from three_ps_lcca_gui.gui.components.rollback_dialog import RollbackDialog
 from three_ps_lcca_gui.gui.components.blob_manager import BlobManagerDialog
 from three_ps_lcca_gui.gui.components.checkpoint_dialog import SaveCheckpointDialog, CheckpointManagerDialog
 from three_ps_lcca_gui.gui.components.notifications_panel import NotificationsPanel
+from three_ps_lcca_gui.gui.components.utils.export_file import export_file
+from three_ps_lcca_gui.gui.components.utils.export import (
+    export_all_data_json, export_inputs_json, export_results_json)
 from three_ps_lcca_gui.gui._CONFIG import DEV_MODE, FLUSH_MODE
 from three_ps_lcca_gui.launcher import report_running_session
 try:
@@ -1264,30 +1266,17 @@ class ProjectWindow(QMainWindow):
             return
         display = self.controller.active_display_name or self.project_id
 
-        # Set default directory to Documents
-        default_dir = QStandardPaths.writableLocation(
-            QStandardPaths.DocumentsLocation)
-        default_path = os.path.join(default_dir, f"{display}.3ps")
+        def write(dest, _filter):
+            zip_name = self.controller.engine.create_checkpoint(
+                label="export", notes="Exported from 3psLCCA", include_blobs=True
+            )
+            if not zip_name:
+                raise OSError("Could not create export archive.")
+            shutil.copy2(str(self.controller.engine.checkpoint_manual / zip_name), dest)
 
-        dest, _ = QFileDialog.getSaveFileName(
-            self, "Export Project", default_path, "3ps Archive (*.3ps)"
-        )
-        if not dest:
-            return
-        zip_name = self.controller.engine.create_checkpoint(
-            label="export", notes="Exported from 3psLCCA", include_blobs=True
-        )
-        if not zip_name:
-            QMessageBox.warning(self, "Export Failed",
-                                "Could not create export archive.")
-            return
-        src = self.controller.engine.checkpoint_manual / zip_name
-        try:
-            shutil.copy2(str(src), dest)
-            QMessageBox.information(
-                self, "Export Complete", f"Project exported to:\n{dest}")
-        except Exception as e:
-            QMessageBox.warning(self, "Export Failed", str(e))
+        # folder: opening a .3ps could start the app again
+        export_file(self, "Export Project", f"{display}.3ps", "3ps Archive (*.3ps)", write,
+                    folder=True)
 
     def _export_structure(self, boq: bool):
         """Run the Construction Works export (same as the Export button on that page)."""
@@ -1305,24 +1294,8 @@ class ProjectWindow(QMainWindow):
         for name in self._page_names:
             self._get_or_create_widget(name)
         display = self.controller.active_display_name or self.project_id or "project"
-        default_dir = QStandardPaths.writableLocation(
-            QStandardPaths.DocumentsLocation)
-        default_path = os.path.join(default_dir, f"{display}_inputs.json")
-        dest, _ = QFileDialog.getSaveFileName(
-            self, "Export Inputs as JSON", default_path, "JSON Files (*.json)"
-        )
-        if not dest:
-            return
-        try:
-            from three_ps_lcca_gui.gui.components.utils.export import export_inputs_json
-            count = export_inputs_json(
-                self.widget_map, dest, project_name=display)
-            QMessageBox.information(
-                self, "Export Complete",
-                f"Exported {count} input section(s) to:\n{dest}",
-            )
-        except Exception as e:
-            QMessageBox.warning(self, "Export Failed", str(e))
+        export_file(self, "Export Inputs as JSON", f"{display}_inputs.json", "JSON Files (*.json)",
+                    lambda dest, _f: export_inputs_json(self.widget_map, dest, project_name=display))
 
     def _export_results_json(self):
         export_data = self.outputs_page.get_export_data()
@@ -1330,22 +1303,8 @@ class ProjectWindow(QMainWindow):
             QMessageBox.warning(self, "No Results", "Run the analysis first.")
             return
         display = self.controller.active_display_name or self.project_id or "project"
-        default_dir = QStandardPaths.writableLocation(
-            QStandardPaths.DocumentsLocation)
-        default_path = os.path.join(default_dir, f"{display}_results.json")
-        dest, _ = QFileDialog.getSaveFileName(
-            self, "Export Results as JSON", default_path, "JSON Files (*.json)"
-        )
-        if not dest:
-            return
-        try:
-            from three_ps_lcca_gui.gui.components.utils.export import export_results_json
-            export_results_json(export_data, dest, project_name=display)
-            QMessageBox.information(
-                self, "Export Complete", f"Results exported to:\n{dest}"
-            )
-        except Exception as e:
-            QMessageBox.warning(self, "Export Failed", str(e))
+        export_file(self, "Export Results as JSON", f"{display}_results.json", "JSON Files (*.json)",
+                    lambda dest, _f: export_results_json(export_data, dest, project_name=display))
 
     def _export_all_data_json(self):
         export_data = self.outputs_page.get_export_data()
@@ -1353,22 +1312,8 @@ class ProjectWindow(QMainWindow):
             QMessageBox.warning(self, "No Results", "Run the analysis first.")
             return
         display = self.controller.active_display_name or self.project_id or "project"
-        default_dir = QStandardPaths.writableLocation(
-            QStandardPaths.DocumentsLocation)
-        default_path = os.path.join(default_dir, f"{display}_all_data.json")
-        dest, _ = QFileDialog.getSaveFileName(
-            self, "Export All Data as JSON", default_path, "JSON Files (*.json)"
-        )
-        if not dest:
-            return
-        try:
-            from three_ps_lcca_gui.gui.components.utils.export import export_all_data_json
-            export_all_data_json(export_data, dest, project_name=display)
-            QMessageBox.information(
-                self, "Export Complete", f"All data exported to:\n{dest}"
-            )
-        except Exception as e:
-            QMessageBox.warning(self, "Export Failed", str(e))
+        export_file(self, "Export All Data as JSON", f"{display}_all_data.json", "JSON Files (*.json)",
+                    lambda dest, _f: export_all_data_json(export_data, dest, project_name=display))
 
     def _report_issue(self):
         if not report_running_session():

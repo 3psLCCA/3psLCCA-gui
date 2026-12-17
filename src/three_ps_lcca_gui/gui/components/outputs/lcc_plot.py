@@ -32,7 +32,6 @@ from .table_export import (
     attach_table_context_menu,
     create_table_context_menu,
     export_widget_as_image,
-    copy_widget_to_clipboard,
 )
 
 _STAGE_COLOR_ROLE = Qt.UserRole + 1  # hex of a stage cell's strip
@@ -133,9 +132,6 @@ class LCCDetailsTable(QWidget):
             parent=parent or self,
             format=format,
         )
-
-    def copy_to_clipboard(self):
-        return copy_widget_to_clipboard(self.table)
 
     def _build_data(self, results: dict):
         rows = []
@@ -503,9 +499,6 @@ class LCCBreakdownTable(QWidget):
             parent=parent or self,
             format=format,
         )
-
-    def copy_to_clipboard(self):
-        return copy_widget_to_clipboard(self)
 
     def contextMenuEvent(self, event):
         menu = create_table_context_menu(self, title="Detailed Cost Breakdown", default_filename="detailed_cost_breakdown.svg")

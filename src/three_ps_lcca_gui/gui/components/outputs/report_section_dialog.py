@@ -29,10 +29,11 @@ from PySide6.QtWidgets import (
     QWidget,
     QStyle,
 )
-from PySide6.QtCore import Qt, Signal, QThread, QSize, QRect, QStandardPaths, QTimer, QVariantAnimation, QEasingCurve, QUrl
-from PySide6.QtGui import QPainter, QColor, QDesktopServices
+from PySide6.QtCore import Qt, Signal, QThread, QSize, QRect, QStandardPaths, QTimer, QVariantAnimation, QEasingCurve
+from PySide6.QtGui import QPainter, QColor
 
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
+from three_ps_lcca_gui.gui.components.snackbar import show_saved
 from three_ps_lcca_gui.gui.theme import (
     FS_DISP, FS_MD, FS_MD, FS_SM,
     FW_BOLD, FW_SEMIBOLD, FW_MEDIUM, FW_NORMAL,
@@ -601,14 +602,8 @@ class ReportSectionDialog(QDialog):
         """Handle successful PDF generation."""
         self._stop_anim()
         self._set_ui_enabled(True)
-        QMessageBox.information(
-            self,
-            "Report Saved",
-            f"Report saved to:\n{pdf_path}",
-        )
-        # Attempt to open the PDF
-        if os.path.exists(pdf_path):
-            QDesktopServices.openUrl(QUrl.fromLocalFile(pdf_path))
+        # on the window behind: this dialog closes now; the PDF opens only from View
+        show_saved(self, pdf_path)
         self.accept()
 
     def _on_pdf_error(self, error_msg: str, tex_path: str):
@@ -665,11 +660,8 @@ class ReportSectionDialog(QDialog):
                     dest += ".tex"
                 try:
                     shutil.copy2(tex_path, dest)
-                    QMessageBox.information(
-                        dlg, "Saved",
-                        f"Saved to:\n{dest}\n\nCompile with:\n  pdflatex \"{dest}\""
-                    )
                     dlg.accept()
+                    show_saved(self, dest, on_dialog=True)  # this dialog stays open
                 except Exception as e:
                     QMessageBox.critical(dlg, "Export Failed", str(e))
 

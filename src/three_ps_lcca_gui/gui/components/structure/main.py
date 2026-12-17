@@ -12,14 +12,16 @@ from PySide6.QtWidgets import (
     QMenu,
     QApplication,
 )
-import os
+import datetime
+import re
 
-from PySide6.QtCore import QThread, Signal, QSize, Qt, QStandardPaths, QUrl
-from PySide6.QtGui import QColor, QDesktopServices
+from PySide6.QtCore import QThread, Signal, QSize, Qt
+from PySide6.QtGui import QColor
 from ..utils.icons import make_icon
 from ..utils.busy_status import busy_status
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
 from three_ps_lcca_gui.gui.theme import FS_SM
+from three_ps_lcca_gui.gui.components.utils.export_file import export_file
 from ..utils.form_builder.form_builder import make_section_label
 from ..utils.validation_helpers import LOCK_TOOLTIP, freeze_widgets
 from .excel_importer import parse_excel, verify_schema, ImportPreviewWindow
@@ -579,50 +581,30 @@ class StructureTabView(QWidget):
             available_fmts = [f for f in available_fmts if f["ext"] == ext] or available_fmts
         file_filter = ";;".join(f["filter"] for f in available_fmts)
 
-        import datetime as _dt, re
         gi = self.controller.engine.fetch_chunk("general_info") or {}
         _proj = gi.get("project_name", "").strip()
         _safe = re.sub(r'[\\/:*?"<>|]+', "_", _proj) if _proj else "construction_works"
-        _default_name = f"{_safe}{'_BOQ' if boq else ''}_{_dt.date.today().isoformat()}"
-        # Open in Documents like every other export (a bare name opens in the cwd).
-        _default_name = os.path.join(
-            QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation), _default_name)
+        _default_name = f"{_safe}{'_BOQ' if boq else ''}_{datetime.date.today().isoformat()}"
 
-        path, selected_filter = QFileDialog.getSaveFileName(
-            self,
-            "Save Bill of Quantities" if boq else "Save Construction Works Data",
-            _default_name,
-            file_filter,
-        )
-        if not path:
-            return
+        def write(path, selected_filter):
+            fmt = next((f for f in available_fmts if f["filter"] == selected_filter), available_fmts[0])
+            if not path.endswith(fmt["ext"]):
+                path += fmt["ext"]
+            self._set_exporting(True)
+            QApplication.processEvents()  # show "Exporting…" before the export blocks
+            try:
+                if boq and fmt["ext"] == ".pdf":
+                    export_boq_pdf(self.controller, path)
+                elif boq:
+                    export_boq(self.controller.engine, path)
+                else:
+                    export_all_chunks(self.controller.engine, path, fmt)
+            finally:
+                self._set_exporting(False)
+            return path
 
-        fmt = next((f for f in available_fmts if f["filter"] == selected_filter), available_fmts[0])
-        if not path.endswith(fmt["ext"]):
-            path += fmt["ext"]
-
-        self._set_exporting(True)
-        QApplication.processEvents()  # show "Exporting…" before the export blocks
-        try:
-            if boq and fmt["ext"] == ".pdf":
-                export_boq_pdf(self.controller, path)
-                msg = "Bill of Quantities exported."
-            elif boq:
-                total = export_boq(self.controller.engine, path)
-                msg = f"{total} item(s) exported to the Bill of Quantities."
-            else:
-                total, sheets = export_all_chunks(self.controller.engine, path, fmt)
-                msg = f"{total} item(s) exported across {len(sheets)} sheet(s)."
-            self._set_exporting(False)
-            QMessageBox.information(
-                self, "Export Complete", f"{msg}\n\nFile saved to:\n{path}"
-            )
-            # Bill of Quantities: open the file once the user clicks OK.
-            if boq and os.path.exists(path):
-                QDesktopServices.openUrl(QUrl.fromLocalFile(path))
-        except Exception as exc:
-            self._set_exporting(False)
-            QMessageBox.critical(self, "Export Error", str(exc))
+        export_file(self, "Save Bill of Quantities" if boq else "Save Construction Works Data",
+                    _default_name, file_filter, write)
 
     def _set_exporting(self, busy: bool):
         """Both Export buttons (toolbar and Summary) disabled and

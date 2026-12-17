@@ -20,7 +20,7 @@ try:
     from three_ps_lcca_gui.gui._CONFIG import COMPARISON_MODE
 except ImportError:
     COMPARISON_MODE = True
-from PySide6.QtCore import Qt, QSize, QPoint, QPointF, QRect, QRectF, QTimer, Signal, QStandardPaths, QObject, QEvent
+from PySide6.QtCore import Qt, QSize, QPoint, QPointF, QRect, QRectF, QTimer, Signal, QObject, QEvent
 from PySide6.QtGui import QFont, QColor, QPainter, QBrush, QPen, QPalette, QPolygonF, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtSvgWidgets import QSvgWidget
@@ -84,6 +84,7 @@ from three_ps_lcca_gui.gui.styles import (
     btn_ghost_checkable,
 )
 from three_ps_lcca_gui.gui.components.settings_dialog import SettingsDialog
+from three_ps_lcca_gui.gui.components.utils.export_file import export_file
 from three_ps_lcca_gui.gui.components.sponsors_footer import SponsorsFooter
 from three_ps_lcca_gui.gui.components.history_tab import (
     _HomeTabBar, _ComparisonHistoryTab,
@@ -1927,24 +1928,26 @@ class HomePage(QWidget):
         if self.manager.is_project_open(pid) or self._is_project_in_comparison(pid):
             QMessageBox.warning(self, "Cannot Export", "Close project first.")
             return
-        
-        # Set default directory to Documents
-        default_dir = QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation)
-        default_path = os.path.join(default_dir, f"{display}.3ps")
 
-        dest, _ = QFileDialog.getSaveFileName(
-            self, "Export Project", default_path, "3ps Archive (*.3ps)")
-        if not dest:
-            return
-        engine, status = SafeChunkEngine.open(pid)
-        if status == "SUCCESS" and engine:
-            zip_name = engine.create_checkpoint(
-                label="export", include_blobs=True)
-            if zip_name:
+        def write(dest, _filter):
+            engine, status = SafeChunkEngine.open(pid)
+            if status != "SUCCESS" or not engine:
+                if status == "PROJECT_ALREADY_OPEN":
+                    raise OSError("The project is open in another window.")
+                if status == "PROJECT_NOT_FOUND":
+                    raise OSError("The project was not found.")
+                raise OSError(f"Could not open the project: {status.partition(': ')[2] or status}")
+            try:
+                zip_name = engine.create_checkpoint(label="export", include_blobs=True)
+                if not zip_name:
+                    raise OSError("Could not create export archive.")
                 shutil.copy2(str(engine.checkpoint_manual / zip_name), dest)
-                QMessageBox.information(
-                    self, "Export Complete", f"Exported to:\n{dest}")
-            engine.detach()
+            finally:
+                engine.detach()
+
+        # folder: opening a .3ps could start the app again
+        export_file(self, "Export Project", f"{display}.3ps", "3ps Archive (*.3ps)", write,
+                    folder=True)
 
     def _load_shared_project(self):
         path, _ = QFileDialog.getOpenFileName(

@@ -2,23 +2,22 @@
 gui/components/outputs/table_export.py
 
 Shared utilities for exporting table widgets and custom-painted report widgets
-to SVG vector graphics, PNG/JPEG images, and clipboard.
+to SVG vector graphics and PNG/JPEG images.
 """
+
+import os
 
 from PySide6.QtCore import QByteArray, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QIconEngine, QPainter, QPixmap
 from PySide6.QtSvg import QSvgGenerator, QSvgRenderer
 from PySide6.QtWidgets import (
-    QApplication,
-    QFileDialog,
     QMenu,
-    QMessageBox,
     QPushButton,
-    QToolTip,
     QWidget,
 )
 
 from three_ps_lcca_gui.gui.themes import get_token
+from three_ps_lcca_gui.gui.components.utils.export_file import export_file
 
 # User-provided save table / floppy disk SVG path
 SAVE_TABLE_SVG_TEMPLATE = (
@@ -73,16 +72,7 @@ def export_widget_as_image(
     if not default_filename.endswith((".svg", ".png", ".jpg", ".jpeg")):
         default_filename = f"{default_filename}.svg" if format == "svg" else f"{default_filename}.png"
 
-    file_path, _ = QFileDialog.getSaveFileName(
-        parent or widget,
-        f"Export {title}",
-        default_filename,
-        "Scalable Vector Graphics (*.svg);;PNG Image (*.png);;JPEG Image (*.jpg)",
-    )
-    if not file_path:
-        return None
-
-    try:
+    def write(file_path, _filter):
         # Determine full content dimensions
         w = max(widget.width(), 800)
         h = max(widget.height(), 400)
@@ -98,40 +88,18 @@ def export_widget_as_image(
             generator.setDescription(f"3psLCCA Export: {title}")
             widget.render(generator)
             del generator  # Flush buffer and release file handle
+            if not os.path.isfile(file_path):  # QSvgGenerator does not report a failed write
+                raise OSError("The file could not be written.")
         else:
             pixmap = QPixmap(w, h)
             pixmap.fill(QColor(get_token("window")))
             widget.render(pixmap)
-            pixmap.save(file_path)
+            if not pixmap.save(file_path):
+                raise OSError("The file could not be written.")
 
-        return file_path
-    except Exception as exc:
-        QMessageBox.warning(
-            parent or widget,
-            "Export Failed",
-            f"Could not export {title}:\n{exc}",
-        )
-        return None
-
-
-def copy_widget_to_clipboard(widget: QWidget) -> bool:
-    """Renders the widget off-screen and copies it to the system clipboard."""
-    try:
-        w = max(widget.width(), 800)
-        h = max(widget.height(), 400)
-        if hasattr(widget, "_total_content_h"):
-            h = max(h, getattr(widget, "_total_content_h"))
-
-        pixmap = QPixmap(w, h)
-        pixmap.fill(QColor(get_token("window")))
-        widget.render(pixmap)
-        QApplication.clipboard().setPixmap(pixmap)
-
-        center = widget.mapToGlobal(widget.rect().center())
-        QToolTip.showText(center, "Table image copied to clipboard!")
-        return True
-    except Exception:
-        return False
+    return export_file(
+        parent or widget, f"Export {title}", default_filename,
+        "Scalable Vector Graphics (*.svg);;PNG Image (*.png);;JPEG Image (*.jpg)", write)
 
 
 def create_table_context_menu(
@@ -162,11 +130,6 @@ def create_table_context_menu(
             format="png",
         )
     )
-
-    menu.addSeparator()
-
-    act_copy = menu.addAction("Copy Table Image to Clipboard")
-    act_copy.triggered.connect(lambda: copy_widget_to_clipboard(target))
 
     if custom_actions:
         menu.addSeparator()
@@ -204,12 +167,12 @@ def create_export_button(
     widget: QWidget,
     title: str = "Table Export",
     default_filename: str = "table_export.svg",
-    tooltip: str = "Export or copy table (SVG / PNG / Clipboard)",
+    tooltip: str = "Export table (SVG / PNG)",
     target_widget: QWidget | None = None,
 ) -> QPushButton:
     """Creates a compact icon button with the save table icon.
 
-    Left-click or right-click pops up the export menu (SVG vector, PNG image, Copy to clipboard).
+    Left-click or right-click pops up the export menu (SVG vector, PNG image).
     """
     btn = QPushButton()
     btn.setIcon(make_save_table_icon())

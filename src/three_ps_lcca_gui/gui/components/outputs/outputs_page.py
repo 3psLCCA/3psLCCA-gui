@@ -8,7 +8,6 @@ import logging
 import traceback as _tb_mod
 
 from PySide6.QtWidgets import (
-    QFileDialog,
     QFormLayout,
     QFrame,
     QGridLayout,
@@ -53,6 +52,7 @@ from three_ps_lcca_gui.gui.theme import (
     FONT_FAMILY,
 )
 from three_ps_lcca_gui.gui.components.base_widget import ScrollableForm
+from three_ps_lcca_gui.gui.components.utils.export_file import export_file
 from three_ps_lcca_gui.gui.components.utils.form_builder.form_definitions import (
     FieldDef,
     ValidationStatus,
@@ -1296,45 +1296,40 @@ class OutputsPage(ScrollableForm):
 
     def _download_error_log(self, error: Exception, tb: str):
         ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        default_name = f"lcca_error_{ts}.txt"
-        path, _ = QFileDialog.getSaveFileName(
-            self, "Save Error Log", default_name, "Text Files (*.txt);;All Files (*)"
-        )
-        if not path:
-            return
 
-        lines = [
-            f"3psLCCA Error Log",
-            f"Generated : {datetime.datetime.now().isoformat()}",
-            f"{'='*60}",
-            f"",
-            f"Error Type : {type(error).__name__}",
-            f"Error      : {error}",
-            f"",
-            f"{'='*60}",
-            f"Traceback",
-            f"{'='*60}",
-            tb or _tb_mod.format_exc() or "(no traceback available)",
-            f"",
-            f"{'='*60}",
-            f"Input Data Snapshot",
-            f"{'='*60}",
-        ]
+        def write(path, _filter):
+            lines = [
+                f"3psLCCA Error Log",
+                f"Generated : {datetime.datetime.now().isoformat()}",
+                f"{'='*60}",
+                f"",
+                f"Error Type : {type(error).__name__}",
+                f"Error      : {error}",
+                f"",
+                f"{'='*60}",
+                f"Traceback",
+                f"{'='*60}",
+                tb or _tb_mod.format_exc() or "(no traceback available)",
+                f"",
+                f"{'='*60}",
+                f"Input Data Snapshot",
+                f"{'='*60}",
+            ]
 
-        all_data = getattr(self, "_last_all_data", None)
-        if all_data:
-            try:
-                lines.append(json.dumps(all_data, indent=2, default=str))
-            except Exception as e:
-                lines.append(f"(could not serialise input data: {e})")
-        else:
-            lines.append("(no input data captured — error occurred before calculation started)")
+            all_data = getattr(self, "_last_all_data", None)
+            if all_data:
+                try:
+                    lines.append(json.dumps(all_data, indent=2, default=str))
+                except Exception as e:
+                    lines.append(f"(could not serialise input data: {e})")
+            else:
+                lines.append("(no input data captured — error occurred before calculation started)")
 
-        try:
             with open(path, "w", encoding="utf-8") as f:
                 f.write("\n".join(lines))
-        except Exception as e:
-            _log.error("Failed to write error log: %s", e)
+
+        export_file(self, "Save Error Log", f"lcca_error_{ts}.txt",
+                    "Text Files (*.txt);;All Files (*)", write)
 
     # ── State: calculation success ────────────────────────────
 
