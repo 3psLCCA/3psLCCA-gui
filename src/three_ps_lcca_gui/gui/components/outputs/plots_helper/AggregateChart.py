@@ -762,7 +762,7 @@ class AggregateChartWidget(QWidget):
             c0.setMaximumHeight(AGG_CHART_MAX_H)
             c0.installEventFilter(scroller)
             self._chart_stack.addWidget(c0)
-            self._toolbar_stack.addWidget(ChartToolbar(c0, self))
+            self._toolbar_stack.addWidget(ChartToolbar(c0, self, "Across 3 Stages"))
         else:
             lbl = QLabel("Insufficient data.")
             lbl.setAlignment(Qt.AlignCenter)
@@ -780,7 +780,7 @@ class AggregateChartWidget(QWidget):
             c1.setMaximumHeight(AGG_CHART_MAX_H)
             c1.installEventFilter(scroller)
             self._chart_stack.addWidget(c1)
-            self._toolbar_stack.addWidget(ChartToolbar(c1, self))
+            self._toolbar_stack.addWidget(ChartToolbar(c1, self, "Across 3 Stages by Pillar"))
         else:
             lbl = QLabel("Insufficient data.")
             lbl.setAlignment(Qt.AlignCenter)

@@ -779,7 +779,7 @@ class _GroupedBarChart(QWidget):
         footer_l.addWidget(footer_hint)
         footer_l.addStretch()
 
-        toolbar = ChartToolbar(self.canvas, self)
+        toolbar = ChartToolbar(self.canvas, self, self._title)
         footer_l.addWidget(toolbar)
 
         self.layout().addWidget(self.canvas)

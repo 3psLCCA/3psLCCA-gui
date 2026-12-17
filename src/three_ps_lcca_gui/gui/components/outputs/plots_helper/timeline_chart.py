@@ -344,7 +344,7 @@ class TimelineWindow(QWidget):
         hint.setProperty("tone", "secondary")
         footer_l.addWidget(hint)
         footer_l.addStretch()
-        footer_l.addWidget(ChartToolbar(canvas, self))
+        footer_l.addWidget(ChartToolbar(canvas, self, "Life Cycle Timeline"))
         lay.addWidget(footer)
 
     def closeEvent(self, event):

@@ -91,6 +91,7 @@ _TAB_META = [
         "desc": "Total cost breakdown across economic, environmental, and social pillars.",
     },
 ]
+_CHART_TITLE = _TAB_META[1]["title"]  # the card's heading; starts each saved chart's file name
 
 # ─────────────────────────────────────────────────────────────────────────────
 # DATA & CHART HELPERS
@@ -667,7 +668,7 @@ class LCCPieWidget(QWidget):
                 cv.setContentsMargins(SP5, SP4, SP5, SP4)
                 cv.setSpacing(SP1)
                 cv.addWidget(c_bar)
-                cv.addWidget(ChartToolbar(c_bar, chart_cont))
+                cv.addWidget(ChartToolbar(c_bar, chart_cont, f"{_CHART_TITLE} Bar"))
                 self._card_layout.addWidget(chart_cont, 1)
             else:
                 _no_data = QLabel("No data available.")
@@ -686,7 +687,7 @@ class LCCPieWidget(QWidget):
             c0.setObjectName("chartCanvas")  # main.qss
             c0.installEventFilter(scroller)
             self._chart_stack.addWidget(c0)
-            self._toolbar_stack.addWidget(ChartToolbar(c0, self))
+            self._toolbar_stack.addWidget(ChartToolbar(c0, self, _CHART_TITLE))
             self._plotters.append(p0)
 
             if _nested_ok:
@@ -699,7 +700,7 @@ class LCCPieWidget(QWidget):
                     c1.setObjectName("chartCanvas")  # main.qss
                     c1.installEventFilter(scroller)
                     self._chart_stack.addWidget(c1)
-                    self._toolbar_stack.addWidget(ChartToolbar(c1, self))
+                    self._toolbar_stack.addWidget(ChartToolbar(c1, self, f"{_CHART_TITLE} by Stage"))
                     self._plotters.append(p1)
 
             # Pillar totals bar chart (bar + no stage)
@@ -714,7 +715,7 @@ class LCCPieWidget(QWidget):
                 c_bar.installEventFilter(scroller)
                 self._bar_chart_idx = self._chart_stack.count()
                 self._chart_stack.addWidget(c_bar)
-                self._toolbar_stack.addWidget(ChartToolbar(c_bar, self))
+                self._toolbar_stack.addWidget(ChartToolbar(c_bar, self, f"{_CHART_TITLE} Bar"))
 
             # Pillar-x breakdown bar chart (bar + stage): Eco/Env/Soc on x, stacked by stage
             stage_bar_data = _build_pillar_bar_data(self._results)
@@ -728,7 +729,7 @@ class LCCPieWidget(QWidget):
                 c_sbar.installEventFilter(scroller)
                 self._stage_bar_chart_idx = self._chart_stack.count()
                 self._chart_stack.addWidget(c_sbar)
-                self._toolbar_stack.addWidget(ChartToolbar(c_sbar, self))
+                self._toolbar_stack.addWidget(ChartToolbar(c_sbar, self, f"{_CHART_TITLE} Bar by Stage"))
 
             self._bar_cb.setVisible(self._bar_chart_idx >= 0)
 
