@@ -1,7 +1,7 @@
 from pylatex import LongTable, MultiColumn, NoEscape
 from pylatex.utils import bold, escape_latex
 from ..gui.components.outputs.lcc_data import _MASTER_ROWS, _CREDIT_KEYS, _get, stage_totals
-from ..gui.components.utils.common_requested_data import get_currency
+from ..gui.components.utils.common_requested_data import get_currency, deck_area
 from .SETTINGS import DECIMAL_PLACES_FOR_LATEX
 from .common_code import longtable_head
 
@@ -179,5 +179,14 @@ def results_to_latex(controller) -> str:
     # ── Grand total ───────────────────────────────────────────────────────────
     table.append(NoEscape(r"\midrule"))
     table.add_row([bold("Total life cycle cost"), _bold_val(grand_total)])
+
+    # Cost per m² of bridge, from the bridge data saved with these results;
+    # left out when span or width is missing
+    area = deck_area(cache.get("all_data", {}).get("bridge_data"))
+    if area > 0:
+        table.add_row([
+            bold(NoEscape(r"Total life cycle cost per m$^2$ of bridge"), escape=False),
+            _bold_val(grand_total / area),
+        ])
 
     return table.dumps()
