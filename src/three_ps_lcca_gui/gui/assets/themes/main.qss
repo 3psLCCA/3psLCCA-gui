@@ -629,20 +629,25 @@ QLabel#notificationsEmpty {
 }
 
 /* ── Snackbar (components/snackbar.py) ──────────────────────────────────── */
-/* the same card as in the Notifications panel; its shadow lifts it off the page */
+/* glass, like the Notifications panel: see-through, so the page shows faintly, and a
+   light edge; its shadow lifts it off the page; solid under the mouse, to read */
 QFrame#snackbar {
-    background-color: $base;
-    border: 1px solid $border-faint;
+    background-color: $surface-glass;
+    border: 1px solid $glass-edge;
     border-radius: $radius-md;
+    min-height: $snackbar-min-h;  /* a short message is centred in it (Snackbar.fit) */
 }
+/* a saved file (snackbar.show_saved) */
+QFrame#snackbar[kind="success"] { border-color: $success; }
+QFrame#snackbar:hover { background-color: $surface; }
 QLabel#snackbarText { color: $text; background: transparent; }
 /* holds the text; scrolls when expanded text is taller than half the window */
 QScrollArea#snackbarScroll { background: transparent; }
 /* "+N more" above the stack: messages waiting their turn; opens the panel */
 QPushButton#snackbarOverflow {
-    background-color: $base;
+    background-color: $surface-glass;
     color: $primary;
-    border: 1px solid $border-faint;
+    border: 1px solid $glass-edge;
     border-radius: $radius-md;
     min-height: 0px;
     padding: 2px 8px;
@@ -701,6 +706,7 @@ QFrame#notificationCard {
     border: 1px solid $border-faint;
     border-radius: $radius-md;
 }
+QFrame#notificationCard:hover { background-color: $surface; }
 /* time heading over a group of cards ("Just now", "5 min ago"): quieter than the messages */
 QLabel#notificationGroup,
 QLabel#notificationTime { color: $text_disabled; font-size: $font-size-sm; }

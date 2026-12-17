@@ -11,8 +11,9 @@ One card per message of this session (snackbar.history()), newest first, under
 one time heading per group ("Just now", "5 min ago", "14:30"; the exact time is
 in the card's tooltip, its HH:MM at the card's bottom left). A card shows up
 to 5 lines, the last ending in "... Show more", a link (snackbar.fit_link). The
-text is selectable and copies as it was written. A card's action link (Open,
-Undo) works once, then shows as done. Only the messages of this window are shown (its
+text is selectable and copies as it was written. A card's action link works
+once for Undo-style actions, then shows as done; View on a saved file works
+every time. Only the messages of this window are shown (its
 project). While the panel is open no snackbar pops up; new messages appear here.
 
 Keyboard: focus goes to x when it opens, Tab stays inside the panel, Up / Down
@@ -164,13 +165,14 @@ class _Card(QFrame):
         self._text.set_expanded(self._entry["expanded"])
 
     def _set_action_state(self):
-        used = self._entry["used"]
+        used = self._entry["used"] and self._entry.get("once", True)
         self._action.setText(f"{self._entry['action']} (done)" if used else self._entry["action"])
         self._action.setEnabled(not used)
 
     def _run(self):
-        self._entry["used"] = True  # once, like the snackbar's button
-        self._set_action_state()  # only this card changes (a message it shows rebuilds the list, focus kept)
+        if self._entry.get("once", True):
+            self._entry["used"] = True  # once, like the snackbar's button
+            self._set_action_state()  # only this card changes (a message it shows rebuilds the list, focus kept)
         try:
             self._entry["callback"]()
         except RuntimeError:  # what it acted on was closed meanwhile

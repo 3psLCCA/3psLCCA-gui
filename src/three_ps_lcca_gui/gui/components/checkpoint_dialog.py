@@ -27,6 +27,7 @@ from three_ps_lcca_gui.gui.theme import (
 )
 from three_ps_lcca_gui.gui.themes import get_token
 from three_ps_lcca_gui.gui.styles import font as _f
+from three_ps_lcca_gui.gui.components.snackbar import Snackbar
 
 
 # ── Save Checkpoint Dialog ─────────────────────────────────────────────────────
@@ -97,10 +98,7 @@ class SaveCheckpointDialog(QDialog):
         zip_name = self.controller.save_checkpoint(label=label, notes=notes)
 
         if zip_name:
-            QMessageBox.information(
-                self, "Checkpoint Saved",
-                f"Checkpoint '{label}' saved.\nFile: {zip_name}",
-            )
+            Snackbar.show_message(self, f"Checkpoint '{label}' saved", kind="success")
             self.accept()
         else:
             QMessageBox.critical(

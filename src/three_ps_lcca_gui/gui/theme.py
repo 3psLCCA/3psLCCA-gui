@@ -70,11 +70,12 @@ NOTIF_PANEL_W  = 380   # Notifications panel (slides in from the right)
 SNACKBAR_W          = 450      # every snackbar, like VS Code's toasts (less in a small window)
 SNACKBAR_MARGIN     = SP6      # gap between the stack and the window's bottom and right edges
 SNACKBAR_GAP        = SP2      # gap between two snackbars in the stack
+SNACKBAR_MIN_H      = 48       # a one-line snackbar is this tall inside its 1 px border (50 on screen); its content is centred
 SNACKBAR_MAX_SHOWN  = 3        # on screen at once (VS Code shows 3 too)
 SNACKBAR_MAX_LINES  = 5        # longer text is cut, ending in "... Show more" (snackbar and panel)
 SNACKBAR_EXPANDED_MAX = 0.5    # an expanded snackbar: at most this share of the window's height, then it scrolls
-SNACKBAR_TIMEOUT_MS = 4000     # then it hides by itself
-SNACKBAR_TIMEOUT_ACTION_MS = 8000  # with a button (Open, Undo): time to click it
+SNACKBAR_TIMEOUT_MS = 10000    # then it hides by itself; also the shortest time any snackbar shows
+SNACKBAR_TIMEOUT_ACTION_MS = 10000  # with a button (Open, Undo): time to click it
 
 # ── Glass (see-through panels: the page shows faintly through) ────────────
 GLASS_TINT_ALPHA = 0.90   # opacity of the panel's $surface      -> $surface-glass
@@ -132,6 +133,7 @@ QSS_RADII = {
 # Centralized component height tokens for QSS substitution
 QSS_HEIGHTS = {
     "notes-h": f"{NOTES_H}px",
+    "snackbar-min-h": f"{SNACKBAR_MIN_H}px",
     "segment-btn-h":   "30px",   # home sort buttons: the 32px control minus its 1px border
     "segment-btn-pad": "10px",   # their side padding
 }
