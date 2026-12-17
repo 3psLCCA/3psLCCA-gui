@@ -45,6 +45,11 @@ from PySide6.QtCore import Qt, QObject, Signal
 from PySide6.QtGui import QPalette, QColor
 import sys
 
+from three_ps_lcca_gui.gui.theme import (
+    GLASS_EDGE_ALPHA, GLASS_TINT_ALPHA,
+    QSS_BUTTONS, QSS_FONTS, QSS_HEIGHTS, QSS_RADII, QSS_SPACING, QSS_WEIGHTS,
+)
+
 
 class _ThemeManager(QObject):
     """Internal singleton to manage theme change signals."""
@@ -206,7 +211,6 @@ def _derive_compat_tokens(raw: dict[str, str], state: dict[str, float]) -> dict[
     """Compute specialized or state-derived tokens from the semantic palette.
     These are tokens that aren't 1:1 mappings of the base palette.
     """
-
     def _alpha(key: str, state_name: str | float) -> str:
         """Return `key` colour at `state_name` opacity (or a 0-1 number) as #AARRGGBB."""
         hex_color = raw.get(key, "")
@@ -274,10 +278,11 @@ def _derive_compat_tokens(raw: dict[str, str], state: dict[str, float]) -> dict[
         "error":               raw.get("danger", ""),
         "icon-muted":          raw.get("text_disabled", ""),
         "text-header":         _alpha("text_secondary", 0.75),  # faded table headers
+        "surface-glass":       _alpha("surface", GLASS_TINT_ALPHA),  # glass: see-through panel
+        "glass-edge":          _alpha("text", GLASS_EDGE_ALPHA),     # glass: light edge
     })
 
     # Add centralized font weights and sizes
-    from three_ps_lcca_gui.gui.theme import QSS_WEIGHTS, QSS_FONTS, QSS_RADII, QSS_BUTTONS, QSS_HEIGHTS, QSS_SPACING
     tokens.update(QSS_WEIGHTS)
     tokens.update(QSS_FONTS)
     tokens.update(QSS_RADII)

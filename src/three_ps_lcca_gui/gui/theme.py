@@ -64,6 +64,21 @@ HIST_CARD_H    =  44   # one compact row card in the History tab
 CHART_MIN_H    = 400   # a results chart never gets shorter than this
 CHART_MAX_H    = 500   # pie / bar charts on the results page
 AGG_CHART_MAX_H = 420  # aggregate cost chart
+NOTIF_PANEL_W  = 380   # Notifications panel (slides in from the right)
+
+# ── Snackbar (components/snackbar.py) ──────────────────────────────────────
+SNACKBAR_W          = 450      # every snackbar, like VS Code's toasts (less in a small window)
+SNACKBAR_MARGIN     = SP6      # gap between the stack and the window's bottom and right edges
+SNACKBAR_GAP        = SP2      # gap between two snackbars in the stack
+SNACKBAR_MAX_SHOWN  = 3        # on screen at once (VS Code shows 3 too)
+SNACKBAR_MAX_LINES  = 5        # longer text is cut, ending in "... Show more" (snackbar and panel)
+SNACKBAR_EXPANDED_MAX = 0.5    # an expanded snackbar: at most this share of the window's height, then it scrolls
+SNACKBAR_TIMEOUT_MS = 4000     # then it hides by itself
+SNACKBAR_TIMEOUT_ACTION_MS = 8000  # with a button (Open, Undo): time to click it
+
+# ── Glass (see-through panels: the page shows faintly through) ────────────
+GLASS_TINT_ALPHA = 0.90   # opacity of the panel's $surface      -> $surface-glass
+GLASS_EDGE_ALPHA = 0.16   # opacity of the $text edge line        -> $glass-edge
 
 # ── Typography ─────────────────────────────────────────────────────────────
 FONT_FAMILY = "Ubuntu"

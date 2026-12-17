@@ -256,8 +256,6 @@ QCheckBox {
     spacing: 12px;
     color: $text;
 }
-/* View > Notifications: small box beside its label in the card heading */
-QCheckBox#notificationsOnlyProject { spacing: 6px; }
 
 QCheckBox::indicator,
 QGroupBox::indicator,
@@ -631,29 +629,81 @@ QLabel#notificationsEmpty {
 }
 
 /* ── Snackbar (components/snackbar.py) ──────────────────────────────────── */
-/* inverse surface: text colour as background, so it stands out in both themes */
+/* the same card as in the Notifications panel; its shadow lifts it off the page */
 QFrame#snackbar {
-    background-color: $text;
+    background-color: $base;
+    border: 1px solid $border-faint;
     border-radius: $radius-md;
 }
-QLabel#snackbarText,
-QLabel#snackbarCount {
-    color: $base;
+QLabel#snackbarText { color: $text; background: transparent; }
+/* holds the text; scrolls when expanded text is taller than half the window */
+QScrollArea#snackbarScroll { background: transparent; }
+/* "+N more" above the stack: messages waiting their turn; opens the panel */
+QPushButton#snackbarOverflow {
+    background-color: $base;
+    color: $primary;
+    border: 1px solid $border-faint;
+    border-radius: $radius-md;
+    min-height: 0px;
+    padding: 2px 8px;
+    font-weight: $weight-semibold;
 }
-QLabel#snackbarCount { font-weight: $weight-semibold; }
+QPushButton#snackbarOverflow:hover { text-decoration: underline; }
+/* action (Undo, Open) on a snackbar or a panel card: a link in the accent colour */
 QPushButton#snackbarAction,
-QPushButton#snackbarMore,
-QPushButton#snackbarClose {
+QPushButton#notificationAction {
     background-color: transparent;
     border: none;
     min-height: 0px;  /* not the 36px of every QPushButton: keeps the bar one line tall */
     padding: 2px 6px;
-    color: $base;
+    color: $primary;
     font-weight: $weight-semibold;
 }
+QPushButton#notificationAction { padding: 0px; }
 QPushButton#snackbarAction:hover,
-QPushButton#snackbarMore:hover,
-QPushButton#snackbarClose:hover { text-decoration: underline; }
+QPushButton#notificationAction:hover { text-decoration: underline; }
+QPushButton#notificationAction:disabled { color: $text_disabled; }  /* used: "Open (done)" */
+/* x: red, like the panel's */
+QPushButton#snackbarClose {
+    background-color: transparent;
+    border: none;
+    border-radius: $radius-sm;
+    min-height: 0px;
+    padding: 2px 6px;
+    color: $danger;
+    font-weight: $weight-semibold;
+}
+QPushButton#snackbarClose:hover { color: $base; background-color: $danger; }
+
+
+/* ── Notifications panel (components/notifications_panel.py) ───────────── */
+/* slides in from the right over the page, like the sidebar drawer; glass: a
+   see-through surface, so the page shows faintly, and a light edge */
+QFrame#notificationsPanel {
+    background-color: $surface-glass;
+    border-left: 1px solid $glass-edge;
+}
+QWidget#notificationsList,
+QScrollArea#notificationsScroll { background: transparent; }
+QLabel#notificationsTitle { font-weight: $weight-semibold; }
+QPushButton#notificationsClose {
+    background-color: transparent;
+    border: none;
+    border-radius: $radius-sm;
+    min-height: 0px;
+    padding: 0px 6px 2px 6px;
+    color: $danger;
+    font-size: $font-size-section;
+}
+QPushButton#notificationsClose:hover { color: $base; background-color: $danger; }
+QFrame#notificationCard {
+    background-color: $base;
+    border: 1px solid $border-faint;
+    border-radius: $radius-md;
+}
+/* time heading over a group of cards ("Just now", "5 min ago"): quieter than the messages */
+QLabel#notificationGroup,
+QLabel#notificationTime { color: $text_disabled; font-size: $font-size-sm; }
 
 
 /* ── Scrollbar ──────────────────────────────────────────────────────────── */
@@ -785,12 +835,14 @@ QStatusBar {
 }
 
 /* ── Tooltip ────────────────────────────────────────────────────────────── */
+/* Qt adds this padding twice (inside the label and again as its margin),
+   so 2px 4px gives about 9px above and below and 11px at the sides. */
 QToolTip {
     background-color: $surface;
     color: $text;
-    border: 1px solid $border;
-    border-radius: 6px;
-    padding: 6px 10px;
+    border: 1px solid $border-subtle;
+    border-radius: $radius-md;
+    padding: 2px 4px;
     font-size: $font-size-md;
 }
 

@@ -62,6 +62,7 @@ from PySide6.QtWidgets import QDialog, QFormLayout, QVBoxLayout, QLabel, QPushBu
 from three_ps_lcca_gui.gui.components.rollback_dialog import RollbackDialog
 from three_ps_lcca_gui.gui.components.blob_manager import BlobManagerDialog
 from three_ps_lcca_gui.gui.components.checkpoint_dialog import SaveCheckpointDialog, CheckpointManagerDialog
+from three_ps_lcca_gui.gui.components.notifications_panel import NotificationsPanel
 from three_ps_lcca_gui.gui._CONFIG import DEV_MODE, FLUSH_MODE
 from three_ps_lcca_gui.launcher import report_running_session
 try:
@@ -628,7 +629,7 @@ class ProjectWindow(QMainWindow):
         self.menuView.addAction(self.log_action)
 
         action_notifications = QAction("Notifications", self)
-        action_notifications.triggered.connect(self._open_notifications)
+        action_notifications.triggered.connect(lambda: NotificationsPanel.toggle(self))  # again to close
         self.menuView.addAction(action_notifications)
 
         # ── Help menu ─────────────────────────────────────────────────────
@@ -1057,12 +1058,6 @@ class ProjectWindow(QMainWindow):
                 self.drawer_overlay.raise_()
             if hasattr(self, "actionToggleSidebar"):
                 self.actionToggleSidebar.setText("Hide Sidebar" if self.drawer_overlay.isVisible() else "Show Sidebar")
-
-    def _open_notifications(self):
-        from three_ps_lcca_gui.gui.components.notifications_dialog import NotificationsDialog
-        dlg = NotificationsDialog(self)
-        dlg.setAttribute(Qt.WA_DeleteOnClose)  # not kept as a hidden child of the window
-        dlg.exec()
 
     def _toggle_sidebar(self):
         """Toggle sidebar visibility: splitter collapse on wide screens, drawer on compact screens."""
