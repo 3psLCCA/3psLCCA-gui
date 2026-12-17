@@ -35,6 +35,7 @@ if os.name == "nt":
     from ctypes import wintypes
 
 from three_ps_lcca_gui.gui.version import APP_AUTHOR, APP_NAME, VERSION
+from three_ps_lcca_gui.gui.components.utils.system_open import open_path
 
 APP_MODULE = "three_ps_lcca_gui.gui.main"
 REPORTER_MODULE = "three_ps_lcca_gui.reporter"
@@ -818,18 +819,6 @@ def _quiet_crash_dialogs():
 
 # ── Telling the user ─────────────────────────────────────────────────────────
 
-def _open_folder(path: Path):
-    try:
-        if os.name == "nt":
-            os.startfile(path)
-        elif sys.platform == "darwin":
-            subprocess.run(["open", str(path)], timeout=30)
-        else:
-            subprocess.run(["xdg-open", str(path)], timeout=30)
-    except Exception:
-        pass
-
-
 def _ask_windows(text: str, ask: bool) -> bool:
     MB_OK, MB_YESNO, MB_ICONERROR, IDYES = 0x0, 0x4, 0x10, 6
     MB_SETFOREGROUND, MB_TOPMOST = 0x10000, 0x40000
@@ -886,7 +875,7 @@ def _show_failure_dialog(text: str, folder: Path | None):
     except Exception:
         return
     if yes and folder is not None:
-        _open_folder(folder)
+        open_path(folder)
 
 
 _reporters = []             # reporter windows left open after the launcher returns

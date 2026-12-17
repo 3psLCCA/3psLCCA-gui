@@ -26,7 +26,6 @@ import re
 import shutil
 import socket
 import sys
-import subprocess
 import tempfile
 import time
 import urllib.parse
@@ -40,6 +39,7 @@ import platformdirs
 
 from three_ps_lcca_gui.gui.version import APP_AUTHOR, APP_DATA_NAME, APP_NAME
 from three_ps_lcca_gui.launcher import app_version, log_dir
+from three_ps_lcca_gui.gui.components.utils.system_open import open_path, show_in_folder
 
 # Where problem reports go. Interim email until a 3psLCCA address exists.
 SUPPORT_EMAIL = "contact-osdag@fossee.in"
@@ -532,34 +532,6 @@ def report_text(session: Session, others: list = ()) -> str:
 def downloads_folder() -> Path:
     downloads = Path(platformdirs.user_downloads_dir())   # also when the user moved it
     return downloads if downloads.is_dir() else Path.home()
-
-
-def show_in_folder(path: Path) -> bool:
-    """Open the folder holding *path*, with the file selected on Windows."""
-    if os.name == "nt":
-        try:
-            subprocess.Popen(["explorer", "/select,", str(path)])
-            return True
-        except OSError:
-            pass
-    return open_path(Path(path).parent)
-
-
-def open_path(path: Path) -> bool:
-    """Open a folder or file with the system's default app. False when that
-    could not be done (missing path, no xdg-open)."""
-    try:
-        if not Path(path).exists():
-            return False
-        if os.name == "nt":
-            os.startfile(path)
-        elif sys.platform == "darwin":
-            subprocess.Popen(["open", str(path)])
-        else:
-            subprocess.Popen(["xdg-open", str(path)])
-        return True
-    except Exception:
-        return False
 
 
 def _copy_windows(text: str) -> bool:
