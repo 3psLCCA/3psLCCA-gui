@@ -1140,6 +1140,7 @@ QLabel[tone="secondary"] { color: $text_secondary; }
 QLabel[tone="success"]   { color: $success; }
 QLabel[tone="danger"]    { color: $danger; }
 QLabel[tone="warning"]   { color: $warning; }
+QLabel[tone="primary"]   { color: $primary; }
 
 /* ── Chart toolbar (plots_helper/plot_utils.py ChartToolbar) ─────────────── */
 /* a real colour, not transparent: matplotlib picks black or white icons from

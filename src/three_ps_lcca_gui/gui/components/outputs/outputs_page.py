@@ -58,7 +58,7 @@ from three_ps_lcca_gui.gui.components.utils.form_builder.form_definitions import
     ValidationStatus,
 )
 from three_ps_lcca_gui.gui.components.utils.form_builder.form_builder import build_form
-from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_currency
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_currency, deck_area
 from three_ps_lcca_gui.gui.components.utils.validation_helpers import (
     clear_field_styles,
     freeze_form,
@@ -259,7 +259,8 @@ def _make_issue_card(page_name: str, issues: list, severity: str, navigate_cb) -
 
 class ResponsiveTotalCard(QFrame):
     def __init__(self, total_value: float, results: dict, currency: str,
-                 analysis_period: int = 0, year_of_construction: int = 0, parent=None):
+                 analysis_period: int = 0, year_of_construction: int = 0,
+                 area: float = 0.0, parent=None):
         super().__init__(parent)
         self.setObjectName("kpiCard")
         self.setStyleSheet(
@@ -339,6 +340,21 @@ class ResponsiveTotalCard(QFrame):
         lorem_lbl.setFont(_f(FS_MD))
         lorem_lbl.setProperty("tone", "secondary")
         right_v.addWidget(lorem_lbl)
+
+        # Cost per m² of bridge; left out when span or width is missing.
+        # Text and cost on separate lines so the text can wrap when narrow.
+        if area > 0:
+            rate = fmt_currency(total_value / area, currency, decimals=0, style="comma")
+            per_area_lbl = QLabel("Total life cycle cost per m² of bridge is")
+            per_area_lbl.setWordWrap(True)
+            per_area_lbl.setFont(_f(FS_MD))
+            per_area_lbl.setProperty("tone", "secondary")
+            per_area_val = QLabel(f"{currency} {rate}" if currency else rate)
+            per_area_val.setFont(_f(FS_MD, FW_BOLD))
+            per_area_val.setProperty("tone", "primary")
+            right_v.addSpacing(SP1 + 2)
+            right_v.addWidget(per_area_lbl)
+            right_v.addWidget(per_area_val)
         right_v.addStretch()
 
         self.divider = QFrame()
@@ -392,12 +408,14 @@ class LCCSummaryCards(QWidget):
     """
 
     def __init__(self, results: dict, currency: str,
-                 analysis_period: int = 0, year_of_construction: int = 0, parent=None):
+                 analysis_period: int = 0, year_of_construction: int = 0,
+                 area: float = 0.0, parent=None):
         super().__init__(parent)
         self._results = results
         self._currency = currency
         self._analysis_period = analysis_period
         self._year_of_construction = year_of_construction
+        self._area = area
         self._setup_ui()
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
 
@@ -419,6 +437,7 @@ class LCCSummaryCards(QWidget):
             grand_total, self._results, self._currency,
             analysis_period=self._analysis_period,
             year_of_construction=self._year_of_construction,
+            area=self._area,
         ))
         outer.addLayout(row1)
 
@@ -1348,7 +1367,8 @@ class OutputsPage(ScrollableForm):
 
         sections = [
             lambda r: LCCSummaryCards(r, currency=self._currency,
-                                      analysis_period=_ap, year_of_construction=_yoc),
+                                      analysis_period=_ap, year_of_construction=_yoc,
+                                      area=deck_area(_bd)),
             lambda r: _divider(),
             lambda r: _section_heading("Distribution of LCC"),
             lambda r: _section_description(

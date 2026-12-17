@@ -66,6 +66,7 @@ from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine, _decode, LC
 import three_ps_lcca_gui.core.start_manager as _sm
 from three_ps_lcca_core.core.main import run_full_lcc_analysis
 from three_ps_lcca_gui.gui.components.utils.display_format import fmt_currency, fmt_short
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import deck_area
 from three_ps_lcca_gui.gui.components.sponsors_footer import SponsorsFooter
 from .data_preparer import DataPreparer
 from .helper_functions.lifecycle_summary import compute_all_summaries
@@ -522,6 +523,25 @@ class _HeroCardsSection(QWidget):
             val_lbl = QLabel(f"{currency} {_fmt_million(total)}" if currency else _fmt_million(total))
             val_lbl.setFont(_f(FS_DISP, FW_BOLD))
             card_v.addWidget(val_lbl)
+
+            # Cost per m² of bridge; left out when span or width is missing
+            area = deck_area(caches[pid].get("all_data", {}).get("bridge_data"))
+            if area > 0:
+                rate = fmt_currency(total / area, currency, decimals=0, style="comma")
+                # only the cost is in the accent colour: one label per part
+                per_area_row = QHBoxLayout()
+                per_area_row.setContentsMargins(0, 0, 0, 0)
+                per_area_row.setSpacing(0)
+                cost_lbl = QLabel(f"{currency} {rate}" if currency else rate)
+                cost_lbl.setFont(_f(FS_SM, FW_BOLD))
+                cost_lbl.setProperty("tone", "primary")
+                rest_lbl = QLabel(" per m² of bridge")
+                rest_lbl.setFont(_f(FS_SM, FW_NORMAL))
+                rest_lbl.setProperty("tone", "secondary")
+                per_area_row.addWidget(cost_lbl)
+                per_area_row.addWidget(rest_lbl)
+                per_area_row.addStretch()
+                card_v.addLayout(per_area_row)
 
             # Converted projects: show the original amount and rate
             orig = self._originals.get(pid)
