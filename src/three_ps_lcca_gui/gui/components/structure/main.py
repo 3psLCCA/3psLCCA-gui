@@ -23,6 +23,7 @@ from three_ps_lcca_gui.gui.theme import FS_SM
 from ..utils.form_builder.form_builder import make_section_label
 from ..utils.validation_helpers import LOCK_TOOLTIP, freeze_widgets
 from .excel_importer import parse_excel, verify_schema, ImportPreviewWindow
+from .import_template import download_import_template
 from .excel_exporter import (
     EXPORT_FORMATS,
     format_available,
@@ -251,6 +252,11 @@ class StructureTabView(QWidget):
         self.excel_btn.setIconSize(QSize(16, 16))
         self.excel_btn.setFixedHeight(30)
         self.excel_btn.setToolTip("Import structure data from Excel (.xlsx, .xls, .ods)")
+        import_menu = QMenu(self.excel_btn)
+        import_menu.addAction("Import from file (Excel / ODS)", self._open_excel_import)
+        import_menu.addAction("Download blank template (Excel / ODS)",
+                              lambda: download_import_template(self))
+        self.excel_btn.setMenu(import_menu)
 
         self.pill_divider = QFrame()
         self.pill_divider.setFixedWidth(1)
@@ -325,7 +331,6 @@ class StructureTabView(QWidget):
         for tab in (self.foundation_tab, self.substructure_tab, self.superstructure_tab, self.misc_tab):
             tab.total_changed.connect(self._save_str_summary)
 
-        self.excel_btn.clicked.connect(self._open_excel_import)
         self.trash_btn.clicked.connect(self.toggle_trash_view)
         self.tab_view.currentChanged.connect(self._on_tab_changed)
         self.summary_tab.export_requested.connect(lambda ext: self._download_excel(True, ext))

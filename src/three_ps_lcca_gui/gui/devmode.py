@@ -18,26 +18,11 @@ def setup_dev_menu(parent_window, menubar):
 
     # --- Material import template (built fresh at the chosen place, no copy kept) ---
     def _download_template():
-        from pathlib import Path
-        from PySide6.QtWidgets import QFileDialog
-        from three_ps_lcca_gui.gui.assets.templates.material_import_template import (
-            FILE_NAME, save_template)
-        ods_filter = "OpenDocument Spreadsheet (*.ods)"
-        path, chosen = QFileDialog.getSaveFileName(
-            parent_window, "Save material import template",
-            str(Path.home() / FILE_NAME),
-            f"Excel Files (*.xlsx);;{ods_filter}")
-        if not path:
-            return
-        if not path.lower().endswith((".xlsx", ".ods")):
-            path += ".ods" if chosen == ods_filter else ".xlsx"
-        try:
-            out = save_template(path)
-            QMessageBox.information(parent_window, "Template", f"Saved to:\n{out}")
-        except Exception as exc:
-            QMessageBox.critical(parent_window, "Template Error", str(exc))
+        from three_ps_lcca_gui.gui.components.structure.import_template import (
+            download_import_template)
+        download_import_template(parent_window)
 
-    action_template = QAction("Download Material Import Template (.xlsx / .ods)…", parent_window)
+    action_template = QAction("Download Material Import Template (.xlsx / .ods)", parent_window)
     action_template.triggered.connect(_download_template)
     dev_menu.addAction(action_template)
     dev_menu.addSeparator()

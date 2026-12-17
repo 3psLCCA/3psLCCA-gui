@@ -47,6 +47,7 @@ from three_ps_lcca_gui.gui.components.outputs.outputs_page import OutputsPage
 from three_ps_lcca_gui.gui.components.global_info.main import GeneralInfo
 from three_ps_lcca_gui.gui.components.bridge_data.main import BridgeData
 from three_ps_lcca_gui.gui.components.structure.main import StructureTabView
+from three_ps_lcca_gui.gui.components.structure.import_template import download_import_template
 from three_ps_lcca_gui.gui.components.traffic_data.main import TrafficData
 from three_ps_lcca_gui.gui.components.financial_data.main import FinancialData
 from three_ps_lcca_gui.gui.components.carbon_emission.main import CarbonEmissionTabView
@@ -600,6 +601,14 @@ class ProjectWindow(QMainWindow):
         self.actionExportBOQ.triggered.connect(
             lambda: self._export_structure(True))
         self.menuExport.addAction(self.actionExportBOQ)
+
+        self.menuExport.addSeparator()
+
+        self.actionExportImportTemplate = QAction(
+            "Blank material import template (Excel / ODS)", self)
+        self.actionExportImportTemplate.triggered.connect(
+            lambda: download_import_template(self))
+        self.menuExport.addAction(self.actionExportImportTemplate)
 
         self.menuProject.addMenu(self.menuExport)
 

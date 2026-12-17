@@ -199,6 +199,15 @@ def export_all_chunks(engine, path: str, fmt: dict) -> tuple[int, list[str]]:
                 sheets_with_data.append(sheet_name)
                 total += len(rows)
 
+        if fmt["engine"] == "openpyxl":
+            # openpyxl turns any text starting with "=" into a formula; this
+            # export has no formulas of its own, so keep all such cells as text
+            for ws in writer.book.worksheets:
+                for row in ws.iter_rows():
+                    for cell in row:
+                        if cell.data_type == "f":
+                            cell.data_type = "s"
+
     return total, sheets_with_data
 
 
@@ -328,6 +337,9 @@ def _write_boq_xlsx(path, cells, bold, fills, widths):
     ws.title = "BOQ"
     for (r, c), val in cells.items():
         cell = ws.cell(row=r, column=c, value=val[0] if isinstance(val, tuple) else val)
+        if isinstance(val, str):
+            # user text (names, units): always text, so "=..." never runs as a formula
+            cell.data_type = "s"
         if r in bold:
             cell.font = Font(bold=True, size=14 if r == 1 else 11)
         if c >= 4 and r > 5:
