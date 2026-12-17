@@ -115,7 +115,7 @@ def get_bridge_data() -> dict:
             "location":                     str,
             "bridge_type":                  str,    # e.g. "Girder"
             "span":                         float,
-            "carriageway_width":            float,
+            "carriageway_width":            float,  # overall width of the bridge
             "num_lanes":                    int,
             "vehicle_path_direction":       str,    # e.g. "One Way"
             "footpath":                     str,    # e.g. "No footpath"
@@ -126,6 +126,13 @@ def get_bridge_data() -> dict:
         }
     """
     return get_chunk("bridge_data")
+
+
+def deck_area(bridge: dict | None) -> float:
+    """Span x overall width in m2; 0 when either is not entered.
+    The overall width is saved under the older key ``carriageway_width``."""
+    bridge = bridge or {}
+    return float(bridge.get("span") or 0) * float(bridge.get("carriageway_width") or 0)
 
 
 def get_design_life() -> int | None:

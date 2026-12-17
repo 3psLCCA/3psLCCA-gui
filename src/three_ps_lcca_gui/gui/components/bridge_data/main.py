@@ -104,9 +104,9 @@ BRIDGE_FIELDS = [
         default=0.0,
     ),
     FieldDef(
-        "carriageway_width",
-        "Carriageway Width",
-        "[Clear width of the roadway portion of the bridge deck expressed in meters.]",
+        "carriageway_width",  # key kept for saved projects; holds the overall width
+        "Overall Width",
+        "[Out-to-out width of the bridge deck, including carriageway, footpaths, kerbs and crash barriers.]",
         "float",
         options=(0.0, 9999.0, DECIMAL_PLACES),
         unit="(m)",
@@ -207,8 +207,8 @@ BRIDGE_WARN_RULES = {
     "carriageway_width": (
         1.5,
         50.0,
-        "Carriageway Width is below 1.5 m - this is narrower than a standard traffic lane; confirm the width is entered in metres",
-        "Carriageway Width exceeds 50 m - this is wider than most multi-lane roads; verify the value is entered in metres",
+        "Overall Width is below 1.5 m - this is narrower than a single traffic lane; confirm it is the full deck width in metres",
+        "Overall Width exceeds 50 m - this is wider than most bridge decks; verify the value is entered in metres",
     ),
     "num_lanes": (None, 16, None, "Number of Lanes exceeds 16 - this is unusually high; confirm this is the total number of traffic lanes on the bridge deck"),
     # "wind_speed": (None, 80.0, None, "Wind speed exceeds 80 m/s - please verify"),

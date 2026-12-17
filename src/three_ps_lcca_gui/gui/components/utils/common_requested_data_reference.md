@@ -42,7 +42,7 @@ Return the project name string.
     "location":                     str,
     "bridge_type":                  str,    # e.g. "Girder"
     "span":                         float,
-    "carriageway_width":            float,
+    "carriageway_width":            float,  # overall width of the bridge
     "num_lanes":                    int,
     "vehicle_path_direction":       str,    # e.g. "One Way"
     "footpath":                     str,    # e.g. "No footpath"
@@ -54,6 +54,9 @@ Return the project name string.
     "days_per_month":               int,    # e.g. 30
 }
 ```
+
+### `deck_area(bridge: dict | None) -> float`
+Span × overall width (`carriageway_width`) in m² from a bridge data dict; 0 when either is not entered. Used for the cost per m² of bridge (Results card, Comparison cards, PDF results table).
 
 ### `get_design_life() -> int | None`
 Returns `bridge_data["design_life"]`.
