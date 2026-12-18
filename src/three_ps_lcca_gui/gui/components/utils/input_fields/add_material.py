@@ -56,25 +56,41 @@ FIELD_DEFINITIONS = {
         ),
         "required": False,
     },
-    # ── Recyclability ───────────────────────────────────────────────────────
-    "scrap_rate": {
-        "label": "Scrap Rate (per unit)",
+    # ── End-of-life ─────────────────────────────────────────────────────────
+    # The quantity is split across reuse, scrap and dumping after demolition;
+    # each route's value = quantity x share x rate. Dumping takes the rest.
+    "reuse_percentage": {
+        "label": "Reuse Share (%)",
+        "explanation": "Share of the material quantity that is reused after demolition. Example: 20.",
+        "required": False,
+    },
+    "reuse_rate": {
+        "label": "Reuse Rate (per unit)",
         "explanation": (
-            "Salvage value received per unit of material after demolition, "
-            "expressed in the project's base currency per unit (e.g., per kg, per ton, per m³). "
-            "This represents the resale price of the recovered material. "
-            "Example: If new steel costs 100 per kg and recovered scrap steel "
-            "can be sold for 50 per kg, enter 50."
+            "Value received per unit of reused material, in the project currency per unit. "
+            "Entered as a positive number; it is counted as a credit."
         ),
         "required": False,
     },
-    "post_demolition_recovery_percentage": {
-        "label": "Post-Demolition Recovery (%)",
+    "scrap_percentage": {
+        "label": "Scrap Share (%)",
+        "explanation": "Share of the material quantity sold as scrap after demolition. Example: 70.",
+        "required": False,
+    },
+    "scrap_rate": {
+        "label": "Scrap Rate (per unit)",
         "explanation": (
-            "Percentage of the original installed material quantity that remains "
-            "recoverable after demolition. "
-            "Example: If 100 kg of steel was initially used and 90 kg can be "
-            "recovered, enter 90."
+            "Salvage value received per unit of scrap, in the project currency per unit. "
+            "Entered as a positive number; it is counted as a credit. "
+            "Example: if recovered scrap steel sells for 50 per kg, enter 50."
+        ),
+        "required": False,
+    },
+    "dumping_rate": {
+        "label": "Dumping Rate (per unit)",
+        "explanation": (
+            "Cost per unit of dumping the rest of the material (100 - reuse - scrap %), "
+            "in the project currency per unit. Counted as a cost."
         ),
         "required": False,
     },
