@@ -24,6 +24,7 @@ import traceback
 
 from .base_table import StructureTableWidget, _make_msgbox
 from .material_dialog import MaterialDialog, name_key
+from .defaults import PAGE_DEFAULT_SHEET, prune_deleted_components
 from ...utils.definitions import UNIT_DISPLAY
 from ...utils.validation_helpers import freeze_widgets
 from ...utils.display_format import fmt, fmt_comma
@@ -229,7 +230,11 @@ class StructureManagerWidget(QWidget):
                     if active:
                         meta["is_deleted"] = False
                         healed = True
-            if healed:
+            # Drop deleted components left with nothing to restore (older projects)
+            data_pruned, reg_pruned = prune_deleted_components(self.chunk_name, data, registry)
+            if data_pruned:
+                self.controller.engine.stage_update(chunk_name=self.chunk_name, data=data)
+            if healed or reg_pruned:
                 self._save_registry(registry)
 
             info = self.controller.engine.fetch_chunk("general_info") or {}
@@ -429,10 +434,10 @@ class StructureManagerWidget(QWidget):
 
         original_index = len(current_data[comp_name]) - 1
         self.data = current_data
-        # Also ensure the component exists in page registry
-        if comp_name not in self._page_registry:
-            registry = self._get_registry()
-            from .defaults import PAGE_DEFAULT_SHEET
+        # Also ensure the component exists in page registry. Read it fresh:
+        # the Trash tab may have removed a deleted component since our copy.
+        registry = self._get_registry()
+        if comp_name not in registry.get(self.chunk_name, {}):
             default_sheet = PAGE_DEFAULT_SHEET.get(self.chunk_name, "Miscellaneous")
             registry.setdefault(self.chunk_name, {})[comp_name] = {
                 "search_cat": {"component": comp_name, "sheet": default_sheet},
@@ -819,6 +824,10 @@ class StructureManagerWidget(QWidget):
                 return
             registry = self._get_registry()
             registry.setdefault(self.chunk_name, {}).setdefault(name, {})["is_deleted"] = True
+            # nothing in the trash to restore it from: drop its empty key too
+            data_pruned, _ = prune_deleted_components(self.chunk_name, current_data, registry)
+            if data_pruned:
+                self.controller.engine.stage_update(chunk_name=self.chunk_name, data=current_data)
             self._page_registry = registry[self.chunk_name]
             self._save_registry(registry)
             _dev_log(f"[Construction Works] {self.chunk_name}: deleted component {name!r}")  # DEBUG data update log

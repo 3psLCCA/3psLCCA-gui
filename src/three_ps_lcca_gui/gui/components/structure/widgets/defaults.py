@@ -44,3 +44,29 @@ PAGE_DEFAULT_SHEET: dict[str, str] = {
     "str_super_structure": "Super Structure",
     "str_misc":            "Miscellaneous",
 }
+
+
+def prune_deleted_components(chunk_name: str, data: dict, registry: dict) -> tuple[bool, bool]:
+    """Drop deleted components that have nothing left to restore.
+
+    A component deleted via "Delete Component" keeps its chunk key while the
+    trash still holds its items, so restoring them brings it back. Once its
+    list is empty that key is stale: remove it from the chunk. A custom
+    component also leaves the registry; a default one stays there marked
+    is_deleted, so the record that the user deleted it is kept.
+
+    Edits data and registry in place. Returns (data_changed, registry_changed).
+    """
+    page_reg = registry.get(chunk_name, {})
+    page_defaults = STRUCTURE_DEFAULTS.get(chunk_name, {})
+    data_changed = registry_changed = False
+    for comp, meta in list(page_reg.items()):
+        if not meta.get("is_deleted", False) or data.get(comp):
+            continue
+        if comp in data:
+            del data[comp]
+            data_changed = True
+        if comp not in page_defaults:
+            del page_reg[comp]
+            registry_changed = True
+    return data_changed, registry_changed

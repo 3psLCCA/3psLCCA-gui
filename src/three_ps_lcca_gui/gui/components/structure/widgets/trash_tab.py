@@ -9,6 +9,7 @@ from three_ps_lcca_gui.gui.themes import get_token
 from .base_table import _make_msgbox
 from .items_by_tab import ItemsByTabView, TAB_NAMES
 from .material_dialog import name_key
+from .defaults import prune_deleted_components
 from three_ps_lcca_gui.gui._CONFIG import LOG_DATA_UPDATES
 
 # data update log: prints only with LOG_DATA_UPDATES on (_CONFIG.py)
@@ -52,6 +53,8 @@ class TrashTabWidget(ItemsByTabView):
         if not self.controller or not self.controller.engine:
             return
 
+        registry = self._registry()
+        registry_changed = False
         for chunk_id in self.chunks:
             data = self.controller.get_fresh_chunk(chunk_id) or {}
             changed = False
@@ -64,13 +67,24 @@ class TrashTabWidget(ItemsByTabView):
                 if len(data[comp_name]) != before:
                     changed = True
             if changed:
+                # deleted components now have nothing to restore: drop them
+                _, pruned = prune_deleted_components(chunk_id, data, registry)
+                registry_changed |= pruned
                 self.controller.save_chunk_data(chunk_id, data)
                 _dev_log(f"[Trash] {chunk_id}: deleted all trashed items")  # DEBUG data update log
+        if registry_changed:
+            self._save_registry(registry)
 
         self.on_refresh()
         main_view = self.window().findChild(QWidget, "StructureTabView")
         if main_view:
             main_view.update_trash_count()
+
+    def _registry(self) -> dict:
+        return self.controller.engine.fetch_chunk("str_component_registry") or {}
+
+    def _save_registry(self, registry: dict):
+        self.controller.engine.stage_update(chunk_name="str_component_registry", data=registry)
 
     def _refreshed(self, rows_by_chunk):
         self.delete_all_btn.setEnabled(any(rows_by_chunk.values()))
@@ -83,7 +97,13 @@ class TrashTabWidget(ItemsByTabView):
             return
 
         del items[data_index]
+        # a deleted component whose last trashed item this was: drop it.
+        # Items are saved before the registry, as everywhere else.
+        registry = self._registry()
+        _, registry_changed = prune_deleted_components(chunk_id, data, registry)
         self.controller.save_chunk_data(chunk_id, data)
+        if registry_changed:
+            self._save_registry(registry)
         _dev_log(f"[Trash] {chunk_id} > {comp_name}: deleted item #{data_index} for good")  # DEBUG data update log
 
         def _do():
@@ -138,13 +158,11 @@ class TrashTabWidget(ItemsByTabView):
         # When restoring, clear is_deleted from the component registry
         if not should_trash:
             try:
-                registry = self.controller.engine.fetch_chunk("str_component_registry") or {}
+                registry = self._registry()
                 comp_meta = registry.get(chunk_id, {}).get(comp_name, {})
                 if comp_meta.get("is_deleted", False):
                     comp_meta["is_deleted"] = False
-                    self.controller.engine.stage_update(
-                        chunk_name="str_component_registry", data=registry
-                    )
+                    self._save_registry(registry)
             except Exception:
                 pass
 
