@@ -3,7 +3,7 @@ gui/components/structure/widgets/material_dialog.py
 ====================================================
 MaterialDialog and its helper classes / functions.
 Extracted from manager.py so it can be imported by other modules
-(carbon_emission, recycling, etc.) without pulling in StructureManagerWidget.
+(carbon_emission, end_of_life, etc.) without pulling in StructureManagerWidget.
 """
 
 from PySide6.QtWidgets import (
@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QUrl, QStringListModel, Signal, QTimer
 from PySide6.QtGui import (
     QDoubleValidator,
+    QValidator,
     QDesktopServices,
     QStandardItemModel,
     QStandardItem,
@@ -46,6 +47,7 @@ from ...utils.input_fields.add_material import FIELD_DEFINITIONS
 from ...utils.form_builder.form_builder import _PLACEHOLDER
 from ...utils.unit_resolver import get_unit_info as _get_unit_info_impl, suggest_cf
 from ...utils.doc_link import doc_inline, doc_label
+from ...utils.common_requested_data import get_currency
 from ..registry.material_catalog import list_databases
 from ..registry.search_engine import MaterialSearchEngine, AdvancedSearchEngine, _component_matches
 
@@ -504,6 +506,35 @@ def _num(value):
         return None
 
 
+# End-of-life routes of a material after demolition: (key, label).
+# Each route has a share of the quantity (%) and a rate per unit; dumping
+# takes the rest of the quantity, so its share is never saved.
+EOL_ROUTES = (("reuse", "Reuse"), ("scrap", "Scrap"), ("dumping", "Dumping"))
+# Saved value keys, and the matching Excel column keys, in the same order
+_EOL_VALUE_KEYS = ("reuse_percentage", "reuse_rate", "scrap_percentage", "scrap_rate", "dumping_rate")
+_EXCEL_EOL_KEYS = ("reuse_pct", "reuse_rate", "scrap_pct", "scrap_rate", "dumping_rate")
+
+
+class _ShareValidator(QDoubleValidator):
+    """A share (%) from 0 to top; a value above top cannot be typed at all
+    (QDoubleValidator alone lets some of them through as Intermediate)."""
+
+    def validate(self, text, pos):
+        state, text, pos = super().validate(text, pos)
+        value = _num(text)
+        if state != QValidator.Invalid and value is not None and value > self.top():
+            return QValidator.Invalid, text, pos
+        return state, text, pos
+
+
+def eol_shares(reuse_pct, scrap_pct) -> dict:
+    """{route: share %}; dumping = 100 - reuse - scrap (below 0 when they add up to over 100).
+    Rounded to the decimals a share can have, so 12.3 + 87.7 leaves 0, not -1e-14."""
+    reuse, scrap = _num(reuse_pct) or 0.0, _num(scrap_pct) or 0.0
+    return {"reuse": reuse, "scrap": scrap,
+            "dumping": round(100.0 - reuse - scrap, DECIMAL_PLACES_CUSTOM) + 0.0}  # + 0.0: no "-0"
+
+
 def name_key(name) -> str:
     """A material name as duplicate checks compare it: case and spacing
     ignored ("  Abc   def " is "abc def"); the saved name is not changed."""
@@ -521,14 +552,14 @@ def _field_text(value) -> str:
 
 def check_material(
     name, unit, quantity, rate, carbon_on, carbon_den, emission, conversion,
-    recycle_on, scrap, recovery,
+    eol_on, reuse_pct, reuse_rate, scrap_pct, scrap_rate, dumping_rate,
 ) -> list[tuple[str, str, str, str | None]]:
     """The Add Material rules, in the order the dialog asks them.
 
     Each problem is (level, title, message, turns_off):
       "error"   - cannot be saved
       "warning" - saved only if the user continues; *turns_off* names the
-                  section ("carbon" / "recycle") that is then left out
+                  section ("carbon" / "eol") that is then left out
     Shared by MaterialDialog and the Excel import, so both check the same.
     """
     problems = []
@@ -574,20 +605,25 @@ def check_material(
                                  f"Unit mismatch: material is {mat_dim}, carbon unit is {den_dim}.\n"
                                  "Conversion factor is 1.0 - is this correct?", None))
 
-    if recycle_on:
-        scrap_val, recovery_val = _num(scrap), _num(recovery)
-        if (recovery_val or 0) > 100:
-            problems.append(("error", "Validation Error", "Recovery percentage cannot exceed 100%.", None))
-        scrap_none = scrap_val is None or scrap_val <= 0
-        recovery_none = recovery_val is None or recovery_val <= 0
-        if scrap_none and recovery_none:
-            detail = (
-                "Both scrap rate and recovery percentage are blank"
-                if scrap_val is None and recovery_val is None
-                else "Both scrap rate and recovery percentage are zero or blank"
-            )
-            problems.append(("warning", "Recyclability",
-                             f"{detail} - recyclability will be excluded.", "recycle"))
+    if eol_on:
+        rates = {"reuse": _num(reuse_rate), "scrap": _num(scrap_rate), "dumping": _num(dumping_rate)}
+        entered = [_num(reuse_pct), _num(scrap_pct), *rates.values()]
+        shares = eol_shares(reuse_pct, scrap_pct)
+        if any(x is not None and x < 0 for x in entered):
+            problems.append(("error", "Validation Error",
+                             "End-of-life shares and rates cannot be negative.", None))
+        elif shares["dumping"] < 0:
+            problems.append(("error", "Validation Error",
+                             "Reuse and scrap shares add up to more than 100%.", None))
+        elif all((r or 0) <= 0 for r in rates.values()):
+            problems.append(("warning", "End-of-life",
+                             "All end-of-life rates are zero or blank - end-of-life will be excluded.", "eol"))
+        else:
+            for key, label in EOL_ROUTES:
+                if shares[key] > 0 and (rates[key] or 0) <= 0:
+                    problems.append(("warning", "End-of-life",
+                                     f"{label} share is {shares[key]:g}% but its rate is zero or blank - "
+                                     f"{label.lower()} adds nothing.", None))
     return problems
 
 
@@ -643,13 +679,16 @@ def convert_sor_item_to_material(dict_b: dict) -> dict:
         ),
         "carbon_emission_src": dict_b.get("carbon_emission_src", "") if _valid(dict_b.get("carbon_emission_src")) else "",
         "conversion_factor": dict_b.get("conversion_factor") if _valid(dict_b.get("conversion_factor")) else None,
+        "reuse_percentage": None,
+        "reuse_rate": None,
+        "scrap_percentage": None,
         "scrap_rate": None,
-        "post_demolition_recovery_percentage": None,
+        "dumping_rate": None,
     }
     state = {
         "in_trash": False,
         "included_in_carbon_emission": carbon_eligible,
-        "included_in_recyclability": False,
+        "included_in_end_of_life": False,
         "allow_edit_checked": False,
     }
     db_original = {
@@ -861,7 +900,7 @@ class MaterialDialog(QDialog):
         parent=None,
         data: dict = None,
         emissions_only: bool = False,
-        recyclability_only: bool = False,
+        end_of_life_only: bool = False,
         country: str = None,
         sor_db_key: str = None,
         search_cat: dict = None,
@@ -870,7 +909,7 @@ class MaterialDialog(QDialog):
         super().__init__(parent)
         self.is_edit = data is not None
         self.emissions_only = emissions_only
-        self.recyclability_only = recyclability_only
+        self.end_of_life_only = end_of_life_only
         self._comp_name = comp_name
         self._search_cat = search_cat  # {"component": ..., "sheet": ...} or None
         self._sor_item = None
@@ -883,8 +922,8 @@ class MaterialDialog(QDialog):
         mat_name = (
             data.get("values", {}).get("material_name", "") if data else ""
         ) or comp_name
-        if recyclability_only:
-            self.setWindowTitle(f"Edit Recyclability - {mat_name}")
+        if end_of_life_only:
+            self.setWindowTitle(f"Edit End-of-life - {mat_name}")
         elif emissions_only:
             self.setWindowTitle(f"Edit Emission Data - {mat_name}")
         elif self.is_edit:
@@ -934,7 +973,7 @@ class MaterialDialog(QDialog):
         self._sor_db_key = (sor_db_key or "").strip()
 
         # ── Active SOR info label ─────────────────────────────────────────
-        if show_sor_info and not (emissions_only or recyclability_only):
+        if show_sor_info and not (emissions_only or end_of_life_only):
             sor_info_row = QHBoxLayout()
             sor_info_row.setContentsMargins(0, 0, 0, 0)
             sor_info_row.setSpacing(4)
@@ -990,7 +1029,7 @@ class MaterialDialog(QDialog):
 
         # ── Sub-category filter ───────────────────────────────────────────
         self.type_filter_cb = None
-        if self._sor_db_key and not (emissions_only or recyclability_only):
+        if self._sor_db_key and not (emissions_only or end_of_life_only):
             sub_row = QHBoxLayout()
             sub_row.setContentsMargins(0, 0, 0, 0)
             sub_row.setSpacing(8)
@@ -1229,48 +1268,82 @@ class MaterialDialog(QDialog):
 
         root.addWidget(self.carbon_container)
 
-        # ── Recyclability ─────────────────────────────────────────────────
+        # ── End-of-life ───────────────────────────────────────────────────
         root.addWidget(_divider())
 
-        recycle_hdr = QHBoxLayout()
-        recycle_title = QLabel("Recyclability")
-        recycle_title.setStyleSheet(f"font-weight: 600; font-size: {FS_MD}pt;")
-        recycle_hdr.addWidget(recycle_title)
-        recycle_hdr.addStretch()
-        self.recycle_chk = QCheckBox("Include")
-        self.recycle_chk.setChecked(s.get("included_in_recyclability", False))
-        recycle_hdr.addWidget(self.recycle_chk)
-        root.addLayout(recycle_hdr)
+        eol_hdr = QHBoxLayout()
+        eol_title = QLabel("End-of-life")
+        eol_title.setStyleSheet(f"font-weight: 600; font-size: {FS_MD}pt;")
+        eol_hdr.addWidget(eol_title)
+        eol_hdr.addStretch()
+        self.eol_chk = QCheckBox("Include")
+        self.eol_chk.setChecked(s.get("included_in_end_of_life", False))
+        eol_hdr.addWidget(self.eol_chk)
+        root.addLayout(eol_hdr)
 
-        self.recycle_container = QWidget()
-        rl = QHBoxLayout(self.recycle_container)
-        rl.setContentsMargins(0, 4, 0, 0)
-        rl.setSpacing(12)
+        # One row per route: share of the quantity (%) and rate per unit, as
+        # Rate / Rate Source. Dumping's share is the rest, so it is shown, not entered.
+        self.eol_container = QWidget()
+        el = QVBoxLayout(self.eol_container)
+        el.setContentsMargins(0, 4, 0, 0)
+        el.setSpacing(10)
 
-        scrap_col = QVBoxLayout()
-        scrap_col.setSpacing(3)
-        scrap_col.addWidget(_lbl("Scrap Rate (unit cost)", "scrap_rate"))
-        self.scrap_in = QLineEdit(_field_text(v.get("scrap_rate")))
-        self.scrap_in.setPlaceholderText("e.g. 50")
-        self.scrap_in.setMinimumHeight(32)
-        self.scrap_in.setValidator(dbl)
-        scrap_col.addWidget(self.scrap_in)
-        rl.addLayout(scrap_col, stretch=1)
+        # reuse + scrap can't pass 100: each share's top is 100 - the other's
+        def _share_validator():
+            sv = _ShareValidator(0.0, 100.0, DECIMAL_PLACES_CUSTOM, self)
+            sv.setNotation(QDoubleValidator.StandardNotation)
+            return sv
 
-        recov_col = QVBoxLayout()
-        recov_col.setSpacing(3)
-        recov_col.addWidget(_lbl("Recovery after Demolition (%)", "post_demolition_recovery_percentage"))
-        self.recycling_perc_in = QLineEdit(
-            _field_text(v.get("post_demolition_recovery_percentage")))
-        self.recycling_perc_in.setPlaceholderText("e.g. 90")
-        self.recycling_perc_in.setMinimumHeight(32)
-        perc_v = QDoubleValidator(0.0, 100.0, DECIMAL_PLACES_CUSTOM)
-        perc_v.setNotation(QDoubleValidator.StandardNotation)
-        self.recycling_perc_in.setValidator(perc_v)
-        recov_col.addWidget(self.recycling_perc_in)
-        rl.addLayout(recov_col, stretch=1)
+        def _eol_input(value, placeholder, validator):
+            w = QLineEdit(_field_text(value))
+            w.setPlaceholderText(placeholder)
+            w.setMinimumHeight(32)
+            if validator is not None:
+                w.setValidator(validator)
+            return w
 
-        root.addWidget(self.recycle_container)
+        self.reuse_pct_in = _eol_input(v.get("reuse_percentage"), "e.g. 20", _share_validator())
+        self.reuse_rate_in = _eol_input(v.get("reuse_rate"), "e.g. 2000", dbl)
+        self.scrap_pct_in = _eol_input(v.get("scrap_percentage"), "e.g. 70", _share_validator())
+        self.scrap_rate_in = _eol_input(v.get("scrap_rate"), "e.g. 50", dbl)
+        self.dumping_pct_in = _eol_input(None, "", None)
+        self.dumping_pct_in.setEnabled(False)
+        self.dumping_pct_in.setToolTip("100 - reuse - scrap")
+        self.dumping_rate_in = _eol_input(v.get("dumping_rate"), "e.g. 300", dbl)
+
+        self._eol_rate_lbls = []  # (label widget, route label): text set with the currency and unit
+        for (key, label), pct_in, rate_in in zip(
+            EOL_ROUTES,
+            (self.reuse_pct_in, self.scrap_pct_in, self.dumping_pct_in),
+            (self.reuse_rate_in, self.scrap_rate_in, self.dumping_rate_in),
+        ):
+            row = QHBoxLayout()
+            row.setSpacing(12)
+            pct_col = QVBoxLayout()
+            pct_col.setSpacing(3)
+            pct_col.addWidget(_lbl(f"{label} Share (%)", f"{key}_percentage"))
+            pct_col.addWidget(pct_in)
+            row.addLayout(pct_col, stretch=1)
+            rate_col = QVBoxLayout()
+            rate_col.setSpacing(3)
+            rate_lbl = _lbl("", f"{key}_rate")
+            self._eol_rate_lbls.append((rate_lbl, label))
+            rate_col.addWidget(rate_lbl)
+            rate_col.addWidget(rate_in)
+            row.addLayout(rate_col, stretch=1)
+            el.addLayout(row)
+
+        # the entered end-of-life inputs (dumping's share is worked out)
+        self._eol_inputs = (self.reuse_pct_in, self.reuse_rate_in, self.scrap_pct_in,
+                            self.scrap_rate_in, self.dumping_rate_in)
+
+        self.reuse_pct_in.textChanged.connect(self._update_eol_shares)
+        self.scrap_pct_in.textChanged.connect(self._update_eol_shares)
+        self.unit_in.currentIndexChanged.connect(self._update_eol_rate_header)
+        self._update_eol_shares()
+        self._update_eol_rate_header()
+
+        root.addWidget(self.eol_container)
 
         root.addStretch()
 
@@ -1333,8 +1406,7 @@ class MaterialDialog(QDialog):
                 self.src_in,
                 self.carbon_em_in,
                 self.conv_factor_in,
-                self.scrap_in,
-                self.recycling_perc_in,
+                *self._eol_inputs,
             ):
                 _w.setReadOnly(True)
 
@@ -1344,7 +1416,7 @@ class MaterialDialog(QDialog):
                 self.carbon_denom_cb,
                 self._allow_edit_chk,
                 self.carbon_chk,
-                self.recycle_chk,
+                self.eol_chk,
             ):
                 _w.setEnabled(False)
 
@@ -1354,21 +1426,20 @@ class MaterialDialog(QDialog):
             if self.type_filter_cb:
                 self.type_filter_cb.setEnabled(False)
 
-        # ── Freeze fields for emissions_only / recyclability_only modes ───
+        # ── Freeze fields for emissions_only / end_of_life_only modes ───
         if emissions_only:
             for w in (
                 self.name_in,
                 self.qty_in,
                 self.rate_in,
                 self.src_in,
-                self.scrap_in,
-                self.recycling_perc_in,
+                *self._eol_inputs,
             ):
                 w.setReadOnly(True)
             self.unit_in.setEnabled(False)
-            self.recycle_chk.setEnabled(False)
+            self.eol_chk.setEnabled(False)
             self.save_btn.setText("Save Emission Data")
-        elif recyclability_only:
+        elif end_of_life_only:
             for w in (
                 self.name_in,
                 self.qty_in,
@@ -1382,13 +1453,13 @@ class MaterialDialog(QDialog):
             self.unit_in.setEnabled(False)
             self.carbon_chk.setEnabled(False)
             self.carbon_denom_cb.setEnabled(False)
-            self.save_btn.setText("Save Recyclability Data")
+            self.save_btn.setText("Save End-of-life Data")
 
         # ── Wire signals ──────────────────────────────────────────────────
         self.carbon_chk.toggled.connect(self.carbon_container.setVisible)
-        self.recycle_chk.toggled.connect(self.recycle_container.setVisible)
+        self.eol_chk.toggled.connect(self.eol_container.setVisible)
         self.carbon_container.setVisible(self.carbon_chk.isChecked())
-        self.recycle_container.setVisible(self.recycle_chk.isChecked())
+        self.eol_container.setVisible(self.eol_chk.isChecked())
 
         self.carbon_denom_cb.currentIndexChanged.connect(
             self._on_denom_combobox_changed
@@ -1413,7 +1484,7 @@ class MaterialDialog(QDialog):
             self._allow_edit_chk.setChecked(saved_allow_edit)
             self._allow_edit_chk.blockSignals(False)
             self._lock_autofilled_fields(not saved_allow_edit)
-            if saved_allow_edit and not self.recyclability_only:
+            if saved_allow_edit and not self.end_of_life_only:
                 self._sor_carbon_available = True
                 self.carbon_chk.setEnabled(True)
             # emissions_only mode must be able to edit carbon fields regardless of lock state
@@ -1534,9 +1605,9 @@ class MaterialDialog(QDialog):
             self._sor_filling = False
         self._sor_item = None
         self._sor_filled_name = None
+        self._lock_autofilled_fields(False)  # before _db_original is cleared: it decides the Excel lock
         self._db_original = {}
         self._user_edited_snapshot = {}
-        self._lock_autofilled_fields(False)
         self._allow_edit_chk.blockSignals(True)
         self._allow_edit_chk.setChecked(False)
         self._allow_edit_chk.blockSignals(False)
@@ -1632,28 +1703,33 @@ class MaterialDialog(QDialog):
         if self._skip_btn is not None:
             self._skip_btn.setVisible(False)
 
+    def _excel_lock_covers_all(self) -> bool:
+        """An Excel row's name, quantity and end-of-life also came from the
+        file, so in the full dialog the Excel lock covers every input.
+        (The emissions-only / end-of-life-only dialogs keep their own read-only set.)"""
+        return self._db_original.get("action") == "excel" and not (
+            self.emissions_only or self.end_of_life_only
+        )
+
     def _lock_autofilled_fields(self, lock: bool):
         # qty_in is always freely editable; everything else is DB-filled.
         self.unit_in.setEnabled(not lock)
         self.id_in.setReadOnly(lock)
         self.rate_in.setReadOnly(lock)
         self.src_in.setReadOnly(lock)
-        self.carbon_em_in.setReadOnly(lock)
-        self.carbon_denom_cb.setEnabled(not lock)
-        self.carbon_src_in.setReadOnly(lock)
-        self.conv_factor_in.setReadOnly(lock)
-        # An Excel row's name, quantity and recycling also came from the
-        # file, so the Excel lock covers every input.
-        # (The emissions/recyclability-only dialogs keep their own read-only set.)
-        if self._db_original.get("action") == "excel" and not (
-            self.emissions_only or self.recyclability_only
-        ):
+        # the End-of-life dialog never edits carbon (and doesn't check it on save)
+        carbon_lock = lock or self.end_of_life_only
+        self.carbon_em_in.setReadOnly(carbon_lock)
+        self.carbon_denom_cb.setEnabled(not carbon_lock)
+        self.carbon_src_in.setReadOnly(carbon_lock)
+        self.conv_factor_in.setReadOnly(carbon_lock)
+        if self._excel_lock_covers_all():
             self.name_in.setReadOnly(lock)
             self.qty_in.setReadOnly(lock)
-            self.scrap_in.setReadOnly(lock)
-            self.recycling_perc_in.setReadOnly(lock)
+            for w in self._eol_inputs:
+                w.setReadOnly(lock)
             self.carbon_chk.setEnabled(not lock)
-            self.recycle_chk.setEnabled(not lock)
+            self.eol_chk.setEnabled(not lock)
 
     def _on_allow_edit_toggled(self, checked: bool):
         """Unlock autofilled fields when checked; restore values and re-lock when unchecked."""
@@ -1674,7 +1750,10 @@ class MaterialDialog(QDialog):
                     self.carbon_src_in.setText(snap.get("carbon_src", ""))
                     self.conv_factor_in.setText(snap.get("conv_factor", ""))
                     self.carbon_chk.setChecked(snap.get("carbon_chk", False))
-                    self.recycle_chk.setChecked(snap.get("recycle_chk", False))
+                    if "eol_texts" in snap:
+                        self.eol_chk.setChecked(snap["eol_chk"])
+                        for w, text in zip(self._eol_inputs, snap["eol_texts"]):
+                            w.setText(text)
                 finally:
                     self._sor_filling = False
             else:
@@ -1699,8 +1778,12 @@ class MaterialDialog(QDialog):
                     "carbon_src": self.carbon_src_in.text(),
                     "conv_factor": self.conv_factor_in.text(),
                     "carbon_chk": self.carbon_chk.isChecked(),
-                    "recycle_chk": self.recycle_chk.isChecked(),
                 }
+                if self._excel_lock_covers_all():
+                    # end-of-life is overwritten from the file below; anywhere
+                    # else it's never touched, so it's not kept or put back
+                    self._user_edited_snapshot["eol_chk"] = self.eol_chk.isChecked()
+                    self._user_edited_snapshot["eol_texts"] = [w.text() for w in self._eol_inputs]
                 # Restore all values from the DB suggestion that was selected
                 self._sor_filling = True
                 try:
@@ -1750,18 +1833,16 @@ class MaterialDialog(QDialog):
                         "" if cf in (0, 0.0) else _field_text(cf)
                     )
 
-                    self.recycle_chk.setChecked(False)
-                    self.recycle_chk.setEnabled(True)
-
                     if item.get("action") == "excel":
-                        # every value came from the file: put all of them back
+                        # name and quantity came from the file too: put them back
                         self.name_in.setText(item.get("name") or "")
                         self.qty_in.setText(item.get("quantity") or "")
-                        scrap = item.get("scrap_rate") or ""
-                        recovery = item.get("recovery_pct") or ""
-                        self.scrap_in.setText(scrap)
-                        self.recycling_perc_in.setText(recovery)
-                        self.recycle_chk.setChecked(bool(scrap or recovery))
+                    if self._excel_lock_covers_all():
+                        # so did end-of-life, but the single-section dialogs leave it alone
+                        eol = [item.get(k) or "" for k in _EXCEL_EOL_KEYS]
+                        for w, text in zip(self._eol_inputs, eol):
+                            w.setText(text)
+                        self.eol_chk.setChecked(any(eol))
                 finally:
                     self._sor_filling = False
                 self._update_cf()
@@ -1781,6 +1862,8 @@ class MaterialDialog(QDialog):
                 self._sor_filling = False
 
         self._lock_autofilled_fields(not checked)
+        if self.end_of_life_only:
+            self.carbon_chk.setEnabled(False)  # enabled above; this dialog never edits carbon
 
     def _on_save_to_custom_db(self):
         if not self.name_in.text().strip():
@@ -1882,9 +1965,6 @@ class MaterialDialog(QDialog):
                 self.conv_factor_in.setText(fmt(cf))
             else:
                 self.conv_factor_in.setText("")
-
-            self.recycle_chk.setChecked(False)
-            self.recycle_chk.setEnabled(True)
 
             self._sor_item = item
             self._sor_filled_name = name
@@ -2125,6 +2205,25 @@ class MaterialDialog(QDialog):
             return
         self._update_cf()
 
+    # ── End-of-life ───────────────────────────────────────────────────────
+
+    def _update_eol_shares(self):
+        """Dumping's share = 100 - reuse - scrap; each of reuse and scrap is
+        capped at 100 - the other, so they never add up to over 100."""
+        shares = eol_shares(self.reuse_pct_in.text(), self.scrap_pct_in.text())
+        self.reuse_pct_in.validator().setTop(max(0.0, round(100.0 - shares["scrap"], DECIMAL_PLACES_CUSTOM)))
+        self.scrap_pct_in.validator().setTop(max(0.0, round(100.0 - shares["reuse"], DECIMAL_PLACES_CUSTOM)))
+        over = shares["dumping"] < 0  # only from saved values; typing can't pass 100
+        self.dumping_pct_in.setText("" if over else f"{shares['dumping']:g}")
+        self.dumping_pct_in.setPlaceholderText("Reuse + scrap over 100%" if over else "")
+
+    def _update_eol_rate_header(self):
+        """Rate labels in the project currency per the material's unit."""
+        code = self.unit_in.currentData()
+        unit = _unit_sym(code) if code not in (_PLACEHOLDER, None, "", self._CUSTOM_CODE) else "unit"
+        for lbl, label in self._eol_rate_lbls:
+            lbl.setText(f"{label} Rate ({get_currency()}/{unit})")
+
     # ── Auto conversion factor ────────────────────────────────────────────
 
     def _update_cf(self):
@@ -2204,13 +2303,17 @@ class MaterialDialog(QDialog):
             unit="" if unit == _PLACEHOLDER else unit,
             quantity=self.qty_in.text(),
             rate=self.rate_in.text(),
-            carbon_on=self.carbon_chk.isChecked(),
+            # the emissions-only / end-of-life-only dialogs check only what they edit
+            carbon_on=self.carbon_chk.isChecked() and not self.end_of_life_only,
             carbon_den="" if den == _PLACEHOLDER else den,
             emission=self.carbon_em_in.text(),
             conversion=self.conv_factor_in.text(),
-            recycle_on=self.recycle_chk.isChecked(),
-            scrap=self.scrap_in.text(),
-            recovery=self.recycling_perc_in.text(),
+            eol_on=self.eol_chk.isChecked() and not self.emissions_only,
+            reuse_pct=self.reuse_pct_in.text(),
+            reuse_rate=self.reuse_rate_in.text(),
+            scrap_pct=self.scrap_pct_in.text(),
+            scrap_rate=self.scrap_rate_in.text(),
+            dumping_rate=self.dumping_rate_in.text(),
         )
         for level, title, message, turns_off in problems:
             if level == "error":
@@ -2224,8 +2327,8 @@ class MaterialDialog(QDialog):
                 return
             if turns_off == "carbon":
                 self.carbon_chk.setChecked(False)
-            elif turns_off == "recycle":
-                self.recycle_chk.setChecked(False)
+            elif turns_off == "eol":
+                self.eol_chk.setChecked(False)
 
         if self.is_edit:
             self.accept()
@@ -2266,10 +2369,10 @@ class MaterialDialog(QDialog):
         self.name_in.clear()
         self.qty_in.clear()
         self.carbon_src_in.clear()
-        self.scrap_in.clear()
-        self.recycling_perc_in.clear()
+        for w in self._eol_inputs:
+            w.clear()
         self.carbon_chk.setChecked(False)
-        self.recycle_chk.setChecked(False)
+        self.eol_chk.setChecked(False)
         self._skip_suggestions = prev_skip
 
     # ── Output ────────────────────────────────────────────────────────────
@@ -2294,7 +2397,7 @@ class MaterialDialog(QDialog):
         Consumed by:
           manager.add_material() / open_edit_dialog()
           material_emissions._open_emission_edit()
-          recycling.main._open_recyclability_edit()
+          recycling.main._open_recyclability_edit()  (the End-of-life page)
           custom_material_db.save_material()
         """
         _raw_unit = self.unit_in.currentData() or ""
@@ -2302,7 +2405,7 @@ class MaterialDialog(QDialog):
         unit_to_si, _ = self._get_unit_info(actual_unit)
 
         carbon_on = self.carbon_chk.isChecked()
-        recycle_on = self.recycle_chk.isChecked()
+        eol_on = self.eol_chk.isChecked()
 
         source, source_db_key = self._source()
 
@@ -2332,12 +2435,10 @@ class MaterialDialog(QDialog):
                 ),
                 "carbon_emission_src": _c_src if carbon_on else None,
                 "conversion_factor": float(_cf_text) if _cf_text else None,
-                "scrap_rate": (
-                    float(self.scrap_in.text()) if recycle_on and self.scrap_in.text().strip() else None
-                ),
-                "post_demolition_recovery_percentage": (
-                    float(self.recycling_perc_in.text()) if recycle_on and self.recycling_perc_in.text().strip() else None
-                ),
+                **{
+                    key: (_num(w.text()) if eol_on else None)  # "." alone is blank
+                    for key, w in zip(_EOL_VALUE_KEYS, self._eol_inputs)
+                },
             },
             "meta": {
                 "source": source,
@@ -2349,7 +2450,7 @@ class MaterialDialog(QDialog):
                     True if carbon_on
                     else (None if not self._sor_carbon_available else False)
                 ),
-                "included_in_recyclability": recycle_on,
+                "included_in_end_of_life": eol_on,
                 "allow_edit_checked": self._allow_edit_chk.isChecked(),
             },
         }
