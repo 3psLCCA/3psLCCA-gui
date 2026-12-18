@@ -732,25 +732,28 @@ class StructureManagerWidget(QWidget):
                     f'A component named "{clean_name}" already exists.',
                 )
                 return
-            from .defaults import PAGE_DEFAULT_SHEET
             default_sheet = PAGE_DEFAULT_SHEET.get(self.chunk_name, "Miscellaneous")
-            # Update registry
+            # Update registry: a deleted component of this name comes back
             registry = self._get_registry()
-            registry.setdefault(self.chunk_name, {})[clean_name] = {
-                "search_cat": {"component": clean_name, "sheet": default_sheet},
-                "is_deleted": False,
-            }
-            self._page_registry = registry[self.chunk_name]
+            page_reg = registry.setdefault(self.chunk_name, {})
+            revived = clean_name in page_reg
+            meta = page_reg.get(clean_name, {})
+            meta.setdefault("search_cat", {"component": clean_name, "sheet": default_sheet})
+            meta["is_deleted"] = False
+            page_reg[clean_name] = meta
+            self._page_registry = page_reg
             self._save_registry(registry)
-            # Update chunk
+            # Update chunk: keep its items still in the trash
             current_data = self.controller.engine.fetch_chunk(self.chunk_name) or {}
-            current_data[clean_name] = []
+            current_data.setdefault(clean_name, [])
             self.controller.engine.stage_update(chunk_name=self.chunk_name, data=current_data)
             _dev_log(f"[Construction Works] {self.chunk_name}: added component {clean_name!r} (no chunk_updated)")  # DEBUG data update log
-            sc = registry[self.chunk_name][clean_name]["search_cat"]
-            self.create_section(clean_name, has_items=False, search_cat=sc)
-            self.refresh_summary()  # component count
             self.save_current_state()
+            if revived:
+                self.on_refresh()  # back in its old position, not at the bottom
+                return
+            self.create_section(clean_name, has_items=False, search_cat=meta["search_cat"])
+            self.refresh_summary()  # component count
 
     def rename_component(self, old_name):
         dialog = QInputDialog(self)
@@ -773,9 +776,11 @@ class StructureManagerWidget(QWidget):
                 f'A component named "{new_name}" already exists.',
             )
             return
-        # Update chunk: rename key, preserve items
+        # Update chunk: rename key, preserve items. A deleted component of the
+        # new name may still have items in the trash: keep them, after ours.
         current_data = self.controller.engine.fetch_chunk(self.chunk_name) or {}
-        current_data[new_name] = current_data.pop(old_name, [])
+        moved = current_data.pop(old_name, [])
+        current_data[new_name] = moved + current_data.get(new_name, [])
         self.controller.engine.stage_update(chunk_name=self.chunk_name, data=current_data)
         _dev_log(f"[Construction Works] {self.chunk_name}: renamed component {old_name!r} -> {new_name!r}")  # DEBUG data update log
         # Update registry: rename key, update search_cat component name
