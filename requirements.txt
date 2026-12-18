@@ -9,6 +9,6 @@ PyYAML
 pylatex
 platformdirs
 pywebview
-git+https://github.com/3psLCCA/3psLCCA-core.git@v2.1.1a4
+git+https://github.com/3psLCCA/3psLCCA-core.git@v2.1.1a5
 odfpy
 beautifulsoup4

@@ -17,7 +17,7 @@ dependencies:
   - openpyxl
   - PyYAML
   - pylatex
-  - swas02::three-ps-lcca-core ==2.1.1a4
+  - swas02::three-ps-lcca-core ==2.1.1a5
   - osdag::osdag_latex_env
   - platformdirs
   - tk  # tkinter: the report window (reporter.py) and the launcher's dialogs
