@@ -3,6 +3,7 @@ from pylatex.utils import escape_latex
 
 from ..gui.components.maintenance.main import MAINTENANCE_FIELDS
 from ..gui.components.outputs.data_preparer import DataPreparer
+from ..gui.components.utils.common_requested_data import get_currency
 from ..gui.components.utils.form_builder.form_definitions import FieldDef
 from ..gui.components.utils.form_builder.percent_or_value import resolve_per_or_val
 from ..gui.project_controller import ProjectController
@@ -24,7 +25,6 @@ def _bases(controller: ProjectController) -> dict:
 
     return {
         "initial_construction_cost": safe(lambda: float(cw.get("grand_total"))),
-        "superstructure_cost": safe(lambda: float(cw.get("Super-Structure").get("total"))),
         "initial_carbon_emissions": safe(lambda: DataPreparer._total_kgco2e(ce)),
     }
 
@@ -56,5 +56,8 @@ def maintenance_data_to_latex(controller: ProjectController) -> str:
         if isinstance(f, FieldDef) and f.field_type == "per_or_val":
             data[f.key] = _per_or_val_text(f, data.get(f.key), bases.get(f.percent_of))
             overrides[f.key] = ""  # unit is already in the text
+    currency = get_currency()
+    overrides["bearing_rate"] = f"({currency}/bearing)"
+    overrides["expansion_joint_rate"] = f"({currency}/m)"
     return fields_to_latex(MAINTENANCE_FIELDS, data, "Maintenance Data Summary",
                            "tab:maintenance_data", unit_overrides=overrides)

@@ -139,7 +139,8 @@ present study are summarized below.
 \item Vehicle operating cost, value of time, and accident cost are calculated using standard equations and accepted parameters.
 \item Uniform traffic flow and average operating conditions are assumed during rerouting.
 \item Routine inspections, periodic maintenance, major inspections, and repairs occur at fixed predefined intervals.
-\item Maintenance and repair costs are calculated as a percentage of initial construction or superstructure cost.
+\item Inspection, maintenance and repair costs are entered as a percentage of initial construction cost or as an amount; their carbon emissions are entered as a percentage of initial construction emissions or as an amount in kgCO\textsubscript{2}e.
+\item Bearing replacement cost is the rate per bearing $\times$ number of bearings; expansion joint replacement cost is the rate per running metre $\times$ total joint length, with rates taken from the schedule of rates.
 \item Replacement activities are limited to bearings and expansion joints.
 \item Reconstruction involves demolition of the existing bridge followed by construction of a new bridge with similar functional characteristics.
 \item All interventions occur as scheduled without unplanned delays unless explicitly stated.
@@ -199,7 +200,8 @@ and comparability of results.
 \item Vehicle operating cost, value of time, and accident cost are calculated using standard equations and accepted parameters.
 \item Uniform traffic flow and average operating conditions are assumed during rerouting.
 \item Routine inspections, periodic maintenance, major inspections, and repairs occur at fixed predefined intervals.
-\item Maintenance and repair costs are calculated as a percentage of initial construction or superstructure cost.
+\item Inspection, maintenance and repair costs are entered as a percentage of initial construction cost or as an amount; their carbon emissions are entered as a percentage of initial construction emissions or as an amount in kgCO\textsubscript{2}e.
+\item Bearing replacement cost is the rate per bearing $\times$ number of bearings; expansion joint replacement cost is the rate per running metre $\times$ total joint length, with rates taken from the schedule of rates.
 \item Replacement activities are limited to bearings and expansion joints.
 \item Reconstruction involves demolition of the existing bridge followed by construction of a new bridge with similar functional characteristics.
 \item All interventions occur as scheduled without unplanned delays unless explicitly stated.

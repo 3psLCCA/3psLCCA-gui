@@ -32,10 +32,6 @@ class DataPreparer:
         return (data.get("construction_work_data") or {}).get("grand_total")
 
     @staticmethod
-    def _superstructure_cost(data: dict):
-        return ((data.get("construction_work_data") or {}).get("Super-Structure") or {}).get("total")
-
-    @staticmethod
     def _amount(chunk: dict, key: str, base):
         """The amount for one event: a % is turned into an amount of its base.
 
@@ -43,6 +39,12 @@ class DataPreparer:
         None when it is blank or the base is missing.
         """
         return resolve_per_or_val((chunk or {}).get(key), base).amount
+
+    @staticmethod
+    def _rate_times(chunk: dict, rate_key: str, qty_key: str):
+        """rate x quantity (e.g. rate per bearing x number of bearings); None when either is not saved."""
+        rate, qty = (chunk or {}).get(rate_key), (chunk or {}).get(qty_key)
+        return None if rate is None or qty is None else rate * qty
 
     @staticmethod
     def prepare_construction_costs(data: dict) -> dict:
@@ -91,6 +93,13 @@ class DataPreparer:
                 "Open the Traffic Data page and try again."
             )
         is_global = mode == "GLOBAL"
+        # Projects saved before rate x quantity have none of these keys
+        if any(maint.get(k) is None for k in ("bearing_rate", "number_of_bearings",
+                                               "expansion_joint_rate", "expansion_joint_length")):
+            raise ValueError(
+                "Bearing and expansion joint costs are not entered.\n"
+                "Open the Maintenance page, enter the rates and quantities, and try again."
+            )
 
         # Social cost of carbon only from the SCC tab, saved per kgCO2e; the engine takes it per tCO2e
         scc_per_kg = ((carbon.get("social_cost_data") or {}).get("result") or {}).get("cost_of_carbon_local")
@@ -98,7 +107,6 @@ class DataPreparer:
 
         cost = DataPreparer._construction_cost(data)
         kg = DataPreparer._total_kgco2e(data)
-        sup = DataPreparer._superstructure_cost(data)
         amt = DataPreparer._amount
 
         input_data = {
@@ -140,12 +148,12 @@ class DataPreparer:
                         },
                     },
                     "replacement_of_bearings": {
-                        "cost_per_replacement": amt(maint, "bearing_replacement_cost", sup),
+                        "cost_per_replacement": DataPreparer._rate_times(maint, "bearing_rate", "number_of_bearings"),
                         "interval_in_years": maint.get("bearing_replacement_freq"),
                         "duration_in_days": maint.get("bearing_replacement_duration"),
                     },
                     "replacement_of_expansion_joints": {
-                        "cost_per_replacement": amt(maint, "expansion_joint_replacement_cost", sup),
+                        "cost_per_replacement": DataPreparer._rate_times(maint, "expansion_joint_rate", "expansion_joint_length"),
                         "interval_in_years": maint.get("expansion_joint_replacement_freq"),
                         "duration_in_days": maint.get("expansion_joint_replacement_duration"),
                     },

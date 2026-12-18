@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 
 from three_ps_lcca_gui.gui._CONFIG import HIDE_SUGGESTED_VALUES_BTN
 from ..base_widget import ScrollableForm
+from ..utils.common_requested_data import get_currency
 from ..utils.form_builder.form_definitions import FieldDef, Section
 from ..utils.form_builder.form_builder import build_form
 from ..utils.form_builder.percent_or_value import PERCENT, PercentOrValueInput, sync_currency
@@ -182,17 +183,26 @@ MAINTENANCE_FIELDS = [
         doc_slug=["Maintenance_repair", "Major_repair_duration"],
     ),
     # ── Bearings ─────────────────────────────────────────────────────────
-    Section("Bearings"),
+    Section("Bearing Replacement"),
     FieldDef(
-        "bearing_replacement_cost",
-        "Bearing Replacement Cost",
-        "[Cost of one replacement of the bearings, as a percentage of the superstructure cost or as an amount.]",
-        "per_or_val",
-        options=3,
-        unit="Currency",
-        percent_of="superstructure_cost",
+        "bearing_rate",
+        "Bearing Replacement Cost per Bearing",
+        "[Cost of replacing one bearing, as given in the schedule of rates.]",
+        "float",
+        options=(0.0, 1e15, 2),
+        unit="(Currency/bearing)",
         required=True,
+        default=0.0,
         doc_slug=["Maintenance_repair", "Bearing_expansion_joint_replacement_cost"],
+    ),
+    FieldDef(
+        "number_of_bearings",
+        "Number of Bearings",
+        "[Total number of bearings replaced at each replacement.]",
+        "int",
+        options=(0, 10000),
+        required=True,
+        default=0,
     ),
     FieldDef(
         "bearing_replacement_freq",
@@ -227,17 +237,27 @@ MAINTENANCE_FIELDS = [
         doc_slug=["Maintenance_repair", "Bearing_expansion_joint_replacement_duration"],
     ),
     # ── Expansion Joints ─────────────────────────────────────────────────
-    Section("Expansion Joints"),
+    Section("Expansion Joint Replacement"),
     FieldDef(
-        "expansion_joint_replacement_cost",
-        "Expansion Joint Replacement Cost",
-        "[Cost of one replacement of the expansion joints, as a percentage of the superstructure cost or as an amount.]",
-        "per_or_val",
-        options=3,
-        unit="Currency",
-        percent_of="superstructure_cost",
+        "expansion_joint_rate",
+        "Expansion Joint Replacement Cost per Running Metre",
+        "[Cost of replacing one running metre of expansion joint, as given in the schedule of rates.]",
+        "float",
+        options=(0.0, 1e15, 2),
+        unit="(Currency/m)",
         required=True,
+        default=0.0,
         doc_slug=["Maintenance_repair", "Bearing_expansion_joint_replacement_cost"],
+    ),
+    FieldDef(
+        "expansion_joint_length",
+        "Length of Expansion Joints",
+        "[Total length of all expansion joints replaced at each replacement (in running metres).]",
+        "float",
+        options=(0.0, 99999.0, 2),
+        unit="(m)",
+        required=True,
+        default=0.0,
     ),
     FieldDef(
         "expansion_joint_replacement_freq",
@@ -329,6 +349,12 @@ class Maintenance(ScrollableForm):
     def showEvent(self, event):
         super().showEvent(event)
         sync_currency(self, MAINTENANCE_FIELDS)
+        self._sync_currency_suffix()
+
+    def _sync_currency_suffix(self):
+        currency = get_currency()
+        self.bearing_rate.setSuffix(f" ({currency}/bearing)")
+        self.expansion_joint_rate.setSuffix(f" ({currency}/m)")
 
     def load_suggested_values(self):
         for key, val in SUGGESTED_VALUES.items():

@@ -38,7 +38,7 @@ Key names are unchanged, so a file opens in both apps.
 | maintenance_data | `major_inspection_cost` | initial construction cost | currency per inspection |
 | maintenance_data | `major_repair_cost` | initial construction cost | currency per repair |
 | maintenance_data | `major_repair_carbon_cost` | initial carbon emissions | kgCO₂e per repair |
-| maintenance_data | `bearing_exp_joint_cost` | superstructure cost | currency per replacement |
+| maintenance_data | `bearing_exp_joint_cost` | superstructure cost | currency per replacement (no longer in the desktop app, see below) |
 | demolition_data | `demolition_cost_pct` | initial construction cost | currency |
 | demolition_data | `demolition_carbon_cost_pct` | initial carbon emissions | kgCO₂e |
 
@@ -96,6 +96,22 @@ engine fields in `data_preparer.py`:
 
 `demolition/main.py` uses `(%)` for both demolition costs; the web shows
 `(% of initial construction cost)` and `(% of initial carbon emissions)`.
+
+## Bearings and expansion joints: rate x quantity
+
+The desktop app no longer takes a percentage or an amount for these. It takes the schedule-of-rates
+rate and the quantity, and `data_preparer.py` passes rate x quantity to the engine as the cost per
+replacement:
+
+| Key | Holds |
+| :--- | :--- |
+| `bearing_rate` | currency per bearing |
+| `number_of_bearings` | number of bearings |
+| `expansion_joint_rate` | currency per running metre |
+| `expansion_joint_length` | running metres |
+
+Older saved values for these costs are not read. The web app still saves one cost, so these
+fields do not open in both apps until the web changes too.
 
 ## Per event, not per year
 

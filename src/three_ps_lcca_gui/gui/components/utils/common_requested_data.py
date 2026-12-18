@@ -195,10 +195,12 @@ def get_maintenance_data() -> dict:
             "major_repair_carbon_cost":         float,  # % of construction carbon cost, e.g. 0.55
             "major_repair_freq":                int,    # years, e.g. 60
             "major_repair_duration":            int,    # months, e.g. 3
-            "bearing_replacement_cost":             dict,   # per_or_val, base: superstructure cost
+            "bearing_rate":                         float,  # currency per bearing (SOR)
+            "number_of_bearings":                   int,
             "bearing_replacement_freq":             int,    # years, e.g. 25
             "bearing_replacement_duration":         int,    # days, e.g. 2
-            "expansion_joint_replacement_cost":     dict,   # per_or_val, base: superstructure cost
+            "expansion_joint_rate":                 float,  # currency per running metre (SOR)
+            "expansion_joint_length":               float,  # running metres
             "expansion_joint_replacement_freq":     int,    # years, e.g. 25
             "expansion_joint_replacement_duration": int,    # days, e.g. 2
         }
