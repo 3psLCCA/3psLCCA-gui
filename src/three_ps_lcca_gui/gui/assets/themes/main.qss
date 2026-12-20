@@ -62,6 +62,13 @@ QPlainTextEdit:read-only {
     color: $text_secondary;
 }
 
+/* a field that can't be typed in looks like a disabled one, but keeps the
+   focus border (text views such as logs keep their page and text) */
+QLineEdit:read-only {
+    background-color: $surface;
+    color: $text_disabled;
+}
+
 QLineEdit[frozen="true"],
 QTextEdit[frozen="true"],
 QPlainTextEdit[frozen="true"] {
@@ -71,7 +78,7 @@ QPlainTextEdit[frozen="true"] {
 QLineEdit:disabled,
 QTextEdit:disabled,
 QPlainTextEdit:disabled {
-    background-color: $window;
+    background-color: $surface;
     color: $text_disabled;
     border-color: $border;
 }
@@ -101,7 +108,7 @@ QDoubleSpinBox:focus {
 
 QSpinBox:disabled,
 QDoubleSpinBox:disabled {
-    background-color: $window;
+    background-color: $surface;
     color: $text_disabled;
     border-color: $border;
 }
@@ -176,7 +183,7 @@ QComboBox:focus {
 }
 
 QComboBox:disabled {
-    background-color: $window;
+    background-color: $surface;
     color: $text_disabled;
     border-color: $border;
 }
@@ -288,8 +295,15 @@ QAbstractItemView::indicator:checked:hover {
 QCheckBox::indicator:disabled,
 QGroupBox::indicator:disabled,
 QAbstractItemView::indicator:disabled {
-    background-color: $window;
+    background-color: $surface;
     border-color: $border;
+}
+
+/* ticked shows only as the fill, so a disabled ticked box keeps a muted one */
+QCheckBox::indicator:checked:disabled,
+QGroupBox::indicator:checked:disabled,
+QAbstractItemView::indicator:checked:disabled {
+    background-color: $text_disabled;
 }
 
 QCheckBox:disabled {
@@ -334,7 +348,7 @@ QRadioButton::indicator:checked:hover {
 }
 
 QRadioButton::indicator:disabled {
-    background-color: $window;
+    background-color: $surface;
     border-color: $border;
 }
 
@@ -385,7 +399,7 @@ QPushButton:default:pressed {
 }
 
 QPushButton:disabled {
-    background-color: $window;
+    background-color: $surface;
     color: $text_disabled;
     border-color: $border-subtle;
 }
