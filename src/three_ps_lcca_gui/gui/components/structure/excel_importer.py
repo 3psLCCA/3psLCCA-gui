@@ -580,7 +580,7 @@ def record_to_material_dict(record: dict) -> dict:
         "state": {
             "included_in_carbon_emission": (_carbon(values).get("value") or 0) > 0
                                            and bool(_carbon(values).get("unit")),
-            "included_in_recyclability": values["is_recyclable"],
+            "included_in_end_of_life": values["is_recyclable"],
         },
         # Top-level routing/control flags - consumed before add_material() is called
         "_force_overwrite": bool(record.get("_duplicate_name", False)),
@@ -632,7 +632,7 @@ def _validate_for_engine(
             carbon_den=_carbon(v).get("unit") or "",
             emission=_carbon(v).get("value"),
             conversion=_carbon(v).get("cf"),
-            recycle_on=bool(st.get("included_in_recyclability")),
+            recycle_on=bool(st.get("included_in_end_of_life")),
             scrap=v.get("scrap_rate"),
             recovery=v.get("post_demolition_recovery_percentage"),
         )
@@ -967,7 +967,7 @@ class ImportComponentTable(QTableWidget):
         v = data["values"]
         data["state"]["included_in_carbon_emission"] = (
             _carbon(v).get("value") is not None and bool(_carbon(v).get("unit")))
-        data["state"]["included_in_recyclability"] = (
+        data["state"]["included_in_end_of_life"] = (
             v["scrap_rate"] is not None
             or v["post_demolition_recovery_percentage"] is not None)
         # parented to the window, not the table: main.qss strips the borders
@@ -1906,7 +1906,7 @@ def _emit_result(
                     if force_overwrite:
                         # Update the existing entry in-place (overwrite)
                         included_carbon = values_dict["state"].get("included_in_carbon_emission", False)
-                        included_recycle = values_dict["state"].get("included_in_recyclability", False)
+                        included_recycle = values_dict["state"].get("included_in_end_of_life", False)
 
                         # Preserve SOR reference ID
                         _ref_id = values_dict.get("values", {}).get("src_id")
@@ -1928,7 +1928,7 @@ def _emit_result(
                                 _item["meta"]["source"] = "excel"  # re-import resets to clean excel
                                 _item["meta"]["db_original"] = values_dict["meta"].get("db_original", {})
                                 _item["state"]["included_in_carbon_emission"] = included_carbon
-                                _item["state"]["included_in_recyclability"] = included_recycle
+                                _item["state"]["included_in_end_of_life"] = included_recycle
                                 _found = True
                                 break
 

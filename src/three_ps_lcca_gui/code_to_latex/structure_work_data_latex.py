@@ -167,7 +167,7 @@ def collect_for_end_of_life(all_chunks: dict) -> tuple[defaultdict, defaultdict]
                 name  = values.get("material_name", "")
 
                 valid         = pct > 0 and scrap > 0 and qty > 0
-                included_flag = state.get("included_in_recyclability", True)
+                included_flag = state.get("included_in_end_of_life", True)
 
                 if valid and included_flag:
                     rec_qty = qty * (pct / 100)

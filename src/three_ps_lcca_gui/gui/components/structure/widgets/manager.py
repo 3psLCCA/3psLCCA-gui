@@ -410,7 +410,7 @@ class StructureManagerWidget(QWidget):
             "state": {
                 "in_trash": is_trash,
                 "included_in_carbon_emission": state_in.get("included_in_carbon_emission", True),
-                "included_in_recyclability": state_in.get("included_in_recyclability", False),
+                "included_in_end_of_life": state_in.get("included_in_end_of_life", False),
                 "allow_edit_checked": state_in.get("allow_edit_checked", False),
             },
         }
@@ -510,7 +510,7 @@ class StructureManagerWidget(QWidget):
     def open_edit_dialog(self, comp_name, original_index):
         try:
             # Always fetch fresh so the dialog reflects changes made by other pages
-            # (e.g. end-of-life toggling included_in_recyclability) since last load.
+            # (e.g. end-of-life toggling included_in_end_of_life) since last load.
             current_data = get_chunk(self.chunk_name)
             self.data = current_data
             items = current_data.get(comp_name, [])
@@ -539,7 +539,7 @@ class StructureManagerWidget(QWidget):
                     if new_db_original is not None:
                         item_to_edit["meta"]["db_original"] = new_db_original
                     item_to_edit["state"]["included_in_carbon_emission"] = new_state.get("included_in_carbon_emission", True)
-                    item_to_edit["state"]["included_in_recyclability"] = new_state.get("included_in_recyclability", False)
+                    item_to_edit["state"]["included_in_end_of_life"] = new_state.get("included_in_end_of_life", False)
                     item_to_edit["state"]["allow_edit_checked"] = new_state.get("allow_edit_checked", False)
 
                     self.controller.engine.stage_update(
@@ -624,7 +624,7 @@ class StructureManagerWidget(QWidget):
             if state.get("included_in_carbon_emission") is True:
                 impacts.append("• Carbon Emissions — this material contributes to carbon calculations")
 
-            if state.get("included_in_recyclability") is True:
+            if state.get("included_in_end_of_life") is True:
                 impacts.append("• End-of-life — this material is included in end-of-life calculations")
 
             transport = self.controller.engine.fetch_chunk("transport_data") or {}

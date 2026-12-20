@@ -519,7 +519,7 @@ class EndOfLife(QWidget):
         data = self.controller.engine.fetch_chunk(chunk_id) or {}
         if comp_name in data and data_index < len(data[comp_name]):
             target = data[comp_name][data_index]
-            target["state"]["included_in_recyclability"] = include
+            target["state"]["included_in_end_of_life"] = include
             target["values"].setdefault("exclusion_reason", {})["recycling"] = "" if include else REASON_EXCLUDED
             self.controller.engine.stage_update(chunk_name=chunk_id, data=data)
             self._mark_dirty()
@@ -539,13 +539,17 @@ class EndOfLife(QWidget):
             data = self.controller.engine.fetch_chunk(chunk_id) or {}
             if comp_name in data and data_index < len(data[comp_name]):
                 target = data[comp_name][data_index]
-                target["values"]["post_demolition_recovery_percentage"] = v_vals.get(
-                    "post_demolition_recovery_percentage"
-                )
-                target["values"]["scrap_rate"] = v_vals.get("scrap_rate")
+                target["values"]["end_of_life"] = v_vals.get("end_of_life")
+                # carbon's cf only (not its group, which this dialog may return as
+                # None): both come from the same answer per kind of unit (e.g.
+                # density), so saving one alone would let them differ
+                ce = target["values"].get("carbon_emissions")
+                unit, cf = dialog.shared_cfs().get("carbon", (None, None))
+                if ce and cf is not None and unit == ce.get("unit"):
+                    ce["cf"] = cf
                 target["values"].setdefault("exclusion_reason", {})["recycling"] = ""
-                target["state"]["included_in_recyclability"] = vals.get("state", {}).get(
-                    "included_in_recyclability", False
+                target["state"]["included_in_end_of_life"] = vals.get("state", {}).get(
+                    "included_in_end_of_life", False
                 )
                 target["meta"]["modified_on"] = datetime.datetime.now().isoformat()
                 self.controller.engine.stage_update(chunk_name=chunk_id, data=data)
@@ -593,7 +597,7 @@ class EndOfLife(QWidget):
                     total_count += 1
                     valid = is_recyclable_valid(item)
                     included = item.get("state", {}).get(
-                        "included_in_recyclability", True
+                        "included_in_end_of_life", True
                     )
 
                     v = item.get("values", {})
