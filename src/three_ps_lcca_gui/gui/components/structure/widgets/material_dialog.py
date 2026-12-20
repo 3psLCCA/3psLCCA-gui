@@ -22,11 +22,10 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QGridLayout,
 )
-from PySide6.QtCore import Qt, QUrl, QStringListModel, Signal, QTimer
+from PySide6.QtCore import Qt, QStringListModel, Signal, QTimer
 from PySide6.QtGui import (
     QDoubleValidator,
     QValidator,
-    QDesktopServices,
     QStandardItemModel,
     QStandardItem,
 )
@@ -34,7 +33,6 @@ from PySide6.QtGui import (
 from ...utils.definitions import (
     _CONSTRUCTION_UNITS,
     UNIT_TO_SI,
-    UNIT_DIMENSION,
     SI_BASE_UNITS,
     UNIT_DISPLAY,
 )
@@ -44,21 +42,18 @@ from ...utils.unit_resolver import (
     load_custom_units,
     _UNIT_ALIASES as _SOR_UNIT_ALIASES,
 )
-from ...utils.input_fields.add_material import FIELD_DEFINITIONS
 from ...utils.form_builder.form_builder import _PLACEHOLDER
 from ...utils.unit_resolver import (
     get_unit_info as _get_unit_info_impl, suggest_cf, kinds_to_ask, cf_for_unit, answer_for_cf,
 )
-from ...utils.doc_link import doc_inline, doc_label
 from ...utils.common_requested_data import get_currency
 from ..registry.material_catalog import list_databases
 from ..registry.search_engine import MaterialSearchEngine, AdvancedSearchEngine, _component_matches
 
-import os
 import uuid as _uuid_mod
 
 from three_ps_lcca_gui.gui.themes import get_token
-from three_ps_lcca_gui.gui.theme import FS_MD, FS_MD, FS_SM
+from three_ps_lcca_gui.gui.theme import FS_MD, FS_SM
 
 try:
     from ..registry.custom_material_db import CustomMaterialDB, CUSTOM_PREFIX
@@ -69,68 +64,13 @@ except ImportError:
 DECIMAL_PLACES_CUSTOM = 5
 
 # ---------------------------------------------------------------------------
-# Info Popup
-# ---------------------------------------------------------------------------
-
-
-class InfoPopup(QDialog):
-    def __init__(self, field_key: str, parent=None):
-        super().__init__(parent)
-        defn = FIELD_DEFINITIONS.get(field_key, {})
-
-        self.setWindowTitle(defn.get("label", field_key))
-        self.setMinimumWidth(360)
-        self.setMaximumWidth(460)
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowContextHelpButtonHint)
-        self.resize(420, 260)
-
-        layout = QVBoxLayout(self)
-        layout.setSpacing(10)
-
-        title_lbl = QLabel(f"<b>{defn.get('label', field_key)}</b>")
-        title_lbl.setStyleSheet(f"font-size: {FS_MD}pt;")
-        layout.addWidget(title_lbl)
-
-        line = QFrame()
-        line.setFrameShape(QFrame.HLine)
-        line.setFrameShadow(QFrame.Sunken)
-        layout.addWidget(line)
-
-        doc_slug = defn.get("doc_slug", [])
-        expl = defn.get("explanation", "No description available.")
-        html = expl + (" " + doc_inline(doc_slug, "Read More →") if doc_slug else "")
-        expl_lbl = doc_label(html)
-        expl_lbl.setStyleSheet(f"font-size: {FS_MD}pt;")
-        layout.addWidget(expl_lbl)
-
-        btn_row = QHBoxLayout()
-        btn_row.addStretch()
-        close_btn = QPushButton("Close")
-        close_btn.clicked.connect(self.accept)
-        btn_row.addWidget(close_btn)
-        layout.addLayout(btn_row)
-
-
-# ---------------------------------------------------------------------------
 # Shared UI helpers
 # ---------------------------------------------------------------------------
 
 
-
-
-def _section_header(title: str) -> QLabel:
-    lbl = QLabel(f"<b>{title}</b>")
-    lbl.setStyleSheet(f"font-size: {FS_MD}pt; margin-top: 4px;")
-    return lbl
-
-
-def _lbl(text: str, key: str = "") -> QLabel:
-    slug = FIELD_DEFINITIONS.get(key, {}).get("doc_slug", []) if key else []
-    if slug:
-        lbl = doc_label(f'<span style="font-weight:600;font-size:{FS_SM}pt;">{text}</span> {doc_inline(slug)}')
-    else:
-        lbl = QLabel(text)
-        lbl.setStyleSheet(f"font-weight: 600; font-size: {FS_SM}pt;")
+def _lbl(text: str) -> QLabel:
+    lbl = QLabel(text)
+    lbl.setStyleSheet(f"font-weight: 600; font-size: {FS_SM}pt;")
     return lbl
 
 
@@ -1040,7 +980,7 @@ class MaterialDialog(QDialog):
             )
 
         # ── Material Name (Always visible) ────────────────────────────────
-        root.addWidget(_lbl("Material Name *", "material_name"))
+        root.addWidget(_lbl("Material Name *"))
         self.name_in = QLineEdit(v.get("material_name", ""))
         self.name_in.setPlaceholderText(
             "e.g. Ready-mix Concrete M25  (Type ? to browse all)"
@@ -1081,7 +1021,7 @@ class MaterialDialog(QDialog):
 
         qty_col = QVBoxLayout()
         qty_col.setSpacing(3)
-        qty_col.addWidget(_lbl("Quantity *", "quantity"))
+        qty_col.addWidget(_lbl("Quantity *"))
         self.qty_in = QLineEdit(_field_text(v.get("quantity")))
         self.qty_in.setPlaceholderText("e.g. 100")
         self.qty_in.setMinimumHeight(32)
@@ -1091,7 +1031,7 @@ class MaterialDialog(QDialog):
 
         unit_col = QVBoxLayout()
         unit_col.setSpacing(3)
-        unit_col.addWidget(_lbl("Unit *", "unit"))
+        unit_col.addWidget(_lbl("Unit *"))
         current_unit = v.get("unit", _PLACEHOLDER)
         self.unit_in = self._build_unit_dropdown(current_unit, None)
         self.unit_in.wheelEvent = lambda event: event.ignore()
@@ -1107,7 +1047,7 @@ class MaterialDialog(QDialog):
 
         rate_col = QVBoxLayout()
         rate_col.setSpacing(3)
-        rate_col.addWidget(_lbl("Rate (Unit Cost) *", "rate"))
+        rate_col.addWidget(_lbl("Rate (Unit Cost) *"))
         self.rate_in = QLineEdit(_field_text(v.get("rate")))
         self.rate_in.setPlaceholderText("e.g. 4500")
         self.rate_in.setMinimumHeight(32)
@@ -1117,7 +1057,7 @@ class MaterialDialog(QDialog):
 
         src_col = QVBoxLayout()
         src_col.setSpacing(3)
-        src_col.addWidget(_lbl("Rate Source", "rate_source"))
+        src_col.addWidget(_lbl("Rate Source"))
         # Store original source so it can be restored when "Allow editing" is unchecked
         self._original_source = v.get("rate_source", "")
         self.src_in = QLineEdit(self._original_source)
@@ -1170,7 +1110,7 @@ class MaterialDialog(QDialog):
 
         ef_col = QVBoxLayout()
         ef_col.setSpacing(3)
-        ef_col.addWidget(_lbl("Emission (kgCO₂e)", "carbon_emissions.value"))
+        ef_col.addWidget(_lbl("Emission (kgCO₂e)"))
         self.carbon_em_in = QLineEdit(_field_text(c.get("value")))
         self.carbon_em_in.setPlaceholderText("e.g. 0.179")
         self.carbon_em_in.setMinimumHeight(32)
@@ -1180,7 +1120,7 @@ class MaterialDialog(QDialog):
 
         denom_col = QVBoxLayout()
         denom_col.setSpacing(3)
-        denom_col.addWidget(_lbl("Per Unit", "carbon_emissions.unit"))
+        denom_col.addWidget(_lbl("Per Unit"))
         self.carbon_denom_cb = QComboBox()
         self.carbon_denom_cb.setMinimumHeight(32)
         self.carbon_denom_cb.wheelEvent = lambda event: event.ignore()
@@ -1202,7 +1142,7 @@ class MaterialDialog(QDialog):
 
         src_col = QVBoxLayout()
         src_col.setSpacing(3)
-        src_col.addWidget(_lbl("Source", "carbon_emissions.src"))
+        src_col.addWidget(_lbl("Source"))
         self._original_carbon_src = c.get("src") or ""
         self.carbon_src_in = QLineEdit(self._original_carbon_src)
         self.carbon_src_in.setPlaceholderText("e.g. ICE v3.0, IPCC")
@@ -1284,14 +1224,14 @@ class MaterialDialog(QDialog):
             pct_col = QVBoxLayout()
             pct_col.setSpacing(3)
             share_text = "Dumping Share (%) – rest" if key == "dumping" else f"{label} Share (%)"
-            pct_col.addWidget(_lbl(share_text, f"{key}.percentage"))
+            pct_col.addWidget(_lbl(share_text))
             pct_col.addWidget(pct_in)
             row.addLayout(pct_col, stretch=1)
             # the unit the rate is quoted per comes before the rate, so the
             # rate's label already names it while the rate is typed
             basis_col = QVBoxLayout()
             basis_col.setSpacing(3)
-            basis_col.addWidget(_lbl("Per Unit", f"{key}.unit"))
+            basis_col.addWidget(_lbl("Per Unit"))
             unit_cb = self._build_unit_dropdown((v.get(key) or {}).get("unit") or current_unit)
             unit_cb.setMinimumHeight(32)
             unit_cb.wheelEvent = lambda event: event.ignore()
@@ -1302,7 +1242,7 @@ class MaterialDialog(QDialog):
             row.addLayout(basis_col, stretch=1)
             rate_col = QVBoxLayout()
             rate_col.setSpacing(3)
-            rate_lbl = _lbl("", f"{key}.rate")
+            rate_lbl = _lbl("")
             self._eol_rate_lbls.append((rate_lbl, label))
             rate_col.addWidget(rate_lbl)
             rate_col.addWidget(rate_in)
