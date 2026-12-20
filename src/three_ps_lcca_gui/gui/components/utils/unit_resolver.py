@@ -219,7 +219,7 @@ def suggest_cf(
 
 
 # ---------------------------------------------------------------------------
-# Conversion Factors section - one question per kind of unit
+# Conversion Factor - one question per kind of unit
 # ---------------------------------------------------------------------------
 
 def _ask_key(unit_code: str) -> tuple[str, str]:
