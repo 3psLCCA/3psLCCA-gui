@@ -453,8 +453,9 @@ def _num(value):
 # Each route has a share of the quantity (%) and a rate per unit; dumping
 # takes the rest of the quantity, so its share is never saved.
 EOL_ROUTES = (("reuse", "Reuse"), ("scrap", "Scrap"), ("dumping", "Dumping"))
-# Saved value keys, and the matching Excel column keys, in the same order
-_EOL_VALUE_KEYS = ("reuse_percentage", "reuse_rate", "scrap_percentage", "scrap_rate", "dumping_rate")
+# Saved in values["end_of_life"] (None when End-of-life is off):
+#   {route: {"percentage", "rate", "unit", "cf"}}; dumping has no "percentage".
+# The Excel column keys, in the order of MaterialDialog._eol_inputs:
 _EXCEL_EOL_KEYS = ("reuse_pct", "reuse_rate", "scrap_pct", "scrap_rate", "dumping_rate")
 
 
@@ -647,11 +648,7 @@ def convert_sor_item_to_material(dict_b: dict) -> dict:
             "cf": dict_b.get("conversion_factor"),
             "src": dict_b.get("carbon_emission_src") if _valid(dict_b.get("carbon_emission_src")) else None,
         } if carbon_eligible else None,
-        "reuse_percentage": None,
-        "reuse_rate": None,
-        "scrap_percentage": None,
-        "scrap_rate": None,
-        "dumping_rate": None,
+        "end_of_life": None,
     }
     state = {
         "in_trash": False,
@@ -1216,14 +1213,17 @@ class MaterialDialog(QDialog):
                 w.setValidator(validator)
             return w
 
-        self.reuse_pct_in = _eol_input(v.get("reuse_percentage"), "e.g. 20", _share_validator())
-        self.reuse_rate_in = _eol_input(v.get("reuse_rate"), "e.g. 2000", dbl)
-        self.scrap_pct_in = _eol_input(v.get("scrap_percentage"), "e.g. 70", _share_validator())
-        self.scrap_rate_in = _eol_input(v.get("scrap_rate"), "e.g. 50", dbl)
+        e = v.get("end_of_life") or {}  # {route: {percentage, rate, unit, cf}}
+        routes = {key: e.get(key) or {} for key, _ in EOL_ROUTES}
+        reuse, scrap, dumping = routes["reuse"], routes["scrap"], routes["dumping"]
+        self.reuse_pct_in = _eol_input(reuse.get("percentage"), "e.g. 20", _share_validator())
+        self.reuse_rate_in = _eol_input(reuse.get("rate"), "e.g. 2000", dbl)
+        self.scrap_pct_in = _eol_input(scrap.get("percentage"), "e.g. 70", _share_validator())
+        self.scrap_rate_in = _eol_input(scrap.get("rate"), "e.g. 50", dbl)
         self.dumping_pct_in = _eol_input(None, "", None)
         self.dumping_pct_in.setEnabled(False)
         self.dumping_pct_in.setToolTip("100 - reuse - scrap")
-        self.dumping_rate_in = _eol_input(v.get("dumping_rate"), "e.g. 300", dbl)
+        self.dumping_rate_in = _eol_input(dumping.get("rate"), "e.g. 300", dbl)
 
         self._eol_rate_lbls = []  # (label widget, route label): text set with the currency and unit
         self._eol_unit_cbs = []   # per unit, per route: the unit its rate is quoted per
@@ -1241,7 +1241,8 @@ class MaterialDialog(QDialog):
             _cell(grid, 0, 0, _lbl(share_text), pct_in)
             # the unit the rate is quoted per comes before the rate, so the
             # rate's label already names it while the rate is typed
-            unit_cb = self._build_unit_dropdown((v.get(key) or {}).get("unit") or current_unit)
+            route = routes[key]
+            unit_cb = self._build_unit_dropdown(route.get("unit") or current_unit)
             unit_cb.setMinimumHeight(32)
             unit_cb.wheelEvent = lambda event: event.ignore()
             unit_cb.currentIndexChanged.connect(lambda _=0, cb=unit_cb: self._on_eol_unit_changed(cb))
@@ -1253,6 +1254,11 @@ class MaterialDialog(QDialog):
             _cell(grid, 1, 0, rate_lbl, rate_in)
             _cf_cell(grid, label)
             el.addLayout(grid)
+            # a saved route cf back into the answer of its kind (carbon's goes first)
+            if route.get("cf") is not None and route.get("unit"):
+                _ans = answer_for_cf(current_unit, route["unit"], route["cf"])
+                if _ans and _ans[1] is not None:
+                    self._cf_answers.setdefault(_ans[0], _cf_text(_ans[1]))
 
         # the entered end-of-life inputs (dumping's share is worked out)
         self._eol_inputs = (self.reuse_pct_in, self.reuse_rate_in, self.scrap_pct_in,
@@ -2282,7 +2288,7 @@ class MaterialDialog(QDialog):
                     reason = f"Same as {self._cf_owner[kind]}."
                 else:
                     self._cf_owner[kind] = who
-                    reason = self._cf_lock_reason(who)
+                    reason = self._cf_lock_reason(who, kind)
             inp.blockSignals(True)
             if inp.text() != text:
                 inp.setText(text)
@@ -2302,10 +2308,11 @@ class MaterialDialog(QDialog):
             return "Edited with End-of-life."
         return ""
 
-    def _cf_lock_reason(self, who: str) -> str:
+    def _cf_lock_reason(self, who: str, kind: str) -> str:
         """Why a row that takes an answer can't be typed in (its tooltip),
         or "": a frozen project; the Excel lock (every row); the DB lock
-        (carbon's row)."""
+        (carbon's row, and in the End-of-life-only dialog the route that
+        takes carbon's kind of answer, as it would change carbon's factor)."""
         if self._is_frozen:
             return "The project is locked."
         unlock = f'tick "{self._allow_edit_chk.text()}" to change it.'
@@ -2314,6 +2321,10 @@ class MaterialDialog(QDialog):
         # the emissions-only dialog edits carbon whatever the DB lock
         if who == "Carbon" and self._cf_db_lock and not self.emissions_only:
             return f"Carbon's factor comes from the database - {unlock}"
+        carbon_kind = (self._cf_rows.get("Carbon") or (None,))[0]  # Carbon's row comes first
+        if (self.end_of_life_only and self._cf_db_lock and self.carbon_chk.isChecked()
+                and kind == carbon_kind):
+            return f"Shared with carbon's factor, which comes from the database - {unlock}"
         return ""
 
     def _on_cf_answer(self, who: str, text: str):
@@ -2584,10 +2595,9 @@ class MaterialDialog(QDialog):
                     "cf": self._carbon_cf(),
                     "src": _c_src,
                 } if carbon_on else None,
-                **{
-                    key: (_num(w.text()) if eol_on else None)  # "." alone is blank
-                    for key, w in zip(_EOL_VALUE_KEYS, self._eol_inputs)
-                },
+                # end_of_life group: each route's share (%), rate per its unit, and
+                # cf = how many unit in 1 material unit. None when End-of-life is off.
+                "end_of_life": self._eol_values() if eol_on else None,
             },
             "meta": {
                 "source": source,
@@ -2603,6 +2613,38 @@ class MaterialDialog(QDialog):
                 "allow_edit_checked": self._allow_edit_chk.isChecked(),
             },
         }
+
+    def shared_cfs(self) -> dict:
+        """{"carbon" or route: (its Per Unit, its cf)}, worked out from the
+        shared answers even for a section that is off or not shown. The
+        single-section pages copy these into the other section's saved cf
+        (when its unit is the same), so both keep the same answer per kind."""
+        mat = self.unit_in.currentData()
+        den = self.carbon_denom_cb.currentData()
+        out = {"carbon": (den if self._usable(den) else None, self._carbon_cf())}
+        out.update({key: (r["unit"], r["cf"]) for key, r in self._eol_values().items()})
+        return out if self._usable(mat) else {}
+
+    def _eol_values(self) -> dict:
+        """{route: {percentage, rate, unit, cf}}; dumping's share is the rest, so not saved."""
+        mat = self.unit_in.currentData()
+        out = {}
+        for (key, _), pct_in, rate_in, cb in zip(
+            EOL_ROUTES,
+            (self.reuse_pct_in, self.scrap_pct_in, None),
+            (self.reuse_rate_in, self.scrap_rate_in, self.dumping_rate_in),
+            self._eol_unit_cbs,
+        ):
+            unit = cb.currentData() if self._usable(cb.currentData()) else None
+            route = {} if pct_in is None else {"percentage": _num(pct_in.text())}  # "." alone is blank
+            route.update({
+                "rate": _num(rate_in.text()),
+                "unit": unit,
+                "cf": (cf_for_unit(mat, unit, self._cf_values())
+                       if unit and self._usable(mat) else None),
+            })
+            out[key] = route
+        return out
 
     # ── Window close / Escape ─────────────────────────────────────────────
 
