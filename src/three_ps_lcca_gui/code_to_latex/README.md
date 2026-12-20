@@ -27,7 +27,7 @@ common_code.py           shared table helpers: fields_to_latex, longtable_head, 
 html_to_latex.py         rich-text remarks to LaTeX (format_remarks_latex)
 <component>_latex.py     one file per report part: bridge, financial, maintenance,
                          structure work, material/transport/machinery emissions,
-                         recycling, social cost, results
+                         end-of-life, social cost, results
 traffic_and_road_data_latex/   traffic parts; get_all_data.py exposes their *_to_latex functions
 boq_latex.py             Bill of Quantities document
 final_report.py          Dev-menu-only document (own preamble); NOT the shipped LCCA report

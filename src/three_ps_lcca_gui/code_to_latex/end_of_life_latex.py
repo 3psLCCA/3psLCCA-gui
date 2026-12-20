@@ -6,7 +6,7 @@ from .SETTINGS import DECIMAL_PLACES_FOR_LATEX
 from .html_to_latex import format_remarks_latex
 from .structure_work_data_latex import (
     get_all_structure_chunks,
-    collect_for_recycling,
+    collect_for_end_of_life,
     longtable_sections,
 )
 from .common_code import latex_layout
@@ -14,11 +14,11 @@ from .common_code import latex_layout
 _EMDASH = r"\textemdash"
 
 _INC_COLS = 6
-_INC_SPEC = latex_layout("recycling_included")
+_INC_SPEC = latex_layout("end_of_life_included")
 
-_EXC_COLS    = 2
-_EXC_SPEC    = latex_layout("recycling_excluded")
-_EXC_HEADERS = ["Material", "Reason"]
+_EXC_COLS    = 1
+_EXC_SPEC    = latex_layout("end_of_life_excluded")
+_EXC_HEADERS = ["Material"]
 
 
 def _fmt(val) -> str:
@@ -60,7 +60,7 @@ def _get_included_table(included: dict) -> str:
     return longtable_sections(
         _INC_SPEC, _INC_COLS,
         "Materials Included in Recyclability Calculation",
-        "tab:recycling_included",
+        "tab:end_of_life_included",
         headers, sections,
     )
 
@@ -72,7 +72,7 @@ def _get_excluded_table(excluded: dict) -> str:
     sections = []
     for (category, comp_name), rows in excluded.items():
         cells = [
-            [escape_latex(r["name"]), escape_latex(r["reason"]) if r["reason"] else _EMDASH]
+            [escape_latex(r["name"])]
             for r in rows
         ]
         sections.append((f"{category} — {comp_name}", cells))
@@ -80,19 +80,19 @@ def _get_excluded_table(excluded: dict) -> str:
     return longtable_sections(
         _EXC_SPEC, _EXC_COLS,
         "Materials Excluded from Recyclability Calculation",
-        "tab:recycling_excluded",
+        "tab:end_of_life_excluded",
         _EXC_HEADERS, sections,
     )
 
 
-def recycling_to_latex(controller=None) -> str:
+def end_of_life_to_latex(controller=None) -> str:
     all_chunks = get_all_structure_chunks()
-    included, excluded = collect_for_recycling(all_chunks)
+    included, excluded = collect_for_end_of_life(all_chunks)
 
     parts = [_get_included_table(included), _get_excluded_table(excluded)]
     out = "\n\n".join(t for t in parts if t)
 
-    data = get_chunk("recycling_data")
+    data = get_chunk("end_of_life_data")
     remarks = format_remarks_latex(data)
     if remarks:
         out += "\n\n" + remarks

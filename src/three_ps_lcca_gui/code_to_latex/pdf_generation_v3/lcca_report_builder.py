@@ -45,7 +45,7 @@ KEY_SHOW_SOCIAL_CARBON      = "show_social_carbon"
 KEY_SHOW_MATERIAL_EMISSION  = "show_material_emission"
 KEY_SHOW_TRANSPORT_EMISSION = "show_transport_emission"
 KEY_SHOW_ONSITE_EMISSION    = "show_onsite_emission"
-KEY_SHOW_RECYCLING          = "show_recycling"
+KEY_SHOW_END_OF_LIFE        = "show_end_of_life"
 KEY_SHOW_TOC                = "show_toc"
 KEY_SHOW_LCCA_RESULTS       = "show_lcca_results"
 KEY_SHOW_SUMMARY            = "show_summary"
@@ -75,7 +75,7 @@ from ..traffic_and_road_data_latex.get_all_data import (
 from ..material_emissions_latex import material_emissions_to_latex
 from ..transport_emissions_latex import transport_emissions_to_latex
 from ..machinery_emissions_latex import machinery_emissions_to_latex
-from ..recycling_latex import recycling_to_latex
+from ..end_of_life_latex import end_of_life_to_latex
 from ..results_latex import results_to_latex
 from .appendix_A_content import APPENDIX_A_LATEX
 from .latex_helpers import (
@@ -255,9 +255,9 @@ REPORT_SCHEMA = [
                 ]
             },
             {
-                "title": "Recycling data",
-                "key": KEY_SHOW_RECYCLING,
-                "render": lambda ctrl, config, paths, logo: subsection("Recycling data") + "\n" + _part(ctrl, "Recycling", recycling_to_latex, wide=True, size=r"\footnotesize")
+                "title": "End-of-life data",
+                "key": KEY_SHOW_END_OF_LIFE,
+                "render": lambda ctrl, config, paths, logo: subsection("End-of-life data") + "\n" + _part(ctrl, "End-of-life", end_of_life_to_latex, wide=True, size=r"\footnotesize")
             },
         ]
     },

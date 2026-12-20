@@ -55,7 +55,7 @@ class DataPreparer:
                 "emissions_in_kgCO2e": DataPreparer._total_kgco2e(data),
             },
             "total_scrap_value_after_demolition": (
-                (data.get("recycling_data") or {}).get("total_recovered_value")
+                (data.get("end_of_life_data") or {}).get("total_recovered_value")
             ),
         }
 

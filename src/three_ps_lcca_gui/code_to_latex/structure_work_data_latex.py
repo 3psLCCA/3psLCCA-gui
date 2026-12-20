@@ -31,7 +31,7 @@ _SOURCE_MARK = {
 }
 
 
-# ── Shared utilities (used by emissions + recycling latex modules) ─────────────
+# ── Shared utilities (used by emissions + end-of-life latex modules) ───────────
 
 def get_all_structure_chunks() -> dict:
     """Fetch all four structure chunks once; returns {chunk_id: data_dict}."""
@@ -139,13 +139,13 @@ def _recycle_pct(v: dict) -> float:
     )
 
 
-def collect_for_recycling(all_chunks: dict) -> tuple[defaultdict, defaultdict]:
-    """Split structure items into (included, excluded) for recycling tables.
+def collect_for_end_of_life(all_chunks: dict) -> tuple[defaultdict, defaultdict]:
+    """Split structure items into (included, excluded) for end-of-life tables.
 
     all_chunks: output of get_all_structure_chunks()
     Returns two defaultdict(list) keyed by (category, comp_name).
       included values: dicts with name/qty/unit/pct/rec_qty/scrap/rec_val keys
-      excluded values: dicts with name/qty/unit/pct/scrap/reason keys
+      excluded values: dicts with name/qty/unit/pct/scrap keys
     """
     included = defaultdict(list)
     excluded = defaultdict(list)
@@ -176,10 +176,9 @@ def collect_for_recycling(all_chunks: dict) -> tuple[defaultdict, defaultdict]:
                         "scrap": scrap, "rec_val": rec_qty * scrap,
                     })
                 else:
-                    reason = "Incomplete Data" if not valid else "Manually Excluded"
                     excluded[key].append({
                         "name": name, "qty": qty, "unit": unit,
-                        "pct": pct, "scrap": scrap, "reason": reason,
+                        "pct": pct, "scrap": scrap,
                     })
 
     return included, excluded

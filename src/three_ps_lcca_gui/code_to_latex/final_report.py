@@ -20,7 +20,7 @@ from .traffic_and_road_data_latex.get_all_data import (
 from .material_emissions_latex  import material_emissions_to_latex
 from .transport_emissions_latex import transport_emissions_to_latex
 from .machinery_emissions_latex import machinery_emissions_to_latex
-from .recycling_latex           import recycling_to_latex
+from .end_of_life_latex         import end_of_life_to_latex
 from .results_latex             import results_to_latex
 from .html_to_latex             import format_remarks_latex
 
@@ -206,12 +206,12 @@ def final_report_to_latex(controller=None) -> str:
         material_emissions_to_latex,
         transport_emissions_to_latex,
         machinery_emissions_to_latex,
-        recycling_to_latex,
+        end_of_life_to_latex,
     ], controller, subsections=[
         "Material Embodied Carbon",
         "Transport Emissions",
         "Machinery and Equipment Emissions",
-        "Recyclability",
+        "End-of-life",
     ])
 
     parts.append(_clearpage())

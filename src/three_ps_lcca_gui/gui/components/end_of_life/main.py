@@ -113,8 +113,8 @@ def calc_recovered_value(item: dict) -> float:
 # ---------------------------------------------------------------------------
 
 
-class _RecyclingActionDelegate(BaseActionDelegate):
-    """Paints circular icon buttons in the recycling table action column.
+class _EndOfLifeActionDelegate(BaseActionDelegate):
+    """Paints circular icon buttons in the end-of-life table action column.
 
     Per-row data stored in the action item's Qt.UserRole as a dict:
         {"btns": ["edit", "exclude"], "chunk_id": ..., "comp_name": ...,
@@ -163,7 +163,7 @@ class _RecyclingActionDelegate(BaseActionDelegate):
                         data["item"],
                     )
                     if key == "edit":
-                        self._handler._open_recyclability_edit(ci, cn, idx, it)
+                        self._handler._open_end_of_life_edit(ci, cn, idx, it)
                     elif key == "exclude":
                         self._handler._toggle_inclusion(ci, cn, idx, False)
                     elif key == "include":
@@ -173,11 +173,11 @@ class _RecyclingActionDelegate(BaseActionDelegate):
 
 
 # ---------------------------------------------------------------------------
-# Recycling Table
+# End-of-life Table
 # ---------------------------------------------------------------------------
 
 
-class RecyclingTable(TooltipTableMixin, QTableWidget):
+class EndOfLifeTable(TooltipTableMixin, QTableWidget):
     _L = Qt.AlignLeft | Qt.AlignVCenter
     _R = Qt.AlignRight | Qt.AlignVCenter
     _C = Qt.AlignCenter
@@ -194,8 +194,7 @@ class RecyclingTable(TooltipTableMixin, QTableWidget):
         ("Recyclable\nQuantity", _R),  # 5
         ("Scrap Rate", _R),  # 6
         ("Recovered Value", _R),  # 7
-        ("Warning", _L),  # 8
-        ("Action", _C),  # 9  buttons, pinned to the right edge
+        ("Action", _C),  # 8  buttons, pinned to the right edge
     ]
 
     EXCLUDED_HEADERS = [
@@ -205,8 +204,7 @@ class RecyclingTable(TooltipTableMixin, QTableWidget):
         ("Unit", _C),  # 3  ┘
         ("Recyclability %", _R),  # 4
         ("Scrap Rate", _R),  # 5
-        ("Reason", _L),  # 6
-        ("Action", _C),  # 7  buttons, pinned to the right edge
+        ("Action", _C),  # 6  buttons, pinned to the right edge
     ]
 
     def __init__(self, is_included: bool, handler, parent=None):
@@ -229,7 +227,7 @@ class RecyclingTable(TooltipTableMixin, QTableWidget):
         fit_to_contents(self)  # every row shows; the page scrolls down
 
         # Action buttons: paint and handle clicks in the last column
-        self.action_delegate = _RecyclingActionDelegate(self, handler)
+        self.action_delegate = _EndOfLifeActionDelegate(self, handler)
         self.setItemDelegateForColumn(len(headers) - 1, self.action_delegate)
         btn_h = self.action_delegate.sizeHint(QStyleOptionViewItem(), QModelIndex()).height()
         self.verticalHeader().setMinimumSectionSize(btn_h)  # rows fit the buttons
@@ -264,15 +262,15 @@ class RecyclingTable(TooltipTableMixin, QTableWidget):
 
 
 # ---------------------------------------------------------------------------
-# RecyclingWidget - main tab
+# EndOfLifeWidget - main tab
 # ---------------------------------------------------------------------------
 
 
-class Recycling(QWidget):
+class EndOfLife(QWidget):
     def __init__(self, controller=None):
         super().__init__()
         self.controller = controller
-        self.setObjectName("RecyclingWidget")
+        self.setObjectName("EndOfLifeWidget")
 
         self._frozen = False
         self._shown_data = None  # data the table was last built from; None = rebuild on next show
@@ -304,7 +302,7 @@ class Recycling(QWidget):
         head = QHBoxLayout()
         head.setContentsMargins(SP1, SP2, SP1, SP1)
         head.setSpacing(SP3)
-        title = QLabel("Recycling")
+        title = QLabel("End-of-life")
         title.setFont(font(FS_SECTION, FW_BOLD))
         self.count_lbl = _named_label("", "statLabel")
         self.count_lbl.setFont(font(FS_MD))
@@ -331,7 +329,7 @@ class Recycling(QWidget):
         main_layout.addWidget(summary)
 
         # ── Included Section ─────────────────────────────────────────────
-        self.included_table = RecyclingTable(is_included=True, handler=self)
+        self.included_table = EndOfLifeTable(is_included=True, handler=self)
         self._included_action = self.included_table.action_delegate
         # card: title and row count above the table
         included_card = TableCard(self.included_table, "Included in Recyclability")
@@ -339,7 +337,7 @@ class Recycling(QWidget):
         main_layout.addWidget(included_card)
 
         # ── Excluded Section ─────────────────────────────────────────────
-        self.excluded_table = RecyclingTable(is_included=False, handler=self)
+        self.excluded_table = EndOfLifeTable(is_included=False, handler=self)
         self._excluded_action = self.excluded_table.action_delegate
         # card: title and row count above the table
         excluded_card = TableCard(self.excluded_table, "Excluded from Recyclability")
@@ -365,29 +363,12 @@ class Recycling(QWidget):
         if LOG_DATA_UPDATES:  # DEBUG rebuild log
             _t0 = time.perf_counter()
             QTimer.singleShot(0, lambda: _dev_log(
-                f"[Recycling] rebuilt in {(time.perf_counter() - _t0) * 1000:.0f} ms"))
+                f"[End-of-life] rebuilt in {(time.perf_counter() - _t0) * 1000:.0f} ms"))
 
         result = self._compute()
 
-        included_with_warn = [
-            (
-                cat,
-                chunk_id,
-                comp,
-                idx,
-                item,
-                value,
-                (
-                    "! Zero Quantity"
-                    if float(item.get("values", {}).get("quantity", 0) or 0) == 0
-                    else ""
-                ),
-            )
-            for cat, chunk_id, comp, idx, item, value in result["included_items"]
-        ]
-
         self._update_currency_headers(result["currency"])
-        self._populate_included(included_with_warn, result["currency"])
+        self._populate_included(result["included_items"], result["currency"])
         self._populate_excluded(result["excluded_items"])
         self._update_summary(
             result["total_recovered_value"],
@@ -420,7 +401,7 @@ class Recycling(QWidget):
         t = self.included_table
         t.clear_rows()
 
-        for category, chunk_id, comp_name, idx, item, value, warn in items:
+        for category, chunk_id, comp_name, idx, item, value in items:
             v = item.get("values", {})
             row = t.rowCount()
             t.insertRow(row)
@@ -448,9 +429,6 @@ class Recycling(QWidget):
             val_item = QTableWidgetItem(value_str)
             val_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
             t.setItem(row, 7, val_item)
-            warn_item = QTableWidgetItem(warn)
-            warn_item.setTextAlignment(Qt.AlignCenter)
-            t.setItem(row, 8, warn_item)
 
             action_item = QTableWidgetItem()
             action_item.setData(
@@ -464,7 +442,7 @@ class Recycling(QWidget):
                 },
             )
             action_item.setFlags(Qt.ItemIsEnabled)
-            t.setItem(row, 9, action_item)
+            t.setItem(row, 8, action_item)
 
         t.update_height()
 
@@ -494,7 +472,6 @@ class Recycling(QWidget):
                 else "-"
             ))
             t.setItem(row, 5, _ri(fmt(v.get("scrap_rate"))))
-            t.setItem(row, 6, QTableWidgetItem(reason))
 
             btn_keys = ["edit"] if reason == REASON_INCOMPLETE else ["edit", "include"]
             action_item = QTableWidgetItem()
@@ -509,7 +486,7 @@ class Recycling(QWidget):
                 },
             )
             action_item.setFlags(Qt.ItemIsEnabled)
-            t.setItem(row, 7, action_item)
+            t.setItem(row, 6, action_item)
 
         t.update_height()
 
@@ -548,13 +525,13 @@ class Recycling(QWidget):
             self._mark_dirty()
             QTimer.singleShot(0, self.on_refresh)
 
-    def _open_recyclability_edit(
+    def _open_end_of_life_edit(
         self, chunk_id: str, comp_name: str, data_index: int, item: dict
     ):
         from ..structure.widgets.material_dialog import MaterialDialog
 
         dialog = MaterialDialog(
-            comp_name, parent=self, data=item, recyclability_only=True
+            comp_name, parent=self, data=item, end_of_life_only=True
         )
         if dialog.exec():
             vals = dialog.get_values()
@@ -658,7 +635,7 @@ class Recycling(QWidget):
 
         if result["total_count"] == 0:
             warnings.append(
-                "No materials are available for recycling calculations - add material entries in the Construction Works Data section first"
+                "No materials are available for end-of-life calculations - add material entries in the Construction Works Data section first"
             )
         elif result["total_recovered_value"] == 0.0:
             warnings.append(
@@ -671,7 +648,7 @@ class Recycling(QWidget):
         )
         if missing:
             warnings.append(
-                f"{missing} material item{'s' if missing != 1 else ''} excluded from recycling calculations - "
+                f"{missing} material item{'s' if missing != 1 else ''} excluded from end-of-life calculations - "
                 f"recyclability percentage or scrap rate data is missing; complete these fields in the Construction Works Data section"
             )
 
@@ -680,7 +657,7 @@ class Recycling(QWidget):
     def get_data(self) -> dict:
         result = self._compute()
         return {
-            "chunk": "recycling_data",
+            "chunk": "end_of_life_data",
             "data": {
                 "total_recovered_value": result["total_recovered_value"],
                 "included_count": result["included_count"],
@@ -699,19 +676,19 @@ class Recycling(QWidget):
     def _on_structure_changed(self, name):
         # Hidden: skip; showEvent rebuilds if the data differs from what the table was built from
         if self.isVisible():
-            _dev_log(f"[Recycling] {name} changed -> rebuild queued")  # DEBUG rebuild log
+            _dev_log(f"[End-of-life] {name} changed -> rebuild queued")  # DEBUG rebuild log
             QTimer.singleShot(0, self.on_refresh)
 
     def showEvent(self, event):
         super().showEvent(event)
         if self._shown_data is None or self._data_snapshot() != self._shown_data:
-            _dev_log("[Recycling] page shown -> data changed, rebuild")  # DEBUG rebuild log
+            _dev_log("[End-of-life] page shown -> data changed, rebuild")  # DEBUG rebuild log
             self.on_refresh()
         else:
-            _dev_log("[Recycling] page shown -> no change, kept")  # DEBUG rebuild log
+            _dev_log("[End-of-life] page shown -> no change, kept")  # DEBUG rebuild log
 
     def _on_project_reloaded(self):
-        _dev_log("[Recycling] project loaded")  # DEBUG rebuild log
+        _dev_log("[End-of-life] project loaded")  # DEBUG rebuild log
         self._shown_data = None
         if self.isVisible():
             self.on_refresh()

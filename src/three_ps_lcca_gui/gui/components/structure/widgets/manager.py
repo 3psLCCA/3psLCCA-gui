@@ -510,7 +510,7 @@ class StructureManagerWidget(QWidget):
     def open_edit_dialog(self, comp_name, original_index):
         try:
             # Always fetch fresh so the dialog reflects changes made by other pages
-            # (e.g. recycling toggling included_in_recyclability) since last load.
+            # (e.g. end-of-life toggling included_in_recyclability) since last load.
             current_data = get_chunk(self.chunk_name)
             self.data = current_data
             items = current_data.get(comp_name, [])
@@ -625,7 +625,7 @@ class StructureManagerWidget(QWidget):
                 impacts.append("• Carbon Emissions — this material contributes to carbon calculations")
 
             if state.get("included_in_recyclability") is True:
-                impacts.append("• Recycling — this material is included in recyclability calculations")
+                impacts.append("• End-of-life — this material is included in end-of-life calculations")
 
             transport = self.controller.engine.fetch_chunk("transport_data") or {}
             affected_deliveries = [

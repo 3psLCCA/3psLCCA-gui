@@ -175,7 +175,7 @@ def test_tab_card_leaves_trash_view(window, tab):
 
 @pytest.mark.parametrize("page", [
     "General Information", "Bridge Data", CWD, "Traffic Data", "Financial Data",
-    CED, "Maintenance and Repair", "Recycling", "Demolition",
+    CED, "Maintenance and Repair", "End-of-life", "Demolition",
 ])
 def test_fix_button_opens_whole_page(window, page):
     """Plain page names, and cards saved before per-tab keys existed."""

@@ -51,7 +51,7 @@ from three_ps_lcca_gui.gui.components.traffic_data.main import TrafficData
 from three_ps_lcca_gui.gui.components.financial_data.main import FinancialData
 from three_ps_lcca_gui.gui.components.carbon_emission.main import CarbonEmissionTabView
 from three_ps_lcca_gui.gui.components.maintenance.main import Maintenance
-from three_ps_lcca_gui.gui.components.recycling.main import Recycling
+from three_ps_lcca_gui.gui.components.end_of_life.main import EndOfLife
 from three_ps_lcca_gui.gui.components.demolition.main import Demolition
 from three_ps_lcca_gui.gui.components.utils.validation_helpers import set_lock_tooltip_target
 from three_ps_lcca_gui.gui.components.utils.definitions import set_active_unit_system
@@ -107,7 +107,7 @@ SIDEBAR_TREE = {
             "Traffic Rerouting Emissions",
         ],
         "Maintenance and Repair": [],
-        "Recycling": [],
+        "End-of-life": [],
         "Demolition": [],
     },
     "Results": {},
@@ -135,7 +135,7 @@ _SIDEBAR_ICONS: dict[str, str] = {
     "Financial Data":         "cash",
     "Carbon Emissions Data":   "cloud",
     "Maintenance and Repair": "settings",
-    "Recycling":              "autorenew",
+    "End-of-life":            "autorenew",
     "Demolition":             "delete",
     "Results":                "bar-chart",
 }
@@ -757,7 +757,7 @@ class ProjectWindow(QMainWindow):
         self._page_names = [
             "General Information", "Bridge Data", "Construction Works Data",
             "Traffic Data", "Financial Data", "Carbon Emissions Data",
-            "Maintenance and Repair", "Recycling", "Demolition",
+            "Maintenance and Repair", "End-of-life", "Demolition",
         ]
 
         self.content_stack.addWidget(self.outputs_page)
@@ -812,8 +812,8 @@ class ProjectWindow(QMainWindow):
             widget = CarbonEmissionTabView(controller=self.controller, on_step=on_step)
         elif name == "Maintenance and Repair":
             widget = Maintenance(controller=self.controller)
-        elif name == "Recycling":
-            widget = Recycling(controller=self.controller)
+        elif name == "End-of-life":
+            widget = EndOfLife(controller=self.controller)
         elif name == "Demolition":
             widget = Demolition(controller=self.controller)
         else:
@@ -932,7 +932,7 @@ class ProjectWindow(QMainWindow):
             "General Information",
             "Construction Works Data", "Carbon Emissions Data",
             "Bridge Data", "Traffic Data", "Financial Data",
-            "Maintenance and Repair", "Recycling", "Demolition",
+            "Maintenance and Repair", "End-of-life", "Demolition",
         ]
         QTimer.singleShot(
             0, lambda: self._do_preload(_order, 0, on_complete, on_progress))
