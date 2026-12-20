@@ -1155,6 +1155,7 @@ class OutputsPage(ScrollableForm):
         self._stop_timers()
         if self._calc_worker:
             self._calc_worker.cancel()
+        self._calc_worker = None  # a result that still arrives after the timeout is ignored
         self.btn_calculate.setEnabled(True)
         self._show_calculation_error(
             Exception(
@@ -1469,6 +1470,9 @@ class OutputsPage(ScrollableForm):
         QTimer.singleShot(0, self._calc_thread.start)
 
     def _on_calc_finished(self, results, all_data, lcc_breakdown):
+        if self._calc_worker is None or self.sender() is not self._calc_worker:
+            return  # an older run (cleared by an unlock or a timeout, or replaced by a newer one;
+                    # its sender() is not the current worker): don't show or re-lock
         self._stop_timers()
         self._has_results = True
         self._last_all_data = all_data
@@ -1481,12 +1485,16 @@ class OutputsPage(ScrollableForm):
         self.calculation_completed.emit()
 
     def _on_calc_errored(self, exc, tb):
+        if self._calc_worker is None or self.sender() is not self._calc_worker:
+            return  # an older run (cleared by an unlock, or replaced by a newer one)
         self._stop_timers()
         self._show_calculation_error(exc, tb)
 
     # ── Toolbar / public API ──────────────────────────────────
 
     def reset_for_edit(self):
+        self._stop_timers()  # a running calculation's timeout must not fire after this
+        self._calc_worker = None  # and its result is ignored when it arrives (see _on_calc_finished)
         self._has_results = False
         self._currency = ""
         self._update_context_bar()   # disable buttons + hide context bar

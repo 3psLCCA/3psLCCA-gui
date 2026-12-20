@@ -1097,19 +1097,23 @@ class ProjectWindow(QMainWindow):
                 self._open_drawer()
 
     def _on_lock_toggled(self, checked: bool, confirm: bool = True):
-        if not checked and self.outputs_page._has_results:
-            reply = QMessageBox.warning(
-                self,
-                "Unlock Project",
-                "Unlocking will clear the current results. Your inputs are kept; run Calculate again after editing.\n\nContinue?",
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No,
-            ) if confirm else QMessageBox.Yes
-            if reply != QMessageBox.Yes:
-                self.btn_lock.blockSignals(True)
-                self.btn_lock.setChecked(True)
-                self.btn_lock.blockSignals(False)
-                return
+        if not checked:
+            if self.outputs_page._has_results and confirm:
+                reply = QMessageBox.warning(
+                    self,
+                    "Unlock Project",
+                    "Unlocking will clear the current results. Your inputs are kept; run Calculate again after editing.\n\nContinue?",
+                    QMessageBox.Yes | QMessageBox.No,
+                    QMessageBox.No,
+                )
+                if reply != QMessageBox.Yes:
+                    self.btn_lock.blockSignals(True)
+                    self.btn_lock.setChecked(True)
+                    self.btn_lock.blockSignals(False)
+                    return
+            # Always clear, even with no results on screen: the recalculation on open may
+            # still be running or may have failed, and fit_for_comparison must go False or
+            # the project reopens locked on Results
             self.outputs_page.reset_for_edit()
             self.actionExportResultsJSON.setEnabled(False)
             self.actionExportAllDataJSON.setEnabled(False)
