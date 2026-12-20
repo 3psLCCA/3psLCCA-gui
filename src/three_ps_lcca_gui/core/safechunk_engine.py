@@ -162,6 +162,8 @@ class SafeChunkEngine:
     APP_AUTHOR: str = None
     APP_DATA_NAME: str = None  # separate AppData folder name for user files
     APP_VERSION: str = None    # app build written to version.json (set by the app at startup)
+    CORE_VERSION: str = None   # threepslcca-core version written to version.json (set by the app
+                               # at startup), to track which calculation engine an issue came from
     PROJECTS_DIR: str = None   # user-chosen projects folder (overrides AppData)
 
     @staticmethod
@@ -684,6 +686,7 @@ class SafeChunkEngine:
             **base,
             "engine_version": self.VERSION,
             "app_version": self.app_version,
+            "core_version": self.CORE_VERSION or "unknown",
             "project_id": self.project_id,
             "display_name": self.display_name,
             "readable": self.readable,

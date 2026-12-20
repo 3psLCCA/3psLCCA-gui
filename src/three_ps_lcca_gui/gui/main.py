@@ -15,10 +15,12 @@ if "--glossary-worker" in sys.argv:
 # This MUST happen before any other project imports to ensure paths are set correctly
 from three_ps_lcca_gui.gui.version import APP_NAME, APP_AUTHOR, APP_DATA_NAME, VERSION
 from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
+from three_ps_lcca_core import get_version as core_version
 SafeChunkEngine.APP_NAME = APP_NAME
 SafeChunkEngine.APP_AUTHOR = APP_AUTHOR
 SafeChunkEngine.APP_DATA_NAME = APP_DATA_NAME
 SafeChunkEngine.APP_VERSION = VERSION
+SafeChunkEngine.CORE_VERSION = core_version()
 
 # Conda-forge's PySide6 build ships no Wayland platform plugin, so on a Wayland
 # session Qt prints a "Could not find the Qt platform plugin wayland" warning
