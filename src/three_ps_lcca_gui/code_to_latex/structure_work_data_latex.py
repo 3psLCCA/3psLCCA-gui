@@ -110,11 +110,12 @@ def collect_for_emissions(all_chunks: dict) -> tuple[defaultdict, defaultdict]:
                 state  = item.get("state", {})
                 key    = (category, comp_name)
 
-                qty     = float(values.get("quantity",          0) or 0)
-                cf      = float(values.get("conversion_factor", 1) or 1)
-                ef      = float(values.get("carbon_emission",   0) or 0)
+                carbon  = values.get("carbon_emissions") or {}
+                qty     = float(values.get("quantity", 0) or 0)
+                cf      = float(carbon.get("cf", 1) or 1)
+                ef      = float(carbon.get("value", 0) or 0)
                 unit    = UNIT_DISPLAY.get(values.get("unit", ""), values.get("unit", ""))
-                ef_unit = values.get("carbon_unit", "")
+                ef_unit = f"kgCO₂e/{carbon['unit']}" if carbon.get("unit") else ""
 
                 if state.get("included_in_carbon_emission") is True:
                     included[key].append({

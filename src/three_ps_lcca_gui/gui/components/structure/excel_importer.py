@@ -71,7 +71,6 @@ from three_ps_lcca_gui.gui.theme import SP1, SP2, SP3, SP4
 from .widgets.material_dialog import (
     MaterialDialog, build_excel_snapshot, check_material, _field_text, _num, name_key,
 )
-from .excel_exporter import _carbon_denom
 import sys
 from ..utils.unit_resolver import (
     get_unit_info as _gui,
@@ -512,6 +511,11 @@ def verify_schema(parsed: dict[str, list[dict]]) -> dict[str, list[dict]]:
 # ---------------------------------------------------------------------------
 
 
+def _carbon(values: dict) -> dict:
+    """The nested carbon_emissions group of material values; {} when there is none."""
+    return values.get("carbon_emissions") or {}
+
+
 def _record_values(record: dict) -> dict:
     """A record's cells as the material values MaterialDialog.get_values() gives."""
 
@@ -541,10 +545,13 @@ def _record_values(record: dict) -> dict:
         "unit_to_si": unit_to_si,
         "rate": _float_or_none("rate"),
         "rate_source": record.get("rate_src", "").strip() or None,
-        "carbon_emission": carbon_ef,
-        "carbon_unit": f"kgCO₂e/{carbon_denom}" if carbon_denom else None,
-        "carbon_emission_src": record.get("carbon_emission_src", "").strip() or None,
-        "conversion_factor": cf,
+        # flat file columns -> nested carbon_emissions group (None when the row has no carbon)
+        "carbon_emissions": {
+            "value": carbon_ef,
+            "unit": carbon_denom or None,
+            "cf": cf,
+            "src": record.get("carbon_emission_src", "").strip() or None,
+        } if (carbon_ef is not None or carbon_denom or cf is not None) else None,
         "scrap_rate": scrap,
         "post_demolition_recovery_percentage": recovery,
         "is_recyclable": (scrap or 0) > 0 or (recovery or 0) > 0,
@@ -571,8 +578,8 @@ def record_to_material_dict(record: dict) -> dict:
             "db_original": build_excel_snapshot(original or record),
         },
         "state": {
-            "included_in_carbon_emission": (values["carbon_emission"] or 0) > 0
-                                           and bool(values["carbon_unit"]),
+            "included_in_carbon_emission": (_carbon(values).get("value") or 0) > 0
+                                           and bool(_carbon(values).get("unit")),
             "included_in_recyclability": values["is_recyclable"],
         },
         # Top-level routing/control flags - consumed before add_material() is called
@@ -622,9 +629,9 @@ def _validate_for_engine(
             quantity=v.get("quantity"),
             rate=v.get("rate"),
             carbon_on=st.get("included_in_carbon_emission") is True,
-            carbon_den=_carbon_denom(v.get("carbon_unit") or ""),
-            emission=v.get("carbon_emission"),
-            conversion=v.get("conversion_factor"),
+            carbon_den=_carbon(v).get("unit") or "",
+            emission=_carbon(v).get("value"),
+            conversion=_carbon(v).get("cf"),
             recycle_on=bool(st.get("included_in_recyclability")),
             scrap=v.get("scrap_rate"),
             recovery=v.get("post_demolition_recovery_percentage"),
@@ -660,11 +667,11 @@ def _validate_for_engine(
     # ── 4. carbon auto-exclusion ─────────────────────────────────────────────
     if state.get("included_in_carbon_emission") is True:
         try:
-            ef = float(v.get("carbon_emission") or 0)
+            ef = float(_carbon(v).get("value") or 0)
         except (ValueError, TypeError):
             ef = 0.0
         try:
-            cf = float(v.get("conversion_factor") or 0)
+            cf = float(_carbon(v).get("cf") or 0)
         except (ValueError, TypeError):
             cf = 0.0
         if ef <= 0 or cf <= 0:
@@ -796,7 +803,8 @@ class _StatusPillDelegate(QStyledItemDelegate):
         return QSize(size.width() + 2 * SP2, size.height())  # pill's own padding
 
 
-# dialog values key -> import record field, for writing an edited row back
+# dialog values key ("group.key" for nested groups) -> import record field,
+# for writing an edited row back
 _DIALOG_TO_FIELD = {
     "src_id": "src_id",
     "material_name": "name",
@@ -804,22 +812,22 @@ _DIALOG_TO_FIELD = {
     "unit": "unit",
     "rate": "rate",
     "rate_source": "rate_src",
-    "carbon_emission": "carbon_emission",
-    "carbon_unit": "carbon_emission_units_den",
-    "carbon_emission_src": "carbon_emission_src",
-    "conversion_factor": "conversion_factor",
+    "carbon_emissions.value": "carbon_emission",
+    "carbon_emissions.unit": "carbon_emission_units_den",
+    "carbon_emissions.src": "carbon_emission_src",
+    "carbon_emissions.cf": "conversion_factor",
     "scrap_rate": "scrap_rate",
     "post_demolition_recovery_percentage": "recovery_pct",
 }
 
 
-def _cell_text(key: str, value) -> str:
-    """A dialog value as the text the import table holds."""
-    if value is None:
-        return ""
-    if key == "carbon_unit":  # "kgCO₂e/kg" -> "kg"
-        return _carbon_denom(value)
-    return _field_text(value)
+def _cell_text(values: dict, key: str) -> str:
+    """A dialog value (key may be a "group.key" path) as the text the import table holds."""
+    if "." in key:
+        group, key = key.split(".", 1)
+        values = values.get(group) or {}
+    value = values.get(key)
+    return "" if value is None else _field_text(value)
 
 
 # ---------------------------------------------------------------------------
@@ -958,7 +966,7 @@ class ImportComponentTable(QTableWidget):
         # so Update with no change gives the same values back
         v = data["values"]
         data["state"]["included_in_carbon_emission"] = (
-            v["carbon_emission"] is not None and bool(v["carbon_unit"]))
+            _carbon(v).get("value") is not None and bool(_carbon(v).get("unit")))
         data["state"]["included_in_recyclability"] = (
             v["scrap_rate"] is not None
             or v["post_demolition_recovery_percentage"] is not None)
@@ -973,7 +981,7 @@ class ImportComponentTable(QTableWidget):
         cols = {f: c + _DATA_START for c, (f, _l, _n) in enumerate(IMPORT_COLUMNS)}
         self.blockSignals(True)
         for key, field in _DIALOG_TO_FIELD.items():
-            text = _cell_text(key, result["values"].get(key))
+            text = _cell_text(result["values"], key)
             record[field] = text
             item = self.item(table_row, cols[field])
             if item:

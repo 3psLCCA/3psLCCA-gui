@@ -93,9 +93,20 @@ REASON_EXCLUDED    = "Manually Excluded"
 _NA = {None, ""}
 
 
+def _carbon(v: dict) -> dict:
+    """The item's nested carbon_emissions group {value, unit, cf, src}; {} when off."""
+    return v.get("carbon_emissions") or {}
+
+
+def _carbon_label(v: dict) -> str:
+    """Display unit of the emission factor, e.g. kgCO₂e/m³ ("" when no unit)."""
+    unit = _carbon(v).get("unit")
+    return _fmt_carbon_unit(f"kgCO₂e/{unit}") if unit else ""
+
+
 def _cf_value(v: dict) -> float:
     """Return the conversion factor, defaulting to 1.0 when not explicitly set."""
-    raw = v.get("conversion_factor")
+    raw = _carbon(v).get("cf")
     if raw in _NA:
         return 1.0
     try:
@@ -106,10 +117,10 @@ def _cf_value(v: dict) -> float:
 
 
 def is_carbon_valid(item) -> bool:
-    """Valid when carbon_emission is non-zero and CF (if explicitly set) is positive."""
+    """Valid when the carbon_emissions value is non-zero and its cf (if set) is positive."""
     v = item.get("values", {})
     # Explicitly stored CF of 0 or negative is invalid (not just suspicious)
-    cf_raw = v.get("conversion_factor")
+    cf_raw = _carbon(v).get("cf")
     if cf_raw not in _NA:
         try:
             if float(cf_raw) <= 0:
@@ -117,7 +128,7 @@ def is_carbon_valid(item) -> bool:
         except (TypeError, ValueError):
             pass  # unparseable CF treated as not_available → default 1.0
     try:
-        emission_raw = v.get("carbon_emission")
+        emission_raw = _carbon(v).get("value")
         if emission_raw in _NA:
             return False
         return float(emission_raw) != 0
@@ -159,14 +170,13 @@ def _issues(result: dict) -> dict:
         v = item.get("values", {})
         name = _item_name(v)
         if reason == REASON_INCOMPLETE:
-            cf = _num(v.get("conversion_factor"))
+            cf = _num(_carbon(v).get("cf"))
             if cf is not None and cf <= 0:
                 iss["cf_bad"].append(name)
-            if not _num(v.get("carbon_emission")):
+            if not _num(_carbon(v).get("value")):
                 iss["ef_missing"].append(name)
         elif reason == REASON_SUSPICIOUS:
-            cu = v.get("carbon_unit") or ""
-            if "/" not in cu or not cu.split("/")[-1].strip():
+            if not (_carbon(v).get("unit") or "").strip():
                 iss["no_unit"].append(name)
             else:
                 iss["mismatch"].append(name)
@@ -176,7 +186,7 @@ def _issues(result: dict) -> dict:
     for _cat, _ci, _cn, _idx, item, carbon, _an in result["included_items"]:
         v = item.get("values", {})
         name = _item_name(v)
-        if (_num(v.get("carbon_emission")) or 0) < 0:
+        if (_num(_carbon(v).get("value")) or 0) < 0:
             iss["neg_ef"].append(name)
         qty = _num(v.get("quantity"))
         if qty is not None and qty < 0:
@@ -189,13 +199,13 @@ def _issues(result: dict) -> dict:
 
 
 def calc_carbon(item: dict) -> float:
-    """Carbon = quantity × conversion_factor × carbon_emission"""
+    """Carbon = quantity × carbon_emissions.cf × carbon_emissions.value"""
     v = item.get("values", {})
     try:
         return (
             float(v.get("quantity") or 0)
             * _cf_value(v)
-            * float(v.get("carbon_emission") or 0)
+            * float(_carbon(v).get("value") or 0)
         )
     except (TypeError, ValueError):
         return 0.0
@@ -472,11 +482,7 @@ class MaterialEmissions(QWidget):
                     v = item.get("values", {})
                     state = item.get("state", {})
 
-                    # Target denominator for carbon is usually the unit after the slash
-                    carbon_unit = v.get("carbon_unit", "")
-                    carbon_denom = (
-                        carbon_unit.split("/")[-1] if carbon_unit and "/" in carbon_unit else ""
-                    )
+                    carbon_denom = _carbon(v).get("unit") or ""
 
                     # Unit resolver analysis (cached - same inputs always yield same result)
                     analysis = _cached_analysis(
@@ -537,11 +543,11 @@ class MaterialEmissions(QWidget):
             t.setItem(row, 1, QTableWidgetItem(v.get("material_name", "")))
             t.setItem(row, 2, _ri(fmt(v.get("quantity", 0))))
             t.setItem(row, 3, QTableWidgetItem(_fmt_unit(v.get("unit", ""))))
-            _cf_raw = v.get("conversion_factor")
+            _cf_raw = _carbon(v).get("cf")
             t.setItem(row, 4, _ri(fmt(_cf_raw) if _cf_raw not in _NA else "-"))
-            t.setItem(row, 5, _ri(fmt(v.get("carbon_emission"))))
+            t.setItem(row, 5, _ri(fmt(_carbon(v).get("value"))))
             t.setItem(
-                row, 6, QTableWidgetItem(_fmt_carbon_unit(v.get("carbon_unit")))
+                row, 6, QTableWidgetItem(_carbon_label(v))
             )
 
             carbon_item = QTableWidgetItem(fmt(carbon))
@@ -583,11 +589,11 @@ class MaterialEmissions(QWidget):
             t.setItem(row, 1, QTableWidgetItem(v.get("material_name", "")))
             t.setItem(row, 2, _ri(fmt(v.get("quantity", 0))))
             t.setItem(row, 3, QTableWidgetItem(_fmt_unit(v.get("unit", ""))))
-            _cf_raw = v.get("conversion_factor")
+            _cf_raw = _carbon(v).get("cf")
             t.setItem(row, 4, _ri(fmt(_cf_raw) if _cf_raw not in _NA else "-"))
-            t.setItem(row, 5, _ri(fmt(v.get("carbon_emission"))))
+            t.setItem(row, 5, _ri(fmt(_carbon(v).get("value"))))
             t.setItem(
-                row, 6, QTableWidgetItem(_fmt_carbon_unit(v.get("carbon_unit")))
+                row, 6, QTableWidgetItem(_carbon_label(v))
             )
             t.setItem(row, 7, QTableWidgetItem(reason))
 
@@ -662,10 +668,9 @@ class MaterialEmissions(QWidget):
         src.update_height()
 
         v = item_data.get("values", {})
-        _cu = v.get("carbon_unit") or ""
-        carbon_denom = _cu.split("/")[-1] if "/" in _cu else ""
+        carbon_denom = _carbon(v).get("unit") or ""
         analysis = _cached_analysis(v.get("unit", ""), carbon_denom, _cf_value(v))
-        _cf_raw = v.get("conversion_factor")
+        _cf_raw = _carbon(v).get("cf")
 
         if include:
             # Block re-inclusion of a suspicious unconfirmed item
@@ -695,8 +700,8 @@ class MaterialEmissions(QWidget):
             t.setItem(row, 2, _ri(fmt(v.get("quantity", 0))))
             t.setItem(row, 3, QTableWidgetItem(_fmt_unit(v.get("unit", ""))))
             t.setItem(row, 4, _ri(fmt(_cf_raw) if _cf_raw not in _NA else "-"))
-            t.setItem(row, 5, _ri(fmt(v.get("carbon_emission"))))
-            t.setItem(row, 6, QTableWidgetItem(_fmt_carbon_unit(v.get("carbon_unit"))))
+            t.setItem(row, 5, _ri(fmt(_carbon(v).get("value"))))
+            t.setItem(row, 6, QTableWidgetItem(_carbon_label(v)))
             carbon_item = QTableWidgetItem(fmt(carbon))
             carbon_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
             t.setItem(row, 7, carbon_item)
@@ -721,8 +726,8 @@ class MaterialEmissions(QWidget):
             t.setItem(row, 2, _ri(fmt(v.get("quantity", 0))))
             t.setItem(row, 3, QTableWidgetItem(_fmt_unit(v.get("unit", ""))))
             t.setItem(row, 4, _ri(fmt(_cf_raw) if _cf_raw not in _NA else "-"))
-            t.setItem(row, 5, _ri(fmt(v.get("carbon_emission"))))
-            t.setItem(row, 6, QTableWidgetItem(_fmt_carbon_unit(v.get("carbon_unit"))))
+            t.setItem(row, 5, _ri(fmt(_carbon(v).get("value"))))
+            t.setItem(row, 6, QTableWidgetItem(_carbon_label(v)))
             t.setItem(row, 7, QTableWidgetItem("User Excluded"))
             row_data = {"btns": ["edit", "include"], "chunk_id": chunk_id,
                         "comp_name": comp_name, "idx": idx, "item": item_data}
@@ -775,9 +780,7 @@ class MaterialEmissions(QWidget):
             data = self.controller.engine.fetch_chunk(chunk_id) or {}
             if comp_name in data and data_index < len(data[comp_name]):
                 target = data[comp_name][data_index]
-                target["values"]["carbon_emission"] = v_vals.get("carbon_emission", 0.0)
-                target["values"]["carbon_unit"] = v_vals.get("carbon_unit", "")
-                target["values"]["conversion_factor"] = v_vals.get("conversion_factor", 1.0)
+                target["values"]["carbon_emissions"] = v_vals.get("carbon_emissions")
                 target["values"].setdefault("exclusion_reason", {})["carbon"] = ""
                 target["state"]["included_in_carbon_emission"] = vals.get("state", {}).get(
                     "included_in_carbon_emission", True
@@ -831,10 +834,7 @@ class MaterialEmissions(QWidget):
                     total_count += 1
                     v = item.get("values", {})
                     state = item.get("state", {})
-                    carbon_unit = v.get("carbon_unit", "")
-                    carbon_denom = (
-                        carbon_unit.split("/")[-1] if carbon_unit and "/" in carbon_unit else ""
-                    )
+                    carbon_denom = _carbon(v).get("unit") or ""
                     analysis = _cached_analysis(
                         v.get("unit", ""), carbon_denom, _cf_value(v)
                     )

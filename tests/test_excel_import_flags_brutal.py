@@ -650,7 +650,7 @@ class TestAllowEditLock:
         d._allow_edit_chk.setChecked(False)
         assert_locked(d, True)
 
-    @pytest.mark.parametrize("mode", ["emissions_only", "recyclability_only"])
+    @pytest.mark.parametrize("mode", ["emissions_only", "end_of_life_only"])
     def test_partial_dialogs_keep_their_own_read_only_set(self, dialog, mode):
         d = dialog(handmade(**FULL), allow_edit=False, **{mode: True})
         for _ in range(2):

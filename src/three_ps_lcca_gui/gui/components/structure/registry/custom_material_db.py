@@ -148,13 +148,14 @@ class CustomMaterialDB:
         if not name:
             raise ValueError("material_name must not be empty")
 
-        carbon_unit = v.get("carbon_unit") or ""
-        denom = carbon_unit.split("/")[-1].strip() if "/" in carbon_unit else ""
+        c = v.get("carbon_emissions") or {}  # nested carbon_emissions group -> flat DB columns
+        denom = (c.get("unit") or "").strip()
+        carbon_src = c.get("src") or ""
 
-        carbon_em = v.get("carbon_emission", None)
+        carbon_em = c.get("value")
         carbon_em_str = str(carbon_em) if carbon_em else None
 
-        cf = v.get("conversion_factor", None)
+        cf = c.get("cf")
         cf_str = str(cf) if cf else None
 
         scrap = v.get("scrap_rate", None)
@@ -186,7 +187,7 @@ class CustomMaterialDB:
                         v.get("rate") or None,
                         v.get("rate_source", ""),
                         carbon_em_str, denom,
-                        v.get("carbon_emission_src", ""),
+                        carbon_src,
                         cf_str, scrap_str, recovery_str, recycleable,
                         v.get("type", ""), v.get("grade", ""),
                         now, db_name, name,
@@ -208,7 +209,7 @@ class CustomMaterialDB:
                         v.get("rate") or None,
                         v.get("rate_source", ""),
                         carbon_em_str, denom,
-                        v.get("carbon_emission_src", ""),
+                        carbon_src,
                         cf_str, scrap_str, recovery_str, recycleable,
                         v.get("type", ""), v.get("grade", ""),
                         now, now,

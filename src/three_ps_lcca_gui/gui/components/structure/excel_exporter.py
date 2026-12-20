@@ -97,14 +97,6 @@ def format_available(fmt: dict) -> tuple[bool, str]:
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-def _carbon_denom(carbon_unit: str) -> str:
-    """'kgCO₂e/kg' → 'kg'.  Returns '' if blank or no slash."""
-    if not carbon_unit:
-        return ""
-    parts = carbon_unit.split("/", 1)
-    return parts[1].strip() if len(parts) == 2 else ""
-
-
 def _blank_if_zero(val) -> object:
     """Return '' for 0/0.0 so optional numeric fields export as blank cells."""
     try:
@@ -121,6 +113,7 @@ def _chunk_to_rows(engine, chunk_key: str) -> list[dict]:
             if item.get("state", {}).get("in_trash", False):
                 continue
             v = item.get("values", {})
+            c = v.get("carbon_emissions") or {}
             db_orig = item.get("meta", {}).get("db_original", {})
             rows.append({
                 "CID#ID":                     v.get("src_id") or db_orig.get("src_id") or "",
@@ -129,10 +122,10 @@ def _chunk_to_rows(engine, chunk_key: str) -> list[dict]:
                 "CID#Unit":                   v.get("unit", ""),
                 "CID#Rate":                   v.get("rate", ""),
                 "CID#Rate_Src":               v.get("rate_source", ""),
-                "CID#Carbon_Emission_Factor": _blank_if_zero(v.get("carbon_emission")),
-                "CID#Carbon_Emission_units":  _carbon_denom(v.get("carbon_unit", "")),
-                "CID#Conversion_Factor":      _blank_if_zero(v.get("conversion_factor")),
-                "CID#Carbon_Emission_Src":    db_orig.get("carbon_emission_src") or "",
+                "CID#Carbon_Emission_Factor": _blank_if_zero(c.get("value")),
+                "CID#Carbon_Emission_units":  c.get("unit") or "",
+                "CID#Conversion_Factor":      _blank_if_zero(c.get("cf")),
+                "CID#Carbon_Emission_Src":    c.get("src") or "",
                 "CID#Scrap_Rate":             _blank_if_zero(v.get("scrap_rate")),
                 "CID#Recovery_Pct":           _blank_if_zero(v.get("post_demolition_recovery_percentage")),
                 "CID#Component":              comp_name,

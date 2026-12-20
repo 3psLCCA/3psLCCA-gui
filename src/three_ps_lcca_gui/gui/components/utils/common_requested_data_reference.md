@@ -173,10 +173,12 @@ Component names e.g. `"Railing"`, `"Wearing Coat"`.
                 "unit_to_si":                          float,        # multiplier → SI base unit
                 "rate":                                float,        # cost per unit
                 "rate_source":                         str | None,   # e.g. "Bihar SOR"
-                "carbon_emission":                     float | None, # embodied carbon factor
-                "carbon_unit":                         str | None,   # e.g. "kgCO₂e/kg"
-                "carbon_emission_src":                 str | None,   # e.g. "IFC"
-                "conversion_factor":                   float | None, # density kg/m³, e.g. 2400
+                "carbon_emissions": {                                # None when carbon is off
+                    "value":                           float | None, # kgCO₂e per unit
+                    "unit":                            str | None,   # denominator only, e.g. "kg"
+                    "cf":                              float | None, # how many unit in 1 material unit, e.g. 2400
+                    "src":                             str | None,   # e.g. "ICE v3.0"
+                },
                 "scrap_rate":                          float | None, # % scrapped during construction
                 "post_demolition_recovery_percentage": float | None, # 0–100
                 "transport_kg_factor":                 float | None, # kg/m³ for transport calcs

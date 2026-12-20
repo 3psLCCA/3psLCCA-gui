@@ -471,11 +471,9 @@ class TransportDialog(QDialog):
             return float(v["unit_to_si"]), False
         if v.get("transport_kg_factor"):
             return float(v["transport_kg_factor"]), False
-        cu = (v.get("carbon_unit") or "").split("/", 1)
-        if v.get("conversion_factor") and len(cu) == 2 and \
-           cu[0].lower().replace("₂", "2") in ("kgco2e", "kgco2") and \
-           cu[1].lower() == "kg":
-            return float(v["conversion_factor"]), True
+        c = v.get("carbon_emissions") or {}  # carbon per kg: its cf is kg per material unit
+        if c.get("cf") and (c.get("unit") or "").strip().lower() == "kg":
+            return float(c["cf"]), True
         return 0.0, False
 
     def _insert_material_row(self, row, mat_uuid, v, category, unit, qty, kg_factor, qty_kg, is_mass, is_assigned, kg_from_carbon, saved_kg):

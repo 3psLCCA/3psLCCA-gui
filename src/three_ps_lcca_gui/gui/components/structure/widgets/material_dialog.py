@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QCompleter,
     QScrollArea,
+    QGridLayout,
 )
 from PySide6.QtCore import Qt, QUrl, QStringListModel, Signal, QTimer
 from PySide6.QtGui import (
@@ -45,7 +46,9 @@ from ...utils.unit_resolver import (
 )
 from ...utils.input_fields.add_material import FIELD_DEFINITIONS
 from ...utils.form_builder.form_builder import _PLACEHOLDER
-from ...utils.unit_resolver import get_unit_info as _get_unit_info_impl, suggest_cf
+from ...utils.unit_resolver import (
+    get_unit_info as _get_unit_info_impl, suggest_cf, kinds_to_ask, cf_for_unit, answer_for_cf,
+)
 from ...utils.doc_link import doc_inline, doc_label
 from ...utils.common_requested_data import get_currency
 from ..registry.material_catalog import list_databases
@@ -541,6 +544,12 @@ def name_key(name) -> str:
     return " ".join(str(name or "").split()).lower()
 
 
+def _cf_text(value: float) -> str:
+    """A worked-out conversion factor as field text: float noise rounded off
+    (1000.9999999999999 -> 1001) and never in e-notation (7e-05 -> 0.00007)."""
+    return f"{float(f'{value:.12g}'):.12f}".rstrip("0").rstrip(".")
+
+
 def _field_text(value) -> str:
     """A stored value as field text, in full: 0 stays "0", 12.345 is not rounded."""
     if value is None:
@@ -548,6 +557,28 @@ def _field_text(value) -> str:
     if isinstance(value, float):
         return str(int(value)) if value.is_integer() else repr(value)
     return str(value).strip()
+
+
+CF_REQUIRED_MSG = ("Conversion factor is required when the material unit "
+                   "and the carbon unit differ.")
+
+# What one Conversion Factors row asks, by (material kind, asked kind):
+# (hint shown beside the row, placeholder). {mat} is the material unit.
+_CF_HINTS = {
+    ("Volume", "Mass"): ("density", "e.g. 2400"),
+    ("Area", "Mass"): ("weight of 1 {mat}", "e.g. 115"),
+    ("Length", "Mass"): ("weight of 1 {mat}", "e.g. 46.1"),
+    ("Count", "Mass"): ("weight of 1 {mat}", "e.g. 25"),
+    ("Mass", "Volume"): ("1 ÷ density", "e.g. 0.000417"),
+    ("Area", "Volume"): ("thickness", "e.g. 0.05"),
+    ("Length", "Volume"): ("cross-section area", "e.g. 0.02"),
+    ("Count", "Volume"): ("volume of 1 {mat}", "e.g. 0.1"),
+    ("Volume", "Area"): ("1 ÷ thickness", "e.g. 20"),
+    ("Length", "Area"): ("width", "e.g. 0.3"),
+    ("Count", "Area"): ("area of 1 {mat}", "e.g. 0.5"),
+    ("Area", "Length"): ("length per {mat}", "e.g. 1"),
+    ("Count", "Length"): ("length of 1 {mat}", "e.g. 6"),
+}
 
 
 def check_material(
@@ -591,9 +622,7 @@ def check_material(
         elif cf is None or cf <= 0:
             if suggest_cf(unit or "", carbon_den or "") != 1.0:
                 # different units cannot be compared without a factor
-                problems.append(("error", "Validation Error",
-                                 "Conversion factor is required when the material unit "
-                                 "and the carbon unit differ.", None))
+                problems.append(("error", "Validation Error", CF_REQUIRED_MSG, None))
             else:
                 problems.append(("warning", "Conversion Factor",
                                  "Conversion factor is 0 or blank - carbon cost will be skipped.", "carbon"))
@@ -671,14 +700,13 @@ def convert_sor_item_to_material(dict_b: dict) -> dict:
         "unit_to_si": 1.0,
         "rate": dict_b.get("rate") if _valid(dict_b.get("rate")) else None,
         "rate_source": dict_b.get("rate_src", "") if _valid(dict_b.get("rate_src")) else "",
-        "carbon_emission": dict_b.get("carbon_emission") if _valid(dict_b.get("carbon_emission")) else None,
-        "carbon_unit": (
-            f"kgCO₂e/{dict_b.get('carbon_emission_units_den')}"
-            if _valid(dict_b.get("carbon_emission_units_den"))
-            else None
-        ),
-        "carbon_emission_src": dict_b.get("carbon_emission_src", "") if _valid(dict_b.get("carbon_emission_src")) else "",
-        "conversion_factor": dict_b.get("conversion_factor") if _valid(dict_b.get("conversion_factor")) else None,
+        # flat DB keys -> nested carbon_emissions group; None when carbon is off
+        "carbon_emissions": {
+            "value": dict_b.get("carbon_emission"),
+            "unit": dict_b.get("carbon_emission_units_den"),
+            "cf": dict_b.get("conversion_factor"),
+            "src": dict_b.get("carbon_emission_src") if _valid(dict_b.get("carbon_emission_src")) else None,
+        } if carbon_eligible else None,
         "reuse_percentage": None,
         "reuse_rate": None,
         "scrap_percentage": None,
@@ -851,39 +879,6 @@ class _SaveToCustomDBDialog(QDialog):
 
 
 # ---------------------------------------------------------------------------
-# Migration helper - moves custom units embedded in old project data → DB
-# ---------------------------------------------------------------------------
-
-
-def _migrate_embedded_custom_units(values: dict) -> None:
-    """If *values* contains a legacy '_custom_units' list (old per-material
-    storage), save any unknown symbols to the global DB and refresh the cache.
-    Safe to call on every dialog open; does nothing when no legacy data exists.
-    """
-    raw = values.get("_custom_units") or values.get("_custom_unit")
-    if not raw:
-        return
-    units = [raw] if isinstance(raw, dict) else list(raw)
-    if not units:
-        return
-
-    known = {c["symbol"] for c in get_custom_units()}
-    new_units = [u for u in units if u.get("symbol") and u["symbol"] not in known]
-    if not new_units:
-        return
-
-    try:
-        if CustomMaterialDB is None:
-            raise ImportError("custom_material_db not available")
-        cdb = CustomMaterialDB()
-        for u in new_units:
-            cdb.save_custom_unit(u)
-        load_custom_units()  # refresh global cache
-    except Exception as exc:
-        print(f"[MaterialDialog] Custom unit migration failed: {exc}")
-
-
-# ---------------------------------------------------------------------------
 # MaterialDialog
 # ---------------------------------------------------------------------------
 
@@ -944,9 +939,6 @@ class MaterialDialog(QDialog):
         self._db_original = _meta.get("db_original") or {}
         _origin = self._db_original.get("action", "")
 
-        # Migrate any custom units embedded in old project data → global DB
-        _migrate_embedded_custom_units(v)
-
         dbl = QDoubleValidator()
         dbl.setBottom(0.0)
         dbl.setNotation(QDoubleValidator.StandardNotation)
@@ -966,6 +958,7 @@ class MaterialDialog(QDialog):
         root.setContentsMargins(20, 16, 20, 12)
         root.setSpacing(10)
         scroll.setWidget(inner)
+        self._scroll = scroll
         outer.addWidget(scroll)
 
         # SOR database is selected project-wide (General Info → Project Settings).
@@ -1148,7 +1141,8 @@ class MaterialDialog(QDialog):
         # Authoritative check: DB/excel source with no carbon data disables the checkbox,
         # BUT only when allow_edit is not already enabled (user may have unlocked it).
         _is_db_source = _origin in ("internal_db", "excel")
-        _values_carbon = v.get("carbon_emission")
+        c = v.get("carbon_emissions") or {}  # nested carbon_emissions group: value, unit, cf, src
+        _values_carbon = c.get("value")
         _allow_edit_saved = s.get("allow_edit_checked", False)
         _db_has_no_carbon = _is_db_source and _values_carbon in MaterialDialog._DB_NA and not _allow_edit_saved
 
@@ -1161,15 +1155,6 @@ class MaterialDialog(QDialog):
             self.carbon_chk.setChecked(False)
             self.carbon_chk.setEnabled(False)
             self._sor_carbon_available = False
-        elif _carbon_state is False and self.is_edit:
-            # Old project format: infer if False meant "no carbon" or "user unchecked".
-            _db_carbon = self._db_original.get("carbon_emission")
-            if _is_db_source and _db_carbon in MaterialDialog._DB_NA:
-                self.carbon_chk.setChecked(False)
-                self.carbon_chk.setEnabled(False)
-                self._sor_carbon_available = False
-            else:
-                self.carbon_chk.setChecked(False)  # explicit user choice
         else:
             self.carbon_chk.setChecked(bool(_carbon_state))
         carbon_hdr.addWidget(self.carbon_chk)
@@ -1185,8 +1170,8 @@ class MaterialDialog(QDialog):
 
         ef_col = QVBoxLayout()
         ef_col.setSpacing(3)
-        ef_col.addWidget(_lbl("Emission (kgCO₂e)", "carbon_emission"))
-        self.carbon_em_in = QLineEdit(_field_text(v.get("carbon_emission")))
+        ef_col.addWidget(_lbl("Emission (kgCO₂e)", "carbon_emissions.value"))
+        self.carbon_em_in = QLineEdit(_field_text(c.get("value")))
         self.carbon_em_in.setPlaceholderText("e.g. 0.179")
         self.carbon_em_in.setMinimumHeight(32)
         self.carbon_em_in.setValidator(dbl)
@@ -1195,15 +1180,14 @@ class MaterialDialog(QDialog):
 
         denom_col = QVBoxLayout()
         denom_col.setSpacing(3)
-        denom_col.addWidget(_lbl("Per Unit", "carbon_unit"))
+        denom_col.addWidget(_lbl("Per Unit", "carbon_emissions.unit"))
         self.carbon_denom_cb = QComboBox()
         self.carbon_denom_cb.setMinimumHeight(32)
         self.carbon_denom_cb.wheelEvent = lambda event: event.ignore()
         self.carbon_denom_cb.setModel(self._build_full_unit_model())
 
-        existing_carbon_unit = v.get("carbon_unit") or ""
-        if existing_carbon_unit and "/" in existing_carbon_unit:
-            saved_denom = existing_carbon_unit.split("/")[-1].strip()
+        saved_denom = c.get("unit") or ""
+        if saved_denom:
             didx = _resolve_unit_code(saved_denom, self.carbon_denom_cb)
             if didx >= 0:
                 self.carbon_denom_cb.setCurrentIndex(didx)
@@ -1215,10 +1199,11 @@ class MaterialDialog(QDialog):
         denom_col.addWidget(self.carbon_denom_cb)
         ef_row.addLayout(denom_col, stretch=1)
 
+
         src_col = QVBoxLayout()
         src_col.setSpacing(3)
-        src_col.addWidget(_lbl("Source", "carbon_emission_src"))
-        self._original_carbon_src = v.get("carbon_emission_src", "")
+        src_col.addWidget(_lbl("Source", "carbon_emissions.src"))
+        self._original_carbon_src = c.get("src") or ""
         self.carbon_src_in = QLineEdit(self._original_carbon_src)
         self.carbon_src_in.setPlaceholderText("e.g. ICE v3.0, IPCC")
         self.carbon_src_in.setMinimumHeight(32)
@@ -1227,38 +1212,13 @@ class MaterialDialog(QDialog):
 
         cl.addLayout(ef_row)
 
-        self.cf_row_widget = QWidget()
-        cf_inner = QVBoxLayout(self.cf_row_widget)
-        cf_inner.setContentsMargins(0, 0, 0, 0)
-        cf_inner.setSpacing(3)
-
-        self.cf_row_lbl = _lbl("Conversion Factor", "conversion_factor")
-        cf_inner.addWidget(self.cf_row_lbl)
-
-        cf_input_row = QHBoxLayout()
-        cf_input_row.setSpacing(6)
-        self.cf_prefix_lbl = QLabel("1 unit =")
-        self.cf_prefix_lbl.setStyleSheet(f"color: {get_token('text_secondary')}; font-size: {FS_MD}pt;")
-        cf_input_row.addWidget(self.cf_prefix_lbl)
-
-        self.conv_factor_in = QLineEdit(_field_text(v.get("conversion_factor")))
-        self.conv_factor_in.setPlaceholderText("e.g. 2400")
-        self.conv_factor_in.setMinimumHeight(32)
-        self.conv_factor_in.setMaximumWidth(120)
-        self.conv_factor_in.setValidator(dbl)
-        cf_input_row.addWidget(self.conv_factor_in)
-
-        self.cf_suffix_lbl = QLabel("unit")
-        self.cf_suffix_lbl.setStyleSheet(f"color: {get_token('text_secondary')}; font-size: {FS_MD}pt;")
-        cf_input_row.addWidget(self.cf_suffix_lbl)
-
-        self.cf_status_lbl = QLabel("")
-        self.cf_status_lbl.setStyleSheet(f"font-size: {FS_SM}pt; color: {get_token('text_disabled')};")
-        cf_input_row.addWidget(self.cf_status_lbl)
-        cf_input_row.addStretch()
-        cf_inner.addLayout(cf_input_row)
-
-        cl.addWidget(self.cf_row_widget)
+        # Conversion factors live in their own section (after End-of-life), one
+        # answer per kind of unit: {kind: text}. Carbon's cf is worked out from them.
+        self._cf_answers = {}
+        if c.get("cf") is not None and c.get("unit"):
+            _ans = answer_for_cf(current_unit, c["unit"], c["cf"])
+            if _ans and _ans[1] is not None:
+                self._cf_answers[_ans[0]] = _cf_text(_ans[1])
 
         self.formula_lbl = QLabel("")
         self.formula_lbl.setWordWrap(True)
@@ -1312,6 +1272,8 @@ class MaterialDialog(QDialog):
         self.dumping_rate_in = _eol_input(v.get("dumping_rate"), "e.g. 300", dbl)
 
         self._eol_rate_lbls = []  # (label widget, route label): text set with the currency and unit
+        self._eol_unit_cbs = []   # per unit, per route: the unit its rate is quoted per
+        self._eol_unit_last = {}  # {combo: its last real unit}, for a cancelled "Custom…"
         for (key, label), pct_in, rate_in in zip(
             EOL_ROUTES,
             (self.reuse_pct_in, self.scrap_pct_in, self.dumping_pct_in),
@@ -1321,12 +1283,26 @@ class MaterialDialog(QDialog):
             row.setSpacing(12)
             pct_col = QVBoxLayout()
             pct_col.setSpacing(3)
-            pct_col.addWidget(_lbl(f"{label} Share (%)", f"{key}_percentage"))
+            share_text = "Dumping Share (%) – rest" if key == "dumping" else f"{label} Share (%)"
+            pct_col.addWidget(_lbl(share_text, f"{key}.percentage"))
             pct_col.addWidget(pct_in)
             row.addLayout(pct_col, stretch=1)
+            # the unit the rate is quoted per comes before the rate, so the
+            # rate's label already names it while the rate is typed
+            basis_col = QVBoxLayout()
+            basis_col.setSpacing(3)
+            basis_col.addWidget(_lbl("Per Unit", f"{key}.unit"))
+            unit_cb = self._build_unit_dropdown((v.get(key) or {}).get("unit") or current_unit)
+            unit_cb.setMinimumHeight(32)
+            unit_cb.wheelEvent = lambda event: event.ignore()
+            unit_cb.currentIndexChanged.connect(lambda _=0, cb=unit_cb: self._on_eol_unit_changed(cb))
+            self._eol_unit_cbs.append(unit_cb)
+            self._eol_unit_last[unit_cb] = unit_cb.currentData()
+            basis_col.addWidget(unit_cb)
+            row.addLayout(basis_col, stretch=1)
             rate_col = QVBoxLayout()
             rate_col.setSpacing(3)
-            rate_lbl = _lbl("", f"{key}_rate")
+            rate_lbl = _lbl("", f"{key}.rate")
             self._eol_rate_lbls.append((rate_lbl, label))
             rate_col.addWidget(rate_lbl)
             rate_col.addWidget(rate_in)
@@ -1344,6 +1320,56 @@ class MaterialDialog(QDialog):
         self._update_eol_rate_header()
 
         root.addWidget(self.eol_container)
+
+        # ── Conversion Factors ────────────────────────────────────────────
+        # One row each for carbon and the End-of-life routes, shown only while
+        # it is included: 1 material unit = ? of the kind of unit its Per Unit
+        # is. A row is filled and disabled when the units convert by
+        # themselves, or when a row above already asks for that kind (one
+        # answer per kind). The section hides when no row is shown.
+        self._cf_divider = _divider()
+        root.addWidget(self._cf_divider)
+        self._cf_title = QLabel("Conversion Factors")
+        self._cf_title.setStyleSheet(f"font-weight: 600; font-size: {FS_MD}pt;")
+        root.addWidget(self._cf_title)
+        self._cf_heading = QLabel("")  # "1 m equals:"
+        self._cf_heading.setProperty("tone", "secondary")
+        root.addWidget(self._cf_heading)
+        cf_grid = QGridLayout()
+        cf_grid.setHorizontalSpacing(12)
+        cf_grid.setVerticalSpacing(6)
+        self._cf_inputs = {}     # {who: QLineEdit}
+        self._cf_unit_lbls = {}  # {who: QLabel} the unit its answer is in
+        self._cf_names = {}      # {who: QLabel} the row's name
+        for r, who in enumerate(("Carbon", *(label for _, label in EOL_ROUTES))):
+            name_lbl = QLabel(who)
+            cf_grid.addWidget(name_lbl, r, 0)
+            self._cf_names[who] = name_lbl
+            inp = QLineEdit()
+            inp.setMinimumHeight(32)
+            inp.setMinimumWidth(220)  # room for a hint such as "weight of 1 m, e.g. 46.1"
+            inp.setValidator(dbl)
+            inp.textChanged.connect(lambda text, w=who: self._on_cf_answer(w, text))
+            cf_grid.addWidget(inp, r, 1)
+            unit_lbl = QLabel("")
+            cf_grid.addWidget(unit_lbl, r, 2)
+            self._cf_inputs[who] = inp
+            self._cf_unit_lbls[who] = unit_lbl
+        cf_grid.setColumnStretch(3, 1)
+        root.addLayout(cf_grid)
+        # after addLayout: setTabOrder needs both widgets in the same window
+        prev = self.dumping_rate_in  # Tab goes on from the last rate into the rows
+        for inp in self._cf_inputs.values():
+            QWidget.setTabOrder(prev, inp)
+            prev = inp
+        self._cf_rows = {}         # {who: (kind, ask_unit)} of the rows that ask
+        self._cf_owner = {}        # {kind: who} the row that takes the answer
+        self._cf_db_lock = False   # carbon's row follows the DB lock
+        self._cf_all_lock = False  # the Excel lock covers every row
+        self._is_frozen = False
+        # the answers are per 1 material unit: they're dropped when it changes
+        _mat0 = self.unit_in.currentData()
+        self._cf_mat = _mat0 if self._usable(_mat0) else None
 
         root.addStretch()
 
@@ -1405,10 +1431,10 @@ class MaterialDialog(QDialog):
                 self.rate_in,
                 self.src_in,
                 self.carbon_em_in,
-                self.conv_factor_in,
                 *self._eol_inputs,
             ):
                 _w.setReadOnly(True)
+            self._is_frozen = True
 
             # Dropdowns and checkboxes → disabled
             for _w in (
@@ -1417,6 +1443,7 @@ class MaterialDialog(QDialog):
                 self._allow_edit_chk,
                 self.carbon_chk,
                 self.eol_chk,
+                *self._eol_unit_cbs,
             ):
                 _w.setEnabled(False)
 
@@ -1438,6 +1465,8 @@ class MaterialDialog(QDialog):
                 w.setReadOnly(True)
             self.unit_in.setEnabled(False)
             self.eol_chk.setEnabled(False)
+            for cb in self._eol_unit_cbs:
+                cb.setEnabled(False)
             self.save_btn.setText("Save Emission Data")
         elif end_of_life_only:
             for w in (
@@ -1447,7 +1476,6 @@ class MaterialDialog(QDialog):
                 self.src_in,
                 self.carbon_em_in,
                 self.carbon_src_in,
-                self.conv_factor_in,
             ):
                 w.setReadOnly(True)
             self.unit_in.setEnabled(False)
@@ -1465,8 +1493,12 @@ class MaterialDialog(QDialog):
             self._on_denom_combobox_changed
         )
         self.carbon_em_in.textChanged.connect(self._update_formula_preview)
-        self.conv_factor_in.textChanged.connect(self._update_formula_preview)
         self.qty_in.textChanged.connect(self._update_formula_preview)
+        # the Conversion Factors rows follow what is included and in use
+        self.carbon_chk.toggled.connect(self._update_cf)
+        self.eol_chk.toggled.connect(self._update_cf)
+        for w in self._eol_inputs:
+            w.textChanged.connect(self._update_cf)
 
         self._update_cf()
         self._ui_ready = True
@@ -1599,7 +1631,7 @@ class MaterialDialog(QDialog):
             self.rate_in.clear()
             self.src_in.clear()
             self.carbon_em_in.clear()
-            self.conv_factor_in.clear()
+            self._set_carbon_cf(None)  # only carbon's came from the DB
             self.carbon_chk.setEnabled(True)
         finally:
             self._sor_filling = False
@@ -1722,12 +1754,17 @@ class MaterialDialog(QDialog):
         self.carbon_em_in.setReadOnly(carbon_lock)
         self.carbon_denom_cb.setEnabled(not carbon_lock)
         self.carbon_src_in.setReadOnly(carbon_lock)
-        self.conv_factor_in.setReadOnly(carbon_lock)
+        # the DB lock covers carbon's conversion factor row only
+        self._cf_db_lock = lock
+        self._cf_all_lock = lock and self._excel_lock_covers_all()
+        self._update_cf()
         if self._excel_lock_covers_all():
             self.name_in.setReadOnly(lock)
             self.qty_in.setReadOnly(lock)
             for w in self._eol_inputs:
                 w.setReadOnly(lock)
+            for cb in self._eol_unit_cbs:
+                cb.setEnabled(not lock)
             self.carbon_chk.setEnabled(not lock)
             self.eol_chk.setEnabled(not lock)
 
@@ -1748,7 +1785,7 @@ class MaterialDialog(QDialog):
                     if snap.get("carbon_denom_idx", -1) >= 0:
                         self.carbon_denom_cb.setCurrentIndex(snap["carbon_denom_idx"])
                     self.carbon_src_in.setText(snap.get("carbon_src", ""))
-                    self.conv_factor_in.setText(snap.get("conv_factor", ""))
+                    self._cf_answers = dict(snap.get("cf_answers", {}))
                     self.carbon_chk.setChecked(snap.get("carbon_chk", False))
                     if "eol_texts" in snap:
                         self.eol_chk.setChecked(snap["eol_chk"])
@@ -1757,13 +1794,17 @@ class MaterialDialog(QDialog):
                 finally:
                     self._sor_filling = False
             else:
-                # First time allowing edit - only clear source attribution fields
+                # First time allowing edit - only clear source attribution fields.
+                # Intended, not a bug: once the user edits DB/Excel-filled values,
+                # the original source no longer backs them, so they must give
+                # their own rate source and carbon source.
                 self._sor_filling = True
                 self.src_in.clear()
                 self.carbon_src_in.clear()
                 self._sor_filling = False
             self._sor_carbon_available = True
             self.carbon_chk.setEnabled(True)
+            self._update_cf()  # show the restored conversion factors
         else:
             _restore_source = self._sor_item or (self._db_original if self._db_original else None)
             if _restore_source is not None:
@@ -1776,7 +1817,7 @@ class MaterialDialog(QDialog):
                     "carbon_em": self.carbon_em_in.text(),
                     "carbon_denom_idx": self.carbon_denom_cb.currentIndex(),
                     "carbon_src": self.carbon_src_in.text(),
-                    "conv_factor": self.conv_factor_in.text(),
+                    "cf_answers": dict(self._cf_answers),
                     "carbon_chk": self.carbon_chk.isChecked(),
                 }
                 if self._excel_lock_covers_all():
@@ -1828,10 +1869,7 @@ class MaterialDialog(QDialog):
                     self.carbon_chk.setChecked(carbon_available)
                     self.carbon_chk.setEnabled(carbon_available)
 
-                    cf = item.get("conversion_factor")
-                    self.conv_factor_in.setText(
-                        "" if cf in (0, 0.0) else _field_text(cf)
-                    )
+                    self._set_carbon_cf(item.get("conversion_factor"))
 
                     if item.get("action") == "excel":
                         # name and quantity came from the file too: put them back
@@ -1960,11 +1998,7 @@ class MaterialDialog(QDialog):
                 str(carbon_src) if carbon_src not in ("", None) else ""
             )
 
-            cf = item.get("conversion_factor")
-            if cf not in ("", None, 0, 0.0):
-                self.conv_factor_in.setText(fmt(cf))
-            else:
-                self.conv_factor_in.setText("")
+            self._set_carbon_cf(item.get("conversion_factor"))
 
             self._sor_item = item
             self._sor_filled_name = name
@@ -2112,14 +2146,25 @@ class MaterialDialog(QDialog):
         orig_cf = orig.get("conversion_factor", "")
         if orig_cf not in self._DB_NA and orig_cf not in (0, 0.0):
             try:
-                if abs(float(self.conv_factor_in.text() or 0) - float(orig_cf)) > 1e-9:
+                if abs((self._carbon_cf() or 0) - float(orig_cf)) > 1e-9:
                     modified.append("conversion_factor")
             except (ValueError, TypeError):
                 pass
 
         return modified
 
-    def _rebuild_unit_models(self, mat_sel: str = None, denom_sel: str = None):
+    def _rebuild_unit_models(self, mat_sel: str = None, denom_sel: str = None, eol_sel: dict = None):
+        # rate basis dropdowns keep their unit unless eol_sel names a new one
+        eol_keep = {cb: cb.currentData() for cb in self._eol_unit_cbs}
+        eol_keep.update(eol_sel or {})
+        for cb, code in eol_keep.items():
+            cb.blockSignals(True)
+            cb.setModel(self._build_full_unit_model())
+            idx = cb.findData(code) if code else -1
+            if idx >= 0:
+                cb.setCurrentIndex(idx)
+            cb.blockSignals(False)
+
         self.unit_in.blockSignals(True)
         self.carbon_denom_cb.blockSignals(True)
 
@@ -2163,12 +2208,23 @@ class MaterialDialog(QDialog):
             )
             denom_sel = (
                 new_sym
-                if triggering_cb is self.carbon_denom_cb
+                if triggering_cb in (self.carbon_denom_cb, self.unit_in)
                 else (prev_denom if prev_denom != self._CUSTOM_CODE else new_sym)
             )
-            self._rebuild_unit_models(mat_sel=mat_sel, denom_sel=denom_sel)
+            if triggering_cb is self.unit_in:
+                # a new material unit is followed by carbon and every rate basis,
+                # as any other material unit change is
+                eol_sel = {cb: new_sym for cb in self._eol_unit_cbs}
+            elif triggering_cb in self._eol_unit_cbs:
+                eol_sel = {triggering_cb: new_sym}
+            else:
+                eol_sel = None
+            self._rebuild_unit_models(mat_sel=mat_sel, denom_sel=denom_sel, eol_sel=eol_sel)
         else:
-            prev = prev_mat if triggering_cb is self.unit_in else prev_denom
+            if triggering_cb in self._eol_unit_cbs:
+                prev = self._eol_unit_last.get(triggering_cb) or prev_mat  # cancelled: back to its unit
+            else:
+                prev = prev_mat if triggering_cb is self.unit_in else prev_denom
             restore = prev if (prev and prev != self._CUSTOM_CODE) else None
             triggering_cb.blockSignals(True)
             if restore:
@@ -2178,6 +2234,7 @@ class MaterialDialog(QDialog):
             triggering_cb.blockSignals(False)
 
         self._update_cf()
+        self._update_eol_rate_header()
 
     # ── Slots ─────────────────────────────────────────────────────────────
 
@@ -2194,6 +2251,13 @@ class MaterialDialog(QDialog):
             if didx >= 0:
                 self.carbon_denom_cb.setCurrentIndex(didx)
             self.carbon_denom_cb.blockSignals(False)
+            # rate basis follows the material unit, as the carbon unit does
+            for cb in getattr(self, "_eol_unit_cbs", ()):
+                cb.blockSignals(True)
+                idx = cb.findData(code)
+                if idx >= 0:
+                    cb.setCurrentIndex(idx)
+                cb.blockSignals(False)
         self._update_cf()
 
     def _on_denom_combobox_changed(self):
@@ -2217,50 +2281,204 @@ class MaterialDialog(QDialog):
         self.dumping_pct_in.setText("" if over else f"{shares['dumping']:g}")
         self.dumping_pct_in.setPlaceholderText("Reuse + scrap over 100%" if over else "")
 
+    def _on_eol_unit_changed(self, cb: QComboBox):
+        if cb.currentData() == self._CUSTOM_CODE:
+            self._add_custom_unit(cb)
+            return
+        self._update_eol_rate_header()
+        self._update_cf()
+
     def _update_eol_rate_header(self):
-        """Rate labels in the project currency per the material's unit."""
-        code = self.unit_in.currentData()
-        unit = _unit_sym(code) if code not in (_PLACEHOLDER, None, "", self._CUSTOM_CODE) else "unit"
-        for lbl, label in self._eol_rate_lbls:
+        """Rate labels in the project currency per each route's rate basis."""
+        for (lbl, label), cb in zip(self._eol_rate_lbls, self._eol_unit_cbs):
+            code = cb.currentData()
+            if self._usable(code):
+                self._eol_unit_last[cb] = code
+            unit = _unit_sym(code) if code not in (_PLACEHOLDER, None, "", self._CUSTOM_CODE) else "unit"
             lbl.setText(f"{label} Rate ({get_currency()}/{unit})")
 
     # ── Auto conversion factor ────────────────────────────────────────────
 
+    def _usable(self, code) -> bool:
+        return code not in (_PLACEHOLDER, None, "", self._CUSTOM_CODE)
+
+    def _cf_needs(self) -> list:
+        """(who, unit) for each thing in use that is converted from the
+        material unit: carbon's Per Unit when included, and the rate basis of
+        every End-of-life route with a share and a rate above 0."""
+        needs = []
+        if self.carbon_chk.isChecked() and self._usable(self.carbon_denom_cb.currentData()):
+            needs.append(("Carbon", self.carbon_denom_cb.currentData()))
+        if self.eol_chk.isChecked():
+            shares = eol_shares(self.reuse_pct_in.text(), self.scrap_pct_in.text())
+            rates = (self.reuse_rate_in, self.scrap_rate_in, self.dumping_rate_in)
+            for (key, label), rate_in, cb in zip(EOL_ROUTES, rates, self._eol_unit_cbs):
+                if shares[key] > 0 and (_num(rate_in.text()) or 0) > 0 and self._usable(cb.currentData()):
+                    needs.append((label, cb.currentData()))
+        return needs
+
+    def _cf_unit_of(self, who: str):
+        if who == "Carbon":
+            return self.carbon_denom_cb.currentData()
+        labels = [label for _, label in EOL_ROUTES]
+        return self._eol_unit_cbs[labels.index(who)].currentData()
+
     def _update_cf(self):
-        mat_code = self.unit_in.currentData() or ""
-        denom_code = self.carbon_denom_cb.currentData() or ""
-        mat_sym = _unit_sym(mat_code)
-        denom_sym = _unit_sym(denom_code)
-
-        mat_si, mat_dim = self._get_unit_info(mat_code)
-        denom_si, denom_dim = self._get_unit_info(denom_code)
-
-        if mat_code == denom_code:
-            self._auto_cf = "1"
-            self.conv_factor_in.setText("1")
-            self.cf_row_widget.setVisible(False)
-        elif mat_si is not None and denom_si is not None and mat_dim == denom_dim:
-            suggested = f"{mat_si / denom_si:g}"
-            self._auto_cf = suggested
-            self.conv_factor_in.setText(suggested)
-            self.cf_row_widget.setVisible(True)
-            self.cf_prefix_lbl.setText(f"1 {mat_sym} =")
-            self.cf_suffix_lbl.setText(denom_sym)
-            self.cf_status_lbl.setText("(suggested - you can change this)")
-        else:
-            # Clear the field only if it still holds a previously auto-written value
-            if self.conv_factor_in.text() == getattr(self, "_auto_cf", None):
-                self.conv_factor_in.clear()
-            self._auto_cf = None
-            self.cf_row_widget.setVisible(True)
-            self.cf_prefix_lbl.setText(f"1 {mat_sym} =")
-            self.cf_suffix_lbl.setText(denom_sym)
-            if mat_dim and denom_dim:
-                self.cf_status_lbl.setText(f"e.g. density for {mat_dim} → {denom_dim}")
+        """Fill the Conversion Factors rows: each row's unit, value and
+        whether it can be typed in. Only the first row in use of each kind
+        takes the answer; the rows below of that kind show it."""
+        if not hasattr(self, "_cf_unit_lbls"):
+            return  # still building the dialog
+        mat = self.unit_in.currentData()
+        if self._usable(mat) and mat != self._cf_mat:
+            # "1 m³ = 2400 kg" means nothing for another material unit
+            if self._cf_mat is not None:
+                self._cf_answers.clear()
+            self._cf_mat = mat
+        mat_ok = self._usable(mat)
+        self._cf_heading.setText(f"1 {_unit_sym(mat)} equals:" if mat_ok
+                                 else "Pick the material unit first.")
+        mat_dim = self._get_unit_info(mat)[1] if mat_ok else None
+        in_use = dict(self._cf_needs())
+        self._cf_rows, self._cf_owner = {}, {}
+        any_shown = False
+        for who, inp in self._cf_inputs.items():
+            shown_row = self._cf_included(who)
+            any_shown = any_shown or shown_row
+            for w in (self._cf_names[who], inp, self._cf_unit_lbls[who]):
+                w.setVisible(shown_row)
+            unit = self._cf_unit_of(who)
+            text, shown, hint = "", "", ""
+            if not (mat_ok and self._usable(unit)):
+                reason = "Pick its Per Unit first."
+            elif suggest_cf(mat, unit) is not None:
+                text, shown = _cf_text(suggest_cf(mat, unit)), unit
+                reason = "Converted automatically."
             else:
-                self.cf_status_lbl.setText("")
-
+                kind, ask = next(iter(kinds_to_ask(mat, [unit]).items()))
+                self._cf_rows[who] = (kind, ask)
+                text, shown = self._cf_answers.get(kind, ""), ask
+                h = _CF_HINTS.get((mat_dim, self._get_unit_info(ask)[1]))
+                hint = f"{h[0].format(mat=_unit_sym(mat))}, {h[1]}" if h else ""
+                if who not in in_use:
+                    reason = ("Carbon is not included." if who == "Carbon"
+                              else f"{who} is not in use - it needs a share and a rate.")
+                elif kind in self._cf_owner:
+                    reason = f"Same as {self._cf_owner[kind]}."
+                else:
+                    self._cf_owner[kind] = who
+                    reason = self._cf_lock_reason(who)
+            inp.blockSignals(True)
+            if inp.text() != text:
+                inp.setText(text)
+            inp.blockSignals(False)
+            inp.setPlaceholderText("" if reason else hint)
+            inp.setEnabled(not reason)
+            inp.setToolTip(reason)
+            self._cf_unit_lbls[who].setText(_unit_sym(shown) if shown else "")
+        for w in (self._cf_divider, self._cf_title, self._cf_heading):
+            w.setVisible(any_shown)
         self._update_formula_preview()
+
+    def _cf_included(self, who: str) -> bool:
+        """A row is shown while it is included: carbon when ticked, a route
+        when End-of-life is ticked and it has a share and a rate above 0."""
+        if who == "Carbon":
+            return self.carbon_chk.isChecked()
+        if not self.eol_chk.isChecked():
+            return False
+        key = next(k for k, label in EOL_ROUTES if label == who)
+        rate_in = {"reuse": self.reuse_rate_in, "scrap": self.scrap_rate_in,
+                   "dumping": self.dumping_rate_in}[key]
+        share = eol_shares(self.reuse_pct_in.text(), self.scrap_pct_in.text())[key]
+        return share > 0 and (_num(rate_in.text()) or 0) > 0
+
+    def _cf_lock_reason(self, who: str) -> str:
+        """Why a row that takes an answer can't be typed in (its tooltip),
+        or "": a frozen project; the Excel lock (every row); a row the dialog
+        doesn't save; the DB lock (carbon's row)."""
+        if self._is_frozen:
+            return "The project is locked."
+        unlock = f'tick "{self._allow_edit_chk.text()}" to change it.'
+        if self._cf_all_lock:
+            return f"Filled from the Excel file - {unlock}"
+        if who == "Carbon" and self.end_of_life_only:
+            return "Carbon's factor is edited with its emissions."
+        if who != "Carbon" and self.emissions_only:
+            return "Edited with End-of-life."
+        # the emissions-only dialog edits carbon whatever the DB lock
+        if who == "Carbon" and self._cf_db_lock and not self.emissions_only:
+            return f"Carbon's factor comes from the database - {unlock}"
+        return ""
+
+    def _on_cf_answer(self, who: str, text: str):
+        row = self._cf_rows.get(who)
+        if row is None or self._cf_owner.get(row[0]) != who:
+            return
+        self._cf_answers[row[0]] = text
+        self._update_cf()  # the rows below of this kind show it too
+
+    def _cf_row_for(self, who: str):
+        """(kind, ask_unit) of the row *who* uses, or None."""
+        return self._cf_rows.get(who)
+
+    def _focus_cf_row(self, who: str):
+        """Go to the row that takes *who*'s answer."""
+        row = self._cf_row_for(who)
+        inp = self._cf_inputs.get(self._cf_owner.get(row[0])) if row else None
+        if inp is not None and inp.isEnabled():
+            self._scroll.ensureWidgetVisible(inp)
+            inp.setFocus()
+
+    def _route_cf_problems(self) -> list:
+        """A warning for each End-of-life route in use whose conversion factor
+        is blank: its rate can't be applied, so it adds nothing."""
+        if not self.eol_chk.isChecked() or self.emissions_only:
+            return []
+        mat = self.unit_in.currentData()
+        if not self._usable(mat):
+            return []
+        problems = []
+        for who, unit in self._cf_needs():
+            if who == "Carbon" or cf_for_unit(mat, unit, self._cf_values()) is not None:
+                continue
+            _, ask_unit = self._cf_row_for(who) or (None, unit)
+            problems.append((
+                "warning", "Conversion Factors",
+                f"{who} rate is per {_unit_sym(unit)} but 1 {_unit_sym(mat)} = ? "
+                f"{_unit_sym(ask_unit)} under Conversion Factors is blank - "
+                f"{who.lower()} adds nothing.", None, who))
+        return problems
+
+    def _cf_values(self) -> dict:
+        """The answered rows as numbers: {kind: value}, blanks and 0 left out."""
+        return {k: _num(t) for k, t in self._cf_answers.items() if (_num(t) or 0) > 0}
+
+    def _carbon_cf(self):
+        """Carbon's cf: how many of its Per Unit are in 1 material unit.
+        Worked out when the units convert by themselves; else from the
+        Conversion Factors answers. None when it can't be told yet."""
+        mat = self.unit_in.currentData()
+        den = self.carbon_denom_cb.currentData()
+        if not (self._usable(mat) and self._usable(den)):
+            return None
+        return cf_for_unit(mat, den, self._cf_values())
+
+    def _set_carbon_cf(self, cf):
+        """Put a carbon cf (from a DB or Excel item) into its Conversion
+        Factors answer, for the units now selected."""
+        self._update_cf()  # first drop answers of an old material unit
+        mat = self.unit_in.currentData()
+        den = self.carbon_denom_cb.currentData()
+        if self._usable(mat) and self._usable(den):
+            ans = answer_for_cf(mat, den, cf)
+            if ans:
+                kind, value = ans
+                if value is None:
+                    self._cf_answers.pop(kind, None)
+                else:
+                    self._cf_answers[kind] = _cf_text(value)
+        self._update_cf()
 
     # ── Formula preview ───────────────────────────────────────────────────
 
@@ -2268,7 +2486,7 @@ class MaterialDialog(QDialog):
         try:
             qty = float(self.qty_in.text() or 0)
             ef = float(self.carbon_em_in.text() or 0)
-            cf = float(self.conv_factor_in.text() or 0)
+            cf = self._carbon_cf() or 0
 
             mat_code = self.unit_in.currentData() or ""
             mat_sym = _unit_sym(mat_code)
@@ -2284,7 +2502,7 @@ class MaterialDialog(QDialog):
                     )
                 else:
                     self.formula_lbl.setText(
-                        f"{qty:g} {mat_sym}  ×  {cf:g}  ×  {ef:g} kgCO₂e/{denom_sym}"
+                        f"{qty:g} {mat_sym}  ×  {cf:g} {denom_sym}/{mat_sym}  ×  {ef:g} kgCO₂e/{denom_sym}"
                         f"  =  {fmt_comma(total)} kgCO₂e"
                     )
                 self.formula_lbl.setVisible(True)
@@ -2307,7 +2525,7 @@ class MaterialDialog(QDialog):
             carbon_on=self.carbon_chk.isChecked() and not self.end_of_life_only,
             carbon_den="" if den == _PLACEHOLDER else den,
             emission=self.carbon_em_in.text(),
-            conversion=self.conv_factor_in.text(),
+            conversion=self._carbon_cf(),
             eol_on=self.eol_chk.isChecked() and not self.emissions_only,
             reuse_pct=self.reuse_pct_in.text(),
             reuse_rate=self.reuse_rate_in.text(),
@@ -2315,15 +2533,26 @@ class MaterialDialog(QDialog):
             scrap_rate=self.scrap_rate_in.text(),
             dumping_rate=self.dumping_rate_in.text(),
         )
-        for level, title, message, turns_off in problems:
+        # each problem may name whose Conversion Factors row to go to
+        problems = [(*p, None) for p in problems] + self._route_cf_problems()
+        for level, title, message, turns_off, focus in problems:
+            if message == CF_REQUIRED_MSG and self._cf_row_for("Carbon"):
+                _, ask_unit = self._cf_row_for("Carbon")
+                message = (f"Enter 1 {_unit_sym(unit)} = ? {_unit_sym(ask_unit)} under "
+                           "Conversion Factors - carbon needs it.")
+                focus = "Carbon"
             if level == "error":
                 QMessageBox.critical(self, title, message)
+                if focus:
+                    self._focus_cf_row(focus)
                 return
             reply = QMessageBox.warning(
                 self, title, f"{message}\n\nContinue?",
                 QMessageBox.Yes | QMessageBox.No,
             )
             if reply == QMessageBox.No:
+                if focus:
+                    self._focus_cf_row(focus)
                 return
             if turns_off == "carbon":
                 self.carbon_chk.setChecked(False)
@@ -2365,6 +2594,11 @@ class MaterialDialog(QDialog):
         self.unit_in.setCurrentIndex(self.unit_in.findData(_PLACEHOLDER))
         self.carbon_denom_cb.setCurrentIndex(
             self.carbon_denom_cb.findData(_PLACEHOLDER))
+        for cb in self._eol_unit_cbs:
+            cb.blockSignals(True)
+            cb.setCurrentIndex(cb.findData(_PLACEHOLDER))
+            cb.blockSignals(False)
+        self._update_eol_rate_header()
         self._reset_sor_state()
         self.name_in.clear()
         self.qty_in.clear()
@@ -2373,6 +2607,12 @@ class MaterialDialog(QDialog):
             w.clear()
         self.carbon_chk.setChecked(False)
         self.eol_chk.setChecked(False)
+        # The material unit is blank now, so _update_cf can't see a unit
+        # change: drop the last material's answers here, or the next one
+        # starts with its density.
+        self._cf_answers.clear()
+        self._cf_mat = None
+        self._update_cf()
         self._skip_suggestions = prev_skip
 
     # ── Output ────────────────────────────────────────────────────────────
@@ -2397,7 +2637,7 @@ class MaterialDialog(QDialog):
         Consumed by:
           manager.add_material() / open_edit_dialog()
           material_emissions._open_emission_edit()
-          recycling.main._open_recyclability_edit()  (the End-of-life page)
+          end_of_life.main._open_end_of_life_edit()  (the End-of-life page)
           custom_material_db.save_material()
         """
         _raw_unit = self.unit_in.currentData() or ""
@@ -2412,7 +2652,6 @@ class MaterialDialog(QDialog):
         _src_id   = self.id_in.text().strip() or None
         _rate_src = self.src_in.text().strip() or None
         _c_src    = self.carbon_src_in.text().strip() or None
-        _cf_text  = self.conv_factor_in.text().strip()
         _em_text  = self.carbon_em_in.text().strip()
         _carbon_denom = self.carbon_denom_cb.currentData()
 
@@ -2425,16 +2664,15 @@ class MaterialDialog(QDialog):
                 "unit_to_si": unit_to_si or 1.0,
                 "rate": float(self.rate_in.text()) if self.rate_in.text().strip() else None,
                 "rate_source": _rate_src,
-                "carbon_emission": (
-                    float(_em_text) if carbon_on and _em_text else None
-                ),
-                "carbon_unit": (
-                    f"kgCO₂e/{_carbon_denom}"
-                    if carbon_on and _carbon_denom not in (_PLACEHOLDER, None, "")
-                    else None
-                ),
-                "carbon_emission_src": _c_src if carbon_on else None,
-                "conversion_factor": float(_cf_text) if _cf_text else None,
+                # carbon_emissions group: value in kgCO₂e per unit; cf = how many unit
+                # in 1 material unit. None when carbon is off.
+                "carbon_emissions": {
+                    "value": float(_em_text) if _em_text else None,
+                    "unit": (_carbon_denom
+                             if _carbon_denom not in (_PLACEHOLDER, None, "") else None),
+                    "cf": self._carbon_cf(),
+                    "src": _c_src,
+                } if carbon_on else None,
                 **{
                     key: (_num(w.text()) if eol_on else None)  # "." alone is blank
                     for key, w in zip(_EOL_VALUE_KEYS, self._eol_inputs)

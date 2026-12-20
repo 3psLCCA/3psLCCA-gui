@@ -25,72 +25,125 @@ FIELD_DEFINITIONS = {
         "explanation": "Reference for the rate used. Example: DSR 2023, Market Rate, Quoted Rate.",
         "required": False,
     },
+    # Keys below are paths into the nested values dict:
+    #   carbon_emissions {value, unit, cf, src}
+    #   reuse   {percentage, rate, unit, cf}
+    #   scrap   {percentage, rate, unit, cf}
+    #   dumping {rate, unit, cf}          (dumping share is derived, not stored)
     # ── Carbon Emission ─────────────────────────────────────────────────────
-    "carbon_emission": {
+    "carbon_emissions.value": {
         "label": "Emission Factor",
         "explanation": (
-            "Carbon emission factor from a standard reference (e.g. IFC, IPCC, ICE Database), "
-            "expressed in kgCO₂e per Unit B. Example: 0.159 kgCO₂e/kg for ready-mix concrete."
+            "Carbon emission factor from a standard reference (e.g. ICE Database, IPCC), "
+            "in kgCO₂e per the unit chosen in Per Unit. "
+            "Example: 0.159 kgCO₂e/kg for ready-mix concrete."
         ),
         "required": False,
     },
-    "carbon_unit": {
-        "label": "Carbon Unit",
+    "carbon_emissions.unit": {
+        "label": "Per Unit",
         "explanation": (
-            "Unit in which the emission factor is expressed, taken from the standard reference. "
-            "Format: kgCO₂e/<unit> - e.g. kgCO₂e/kg, kgCO₂e/m3."
+            "Unit the emission factor is given per, as in the reference. "
+            "Example: kg for 0.159 kgCO₂e/kg. "
+            "If it is a different kind from the material unit (e.g. kg vs m3), "
+            "a conversion factor is asked under Conversion Factors."
         ),
         "required": False,
     },
-    "carbon_emission_src": {
+    "carbon_emissions.src": {
         "label": "Emission Factor Source",
         "explanation": "Reference database or standard used for the emission factor. Example: ICE v3.0, IPCC AR6, ecoinvent.",
         "required": False,
     },
-    "conversion_factor": {
-        "label": "Conversion Factor",
-        "explanation": (
-            "Converts your site unit (Unit A) to the standard reference unit (Unit B). "
-            "Example: quantity in m³ but emission factor is per kg - enter density, e.g. 2400 for concrete. "
-            "Formula: Carbon = Quantity × Conversion Factor × Emission Factor."
-        ),
-        "required": False,
-    },
     # ── End-of-life ─────────────────────────────────────────────────────────
-    # The quantity is split across reuse, scrap and dumping after demolition;
-    # each route's value = quantity x share x rate. Dumping takes the rest.
-    "reuse_percentage": {
+    # The quantity is split across reuse, scrap and dumping after demolition.
+    # Each route's value = quantity x share x rate x conversion factor.
+    # Dumping takes the rest (100 - reuse - scrap). A rate of 0 leaves that
+    # route out; all three rates at 0 leaves the material out.
+    "reuse.percentage": {
         "label": "Reuse Share (%)",
         "explanation": "Share of the material quantity that is reused after demolition. Example: 20.",
         "required": False,
     },
-    "reuse_rate": {
-        "label": "Reuse Rate (per unit)",
+    "reuse.rate": {
+        "label": "Reuse Rate",
         "explanation": (
-            "Value received per unit of reused material, in the project currency per unit. "
-            "Entered as a positive number; it is counted as a credit."
+            "Value received per unit of reused material, in the project currency per the reuse unit. "
+            "Entered as a positive number; it is counted as a credit. "
+            "Enter 0 to leave reuse out."
         ),
         "required": False,
     },
-    "scrap_percentage": {
+    "reuse.unit": {
+        "label": "Reuse Unit",
+        "explanation": (
+            "Unit the reuse rate is quoted per. Example: t. "
+            "If it is a different kind from the material unit, "
+            "a conversion factor is asked under Conversion Factors."
+        ),
+        "required": False,
+    },
+    "scrap.percentage": {
         "label": "Scrap Share (%)",
         "explanation": "Share of the material quantity sold as scrap after demolition. Example: 70.",
         "required": False,
     },
-    "scrap_rate": {
-        "label": "Scrap Rate (per unit)",
+    "scrap.rate": {
+        "label": "Scrap Rate",
         "explanation": (
-            "Salvage value received per unit of scrap, in the project currency per unit. "
+            "Salvage value received per unit of scrap, in the project currency per the scrap unit. "
             "Entered as a positive number; it is counted as a credit. "
-            "Example: if recovered scrap steel sells for 50 per kg, enter 50."
+            "Example: if recovered scrap steel sells for 50 per kg, enter 50. "
+            "Enter 0 to leave scrap out."
         ),
         "required": False,
     },
-    "dumping_rate": {
-        "label": "Dumping Rate (per unit)",
+    "scrap.unit": {
+        "label": "Scrap Unit",
         "explanation": (
-            "Cost per unit of dumping the rest of the material (100 - reuse - scrap %), "
-            "in the project currency per unit. Counted as a cost."
+            "Unit the scrap rate is quoted per. Example: kg. "
+            "If it is a different kind from the material unit, "
+            "a conversion factor is asked under Conversion Factors."
+        ),
+        "required": False,
+    },
+    "dumping.percentage": {
+        "label": "Dumping Share (%)",
+        "explanation": (
+            "The rest of the material quantity: 100 - reuse share - scrap share. "
+            "Worked out for you; it cannot be typed."
+        ),
+        "required": False,
+    },
+    "dumping.rate": {
+        "label": "Dumping Rate",
+        "explanation": (
+            "Cost of dumping per unit of material, in the project currency per the dumping unit. "
+            "Entered as a positive number; it is counted as a cost. "
+            "Enter 0 to leave dumping out."
+        ),
+        "required": False,
+    },
+    "dumping.unit": {
+        "label": "Dumping Unit",
+        "explanation": (
+            "Unit the dumping rate is quoted per. Example: m3. "
+            "If it is a different kind from the material unit, "
+            "a conversion factor is asked under Conversion Factors."
+        ),
+        "required": False,
+    },
+    # ── Conversion Factors ──────────────────────────────────────────────────
+    # Asked once per kind of unit (Mass, Area, ...) that differs from the
+    # material unit; the value is written as cf into every group using it.
+    "conversion_factor": {
+        "label": "Conversion Factor",
+        "explanation": (
+            "How many of the shown unit are in 1 material unit. "
+            "Asked once for each kind of unit (mass, area, ...) used by the carbon emission "
+            "or end-of-life inputs that differs from the material unit, and used by all of them. "
+            "Example: material in m3 with scrap rate per kg - enter the density, e.g. 7850 kg per m3 for steel. "
+            "Formula: Value = Quantity × Share × Rate × Conversion Factor."
         ),
         "required": False,
     },

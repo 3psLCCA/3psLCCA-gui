@@ -219,6 +219,83 @@ def suggest_cf(
 
 
 # ---------------------------------------------------------------------------
+# Conversion Factors section - one question per kind of unit
+# ---------------------------------------------------------------------------
+
+def _ask_key(unit_code: str) -> tuple[str, str]:
+    """(kind, ask_unit) for a unit that needs a conversion factor.
+
+    A kind with an SI base unit (Mass -> kg) is asked once, in that base
+    unit. A unit with no such kind (unknown or compound), or whose base unit
+    the app doesn't list (Time -> s), is asked for itself.
+    """
+    _, dim = get_unit_info(unit_code)
+    base = SI_BASE_UNITS.get(dim) if dim else None
+    if base and get_unit_info(base)[0] is not None:
+        return dim, base
+    return unit_code, unit_code
+
+
+def kinds_to_ask(mat_unit: str, units) -> dict[str, str]:
+    """Kinds of unit the user must give a conversion factor for.
+
+    *units* are the group units (carbon, reuse, scrap, dumping); empty ones
+    are skipped. A unit needs asking only when suggest_cf cannot work it out
+    (a different kind from *mat_unit*). Returns {kind: ask_unit}, in first-
+    seen order, e.g. {"Mass": "kg"} - ask "kg in 1 <mat_unit>".
+    """
+    asks: dict[str, str] = {}
+    for u in units:
+        if not u or suggest_cf(mat_unit, u) is not None:
+            continue
+        kind, ask_unit = _ask_key(u)
+        asks.setdefault(kind, ask_unit)
+    return asks
+
+
+def cf_for_unit(mat_unit: str, unit: str, answers: dict) -> float | None:
+    """The cf for one group: how many *unit* are in 1 *mat_unit*.
+
+    Worked out by suggest_cf when it can; otherwise taken from *answers*
+    ({kind: value in ask_unit per 1 mat_unit}, keyed as kinds_to_ask returns)
+    and scaled to *unit*, e.g. Mass 7850 kg -> 7.85 for unit "t".
+    None when the kind is not answered.
+    """
+    auto = suggest_cf(mat_unit, unit)
+    if auto is not None:
+        return auto
+    kind, ask_unit = _ask_key(unit)
+    value = answers.get(kind)
+    if value is None:
+        return None
+    if ask_unit == unit:
+        return float(value)
+    ask_si, _ = get_unit_info(ask_unit)
+    unit_si, _ = get_unit_info(unit)
+    return float(value) * ask_si / unit_si
+
+
+def answer_for_cf(mat_unit: str, unit: str, cf) -> tuple[str, float | None] | None:
+    """The reverse of cf_for_unit: (kind, answer in ask_unit) for a saved cf,
+    e.g. cf 7.85 for unit "t" -> ("Mass", 7850). The answer is None when cf is
+    blank or 0. None overall when the unit converts by itself (nothing to ask)."""
+    if suggest_cf(mat_unit, unit) is not None:
+        return None
+    kind, ask_unit = _ask_key(unit)
+    try:
+        cf = float(cf)
+    except (TypeError, ValueError):
+        return kind, None
+    if cf <= 0:
+        return kind, None
+    if ask_unit == unit:
+        return kind, cf
+    ask_si, _ = get_unit_info(ask_unit)
+    unit_si, _ = get_unit_info(unit)
+    return kind, cf * unit_si / ask_si
+
+
+# ---------------------------------------------------------------------------
 # Main analysis - replaces the old SymPy-based analyze_conversion_sympy
 # ---------------------------------------------------------------------------
 
