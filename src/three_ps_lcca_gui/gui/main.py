@@ -13,11 +13,12 @@ if "--glossary-worker" in sys.argv:
 
 # ── Global App Configuration ──────────────────────────────────────────────────
 # This MUST happen before any other project imports to ensure paths are set correctly
-from three_ps_lcca_gui.gui.version import APP_NAME, APP_AUTHOR, APP_DATA_NAME
+from three_ps_lcca_gui.gui.version import APP_NAME, APP_AUTHOR, APP_DATA_NAME, VERSION
 from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
 SafeChunkEngine.APP_NAME = APP_NAME
 SafeChunkEngine.APP_AUTHOR = APP_AUTHOR
 SafeChunkEngine.APP_DATA_NAME = APP_DATA_NAME
+SafeChunkEngine.APP_VERSION = VERSION
 
 # Conda-forge's PySide6 build ships no Wayland platform plugin, so on a Wayland
 # session Qt prints a "Could not find the Qt platform plugin wayland" warning
@@ -47,7 +48,6 @@ from PySide6.QtGui import QFont, QFontDatabase, QIcon
 # the whole project window) is imported inside main() while the splash animates.
 from three_ps_lcca_gui.gui.components.splash_screen import SplashScreen
 from three_ps_lcca_gui.gui.themes import reapply as _reapply
-from three_ps_lcca_gui.gui.version import VERSION
 from three_ps_lcca_gui.gui.theme import FONT_FAMILY, FS_MD
 from three_ps_lcca_gui.launcher import SESSION_ENV
 from three_ps_lcca_gui.gui import zoom

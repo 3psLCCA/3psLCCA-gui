@@ -161,6 +161,7 @@ class SafeChunkEngine:
     APP_NAME: str = None
     APP_AUTHOR: str = None
     APP_DATA_NAME: str = None  # separate AppData folder name for user files
+    APP_VERSION: str = None    # app build written to version.json (set by the app at startup)
     PROJECTS_DIR: str = None   # user-chosen projects folder (overrides AppData)
 
     @staticmethod
@@ -224,7 +225,7 @@ class SafeChunkEngine:
         self,
         project_id: str,
         display_name: str = None,
-        app_version: str = "1.0.0",
+        app_version: str = None,
         debounce_delay: float = 1.0,
         force_save_delay: float = 2.0,
         base_dir: str = None,
@@ -234,7 +235,7 @@ class SafeChunkEngine:
         # ── Identity ──────────────────────────────────────────────────────────
         self.project_id = project_id
         self.display_name = display_name or project_id
-        self.app_version = app_version
+        self.app_version = app_version or self.APP_VERSION or "unknown"
         self.debounce_delay = debounce_delay
         self.force_save_delay = force_save_delay
 
@@ -450,6 +451,7 @@ class SafeChunkEngine:
 
         try:
             # ── Read existing version.json ────────────────────────────────────
+            is_new_project = not self.version_path.exists()
             existing_version = self._read_admin(self.version_path)
 
             # ── Detect corrupt version.json ───────────────────────────────────
@@ -504,6 +506,10 @@ class SafeChunkEngine:
 
             # ── Mark session unclean immediately ──────────────────────────────
             # If we crash before detach(), clean_close stays False on disk
+            # created_app_version: stamped once, only on a brand-new project;
+            # _write_version keeps it from then on (older projects have none).
+            if is_new_project:
+                existing_version["created_app_version"] = self.app_version
             self._write_version(existing_version, clean_close=False)
 
             # ── Startup GC ────────────────────────────────────────────────────
