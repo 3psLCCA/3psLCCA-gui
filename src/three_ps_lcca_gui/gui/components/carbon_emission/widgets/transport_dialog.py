@@ -87,7 +87,8 @@ from ...utils.table_widgets import (
     TableLineEdit,
     TooltipTableMixin,
 )
-from ...utils.definitions import STRUCTURE_CHUNKS, UNIT_DIMENSION, UNIT_DISPLAY
+from ...utils.definitions import STRUCTURE_CHUNKS, UNIT_DISPLAY
+from ...utils.unit_resolver import get_unit_info, kg_per_unit
 from ...utils.display_format import fmt, fmt_comma, DECIMAL_PLACES
 from ...utils.doc_link import doc_inline, doc_label
 
@@ -467,13 +468,12 @@ class TransportDialog(QDialog):
     def _resolve_kg_factor(self, v: dict, mat_uuid: str, is_mass: bool, saved_kg: dict) -> tuple[float, bool]:
         if mat_uuid in saved_kg:
             return saved_kg[mat_uuid], False
-        if is_mass and v.get("unit_to_si") is not None:
-            return float(v["unit_to_si"]), False
-        if v.get("transport_kg_factor"):
+        # the material's mass unit, or any carbon / End-of-life cf to a mass unit
+        kg = kg_per_unit(v)
+        if kg:
+            return kg, not is_mass
+        if v.get("transport_kg_factor"):  # typed in an earlier delivery
             return float(v["transport_kg_factor"]), False
-        c = v.get("carbon_emissions") or {}  # carbon per kg: its cf is kg per material unit
-        if c.get("cf") and (c.get("unit") or "").strip().lower() == "kg":
-            return float(c["cf"]), True
         return 0.0, False
 
     def _insert_material_row(self, row, mat_uuid, v, category, unit, qty, kg_factor, qty_kg, is_mass, is_assigned, kg_from_carbon, saved_kg):
@@ -578,7 +578,7 @@ class TransportDialog(QDialog):
                     v = item.get("values", {})
                     unit = v.get("unit", "")
                     qty = float(v.get("quantity", 0) or 0)
-                    is_mass = UNIT_DIMENSION.get(unit.lower()) == "Mass"
+                    is_mass = get_unit_info(unit)[1] == "Mass"  # custom mass units too
                     is_assigned = mat_uuid in self.assigned_uuids
                     kg_factor, kg_from_carbon = self._resolve_kg_factor(v, mat_uuid, is_mass, saved_kg)
                     qty_kg = qty * kg_factor

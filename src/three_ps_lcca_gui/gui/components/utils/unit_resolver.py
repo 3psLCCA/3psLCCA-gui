@@ -295,6 +295,33 @@ def answer_for_cf(mat_unit: str, unit: str, cf) -> tuple[str, float | None] | No
     return kind, cf * unit_si / ask_si
 
 
+def kg_per_unit(values: dict) -> float | None:
+    """kg in 1 unit of a material, from its saved values; None when nothing tells.
+
+    The material unit itself when it is a mass unit (t -> 1000); else the
+    first of carbon_emissions and the end_of_life routes (reuse, scrap,
+    dumping) whose unit is a mass unit and whose cf is set: cf (that unit
+    per 1 material unit) x kg in that unit, e.g. cf 2.4 per t -> 2400 kg.
+    The material dialog works these out from one answer per kind of unit,
+    so they agree.
+    """
+    si, dim = get_unit_info(values.get("unit") or "")
+    if dim == "Mass" and si:
+        return si
+    eol = values.get("end_of_life") or {}
+    for group in (values.get("carbon_emissions"), eol.get("reuse"),
+                  eol.get("scrap"), eol.get("dumping")):
+        group = group or {}
+        si, dim = get_unit_info(group.get("unit") or "")
+        try:
+            cf = float(group.get("cf") or 0)
+        except (TypeError, ValueError):
+            cf = 0.0
+        if dim == "Mass" and si and cf > 0:
+            return cf * si
+    return None
+
+
 # ---------------------------------------------------------------------------
 # Main analysis - replaces the old SymPy-based analyze_conversion_sympy
 # ---------------------------------------------------------------------------

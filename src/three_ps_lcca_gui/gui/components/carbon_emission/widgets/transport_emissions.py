@@ -22,7 +22,8 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QTimer
 
 from .transport_dialog import TransportDialog
-from ...utils.definitions import STRUCTURE_CHUNKS, UNIT_DIMENSION
+from ...utils.definitions import STRUCTURE_CHUNKS
+from ...utils.unit_resolver import get_unit_info
 from ...utils.fab_button import FabButton
 from ...utils.table_widgets import (
     TableCard, TooltipTableMixin, WordWrapHeaderView, fit_to_contents,
@@ -196,7 +197,7 @@ def calc_vehicle_emission(entry: dict, mat_index: dict) -> tuple:
             warns.append("⚠ The weight is 0 kg. Make sure that the kg factor is correct.")
         if trips > 1000:
             warns.append(f"⚠ The number of trips ({trips:,}) is high.")
-        is_mass = UNIT_DIMENSION.get(unit.lower()) == "Mass"
+        is_mass = get_unit_info(unit)[1] == "Mass"  # custom mass units too
         if not is_mass and abs(kg_factor - 1.0) < 1e-6:
             warns.append(f"⚠ The kg factor is 1 kg/{unit}. Make sure that this value is correct.")
 
