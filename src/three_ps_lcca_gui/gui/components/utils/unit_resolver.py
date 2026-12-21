@@ -7,11 +7,12 @@ No SymPy dependency. All lookups use the same UNIT_TO_SI / UNIT_DIMENSION
 tables from definitions.py that drive the MaterialDialog UI, so the two
 subsystems can never diverge.
 
-Public API (backward-compatible):
+Public API:
     get_unit_info(code, custom_units=None)         -> (to_si, dimension)
     suggest_cf(mat_code, denom_code, ...)          -> float | None
+    kinds_to_ask / cf_for_unit / answer_for_cf     -> one cf answer per kind
+    cf_answers(values)                             -> a material's saved answers
     analyze_conversion_sympy(mat, denom, cf, ...)  -> dict  (main entry point)
-    validate_cf_simple(mat, denom, cf)             -> dict
 """
 
 from .definitions import UNIT_TO_SI, UNIT_DIMENSION, SI_BASE_UNITS, _all_units
@@ -242,14 +243,15 @@ def kinds_to_ask(mat_unit: str, units) -> dict[str, str]:
     *units* are the group units (carbon, reuse, scrap, dumping); empty ones
     are skipped. A unit needs asking only when suggest_cf cannot work it out
     (a different kind from *mat_unit*). Returns {kind: ask_unit}, in first-
-    seen order, e.g. {"Mass": "kg"} - ask "kg in 1 <mat_unit>".
+    seen order, keyed by the answer key: the ask unit, which is one per kind,
+    e.g. {"kg": "kg"} - ask "kg in 1 <mat_unit>".
     """
     asks: dict[str, str] = {}
     for u in units:
         if not u or suggest_cf(mat_unit, u) is not None:
             continue
-        kind, ask_unit = _ask_key(u)
-        asks.setdefault(kind, ask_unit)
+        _, ask_unit = _ask_key(u)
+        asks.setdefault(ask_unit, ask_unit)
     return asks
 
 
@@ -257,15 +259,15 @@ def cf_for_unit(mat_unit: str, unit: str, answers: dict) -> float | None:
     """The cf for one group: how many *unit* are in 1 *mat_unit*.
 
     Worked out by suggest_cf when it can; otherwise taken from *answers*
-    ({kind: value in ask_unit per 1 mat_unit}, keyed as kinds_to_ask returns)
-    and scaled to *unit*, e.g. Mass 7850 kg -> 7.85 for unit "t".
+    ({ask_unit: value in ask_unit per 1 mat_unit}, keyed as kinds_to_ask
+    returns) and scaled to *unit*, e.g. {"kg": 7850} -> 7.85 for unit "t".
     None when the kind is not answered.
     """
     auto = suggest_cf(mat_unit, unit)
     if auto is not None:
         return auto
-    kind, ask_unit = _ask_key(unit)
-    value = answers.get(kind)
+    _, ask_unit = _ask_key(unit)
+    value = answers.get(ask_unit)
     if value is None:
         return None
     if ask_unit == unit:
@@ -276,50 +278,29 @@ def cf_for_unit(mat_unit: str, unit: str, answers: dict) -> float | None:
 
 
 def answer_for_cf(mat_unit: str, unit: str, cf) -> tuple[str, float | None] | None:
-    """The reverse of cf_for_unit: (kind, answer in ask_unit) for a saved cf,
-    e.g. cf 7.85 for unit "t" -> ("Mass", 7850). The answer is None when cf is
+    """The reverse of cf_for_unit: (ask_unit, answer in ask_unit) for a cf,
+    e.g. cf 7.85 for unit "t" -> ("kg", 7850). The answer is None when cf is
     blank or 0. None overall when the unit converts by itself (nothing to ask)."""
     if suggest_cf(mat_unit, unit) is not None:
         return None
-    kind, ask_unit = _ask_key(unit)
+    _, ask_unit = _ask_key(unit)
     try:
         cf = float(cf)
     except (TypeError, ValueError):
-        return kind, None
+        return ask_unit, None
     if cf <= 0:
-        return kind, None
+        return ask_unit, None
     if ask_unit == unit:
-        return kind, cf
+        return ask_unit, cf
     ask_si, _ = get_unit_info(ask_unit)
     unit_si, _ = get_unit_info(unit)
-    return kind, cf * unit_si / ask_si
+    return ask_unit, cf * unit_si / ask_si
 
 
-def kg_per_unit(values: dict) -> float | None:
-    """kg in 1 unit of a material, from its saved values; None when nothing tells.
+def cf_answers(values: dict) -> dict:
+    """The material's saved answers for its current unit; {} when none or stale."""
+    return (values.get("cf") or {}).get(values.get("unit")) or {}
 
-    The material unit itself when it is a mass unit (t -> 1000); else the
-    first of carbon_emissions and the end_of_life routes (reuse, scrap,
-    dumping) whose unit is a mass unit and whose cf is set: cf (that unit
-    per 1 material unit) x kg in that unit, e.g. cf 2.4 per t -> 2400 kg.
-    The material dialog works these out from one answer per kind of unit,
-    so they agree.
-    """
-    si, dim = get_unit_info(values.get("unit") or "")
-    if dim == "Mass" and si:
-        return si
-    eol = values.get("end_of_life") or {}
-    for group in (values.get("carbon_emissions"), eol.get("reuse"),
-                  eol.get("scrap"), eol.get("dumping")):
-        group = group or {}
-        si, dim = get_unit_info(group.get("unit") or "")
-        try:
-            cf = float(group.get("cf") or 0)
-        except (TypeError, ValueError):
-            cf = 0.0
-        if dim == "Mass" and si and cf > 0:
-            return cf * si
-    return None
 
 
 # ---------------------------------------------------------------------------
@@ -459,40 +440,3 @@ def analyze_conversion_sympy(
         ),
     )
     return res
-
-
-# ---------------------------------------------------------------------------
-# Simple CF validation (validate_cf_simple) - improved to use registry
-# ---------------------------------------------------------------------------
-
-def validate_cf_simple(mat_unit: str, carbon_unit_denom: str, cf: float) -> dict:
-    """Quick plausibility check.
-
-    Returns {"sus": bool, "suggest": str | None}.
-
-    Mirrors MaterialDialog validate_and_accept logic:
-      • CF ≤ 0        → sus, suggest="pos"
-      • same unit     → sus if CF ≠ 1,   suggest="1"
-      • same dim      → sus if CF deviates from mat_si/denom_si, suggest=expected
-      • diff dims     → sus if CF = 1,   suggest="!1"
-    """
-    if cf <= 0:
-        return {"sus": True, "suggest": "pos"}
-
-    mat_si, mat_dim = get_unit_info(mat_unit)
-    denom_si, denom_dim = get_unit_info(carbon_unit_denom)
-
-    if mat_unit == carbon_unit_denom:
-        sus = abs(cf - 1.0) > 1e-6
-        return {"sus": sus, "suggest": "1" if sus else None}
-
-    if mat_si is not None and denom_si is not None and mat_dim == denom_dim:
-        expected = mat_si / denom_si
-        sus = abs(cf - expected) / max(abs(expected), 1e-12) > 0.01
-        return {"sus": sus, "suggest": f"{expected:g}" if sus else None}
-
-    # Different or unknown dimensions - CF=1 is suspicious
-    sus = abs(cf - 1.0) < 1e-6
-    return {"sus": sus, "suggest": "!1" if sus else None}
-
-

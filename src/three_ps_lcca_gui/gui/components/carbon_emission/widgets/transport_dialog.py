@@ -88,7 +88,7 @@ from ...utils.table_widgets import (
     TooltipTableMixin,
 )
 from ...utils.definitions import STRUCTURE_CHUNKS, UNIT_DISPLAY
-from ...utils.unit_resolver import get_unit_info, kg_per_unit
+from ...utils.unit_resolver import get_unit_info, cf_for_unit, cf_answers
 from ...utils.display_format import fmt, fmt_comma, DECIMAL_PLACES
 from ...utils.doc_link import doc_inline, doc_label
 
@@ -468,8 +468,8 @@ class TransportDialog(QDialog):
     def _resolve_kg_factor(self, v: dict, mat_uuid: str, is_mass: bool, saved_kg: dict) -> tuple[float, bool]:
         if mat_uuid in saved_kg:
             return saved_kg[mat_uuid], False
-        # the material's mass unit, or any carbon / End-of-life cf to a mass unit
-        kg = kg_per_unit(v)
+        # the material's mass unit, or its kg answer (one cf per kind of unit)
+        kg = cf_for_unit(v.get("unit") or "", "kg", cf_answers(v))
         if kg:
             return kg, not is_mass
         if v.get("transport_kg_factor"):  # typed in an earlier delivery
