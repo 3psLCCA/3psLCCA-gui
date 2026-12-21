@@ -45,6 +45,7 @@ from ...utils.unit_resolver import (
 from ...utils.form_builder.form_builder import _PLACEHOLDER
 from ...utils.unit_resolver import (
     get_unit_info as _get_unit_info_impl, suggest_cf, kinds_to_ask, cf_for_unit, answer_for_cf,
+    cf_answers,
 )
 from ...utils.common_requested_data import get_currency
 from ..registry.material_catalog import list_databases
@@ -454,7 +455,8 @@ def _num(value):
 # takes the rest of the quantity, so its share is never saved.
 EOL_ROUTES = (("reuse", "Reuse"), ("scrap", "Scrap"), ("dumping", "Dumping"))
 # Saved in values["end_of_life"] (None when End-of-life is off):
-#   {route: {"percentage", "rate", "unit", "cf"}}; dumping has no "percentage".
+#   {route: {"percentage", "rate", "unit"}}; dumping has no "percentage".
+# Their conversion factors are in values["cf"] (see unit_resolver.cf_answers).
 # The Excel column keys, in the order of MaterialDialog._eol_inputs:
 _EXCEL_EOL_KEYS = ("reuse_pct", "reuse_rate", "scrap_pct", "scrap_rate", "dumping_rate")
 
@@ -504,21 +506,22 @@ CF_REQUIRED_MSG = ("Conversion factor is required when the material unit "
                    "and the carbon unit differ.")
 
 # What one Conversion Factor asks, by (material kind, asked kind):
-# (what it is, an example): together the field's placeholder. {mat} is the material unit.
+# (what it is, an example in the asked kind's SI unit): together the field's
+# placeholder, the example shown in the row's own unit. {mat} is the material unit.
 _CF_HINTS = {
-    ("Volume", "Mass"): ("density", "e.g. 2400"),
-    ("Area", "Mass"): ("weight of 1 {mat}", "e.g. 115"),
-    ("Length", "Mass"): ("weight of 1 {mat}", "e.g. 46.1"),
-    ("Count", "Mass"): ("weight of 1 {mat}", "e.g. 25"),
-    ("Mass", "Volume"): ("1 ÷ density", "e.g. 0.000417"),
-    ("Area", "Volume"): ("thickness", "e.g. 0.05"),
-    ("Length", "Volume"): ("cross-section area", "e.g. 0.02"),
-    ("Count", "Volume"): ("volume of 1 {mat}", "e.g. 0.1"),
-    ("Volume", "Area"): ("1 ÷ thickness", "e.g. 20"),
-    ("Length", "Area"): ("width", "e.g. 0.3"),
-    ("Count", "Area"): ("area of 1 {mat}", "e.g. 0.5"),
-    ("Area", "Length"): ("length per {mat}", "e.g. 1"),
-    ("Count", "Length"): ("length of 1 {mat}", "e.g. 6"),
+    ("Volume", "Mass"): ("density", 2400),
+    ("Area", "Mass"): ("weight of 1 {mat}", 115),
+    ("Length", "Mass"): ("weight of 1 {mat}", 46.1),
+    ("Count", "Mass"): ("weight of 1 {mat}", 25),
+    ("Mass", "Volume"): ("1 ÷ density", 0.000417),
+    ("Area", "Volume"): ("thickness", 0.05),
+    ("Length", "Volume"): ("cross-section area", 0.02),
+    ("Count", "Volume"): ("volume of 1 {mat}", 0.1),
+    ("Volume", "Area"): ("1 ÷ thickness", 20),
+    ("Length", "Area"): ("width", 0.3),
+    ("Count", "Area"): ("area of 1 {mat}", 0.5),
+    ("Area", "Length"): ("length per {mat}", 1),
+    ("Count", "Length"): ("length of 1 {mat}", 6),
 }
 
 
@@ -645,11 +648,15 @@ def convert_sor_item_to_material(dict_b: dict) -> dict:
         "carbon_emissions": {
             "value": dict_b.get("carbon_emission"),
             "unit": dict_b.get("carbon_emission_units_den"),
-            "cf": dict_b.get("conversion_factor"),
             "src": dict_b.get("carbon_emission_src") if _valid(dict_b.get("carbon_emission_src")) else None,
         } if carbon_eligible else None,
         "end_of_life": None,
+        "cf": None,
     }
+    _ans = (answer_for_cf(values["unit"] or "", dict_b.get("carbon_emission_units_den") or "",
+                          dict_b.get("conversion_factor")) if carbon_eligible else None)
+    if _ans and _ans[1] is not None:
+        values["cf"] = {values["unit"]: {_ans[0]: _ans[1]}}
     state = {
         "in_trash": False,
         "included_in_carbon_emission": carbon_eligible,
@@ -1166,12 +1173,9 @@ class MaterialDialog(QDialog):
         cl.addLayout(ef_grid)
 
         # Each section has its own Conversion Factor field, but the answer is
-        # kept per kind of unit: {kind: text}. Carbon's cf is worked out from them.
-        self._cf_answers = {}
-        if c.get("cf") is not None and c.get("unit"):
-            _ans = answer_for_cf(current_unit, c["unit"], c["cf"])
-            if _ans and _ans[1] is not None:
-                self._cf_answers[_ans[0]] = _cf_text(_ans[1])
+        # kept once per kind of unit, in its SI unit: {"kg": text}. Every
+        # section's cf is worked out from them (saved as values["cf"]).
+        self._cf_answers = {k: _cf_text(x) for k, x in cf_answers(v).items()}
 
         self.formula_lbl = QLabel("")
         self.formula_lbl.setWordWrap(True)
@@ -1256,11 +1260,6 @@ class MaterialDialog(QDialog):
             _cell(grid, 1, 0, rate_lbl, rate_in)
             _cf_cell(grid, label)
             el.addLayout(grid)
-            # a saved route cf back into the answer of its kind (carbon's goes first)
-            if route.get("cf") is not None and route.get("unit"):
-                _ans = answer_for_cf(current_unit, route["unit"], route["cf"])
-                if _ans and _ans[1] is not None:
-                    self._cf_answers.setdefault(_ans[0], _cf_text(_ans[1]))
 
         # the entered end-of-life inputs (dumping's share is worked out)
         self._eol_inputs = (self.reuse_pct_in, self.reuse_rate_in, self.scrap_pct_in,
@@ -2279,9 +2278,16 @@ class MaterialDialog(QDialog):
             else:
                 kind, ask = next(iter(kinds_to_ask(mat, [unit]).items()))
                 self._cf_rows[who] = (kind, ask)
-                text = self._cf_answers.get(kind, "")
+                # each row in its own Per Unit (5050 m shows 505000 in a cm row)
+                cf = cf_for_unit(mat, unit, self._cf_values())
+                typed = answer_for_cf(mat, unit, inp.text())[1]
+                stored = self._cf_values().get(kind)
+                # keep the text being typed ("2.", "0.0") while it means the same answer
+                text = (inp.text() if typed == stored or (typed and stored and abs(typed - stored) <= 1e-9 * stored)
+                        else (_cf_text(cf) if cf is not None else ""))
                 h = _CF_HINTS.get((mat_dim, self._get_unit_info(ask)[1]))
-                hint = f"{h[0].format(mat=_unit_sym(mat))}, {h[1]}" if h else ""
+                hint = (f"{h[0].format(mat=_unit_sym(mat))}, "
+                        f"e.g. {_cf_text(cf_for_unit(mat, unit, {kind: h[1]}))}") if h else ""
                 if who not in in_use:
                     reason = self._cf_mode_reason(who) or (
                         "Carbon is not included." if who == "Carbon"
@@ -2333,7 +2339,12 @@ class MaterialDialog(QDialog):
         row = self._cf_rows.get(who)
         if row is None or self._cf_owner.get(row[0]) != who:
             return
-        self._cf_answers[row[0]] = text
+        # typed in the row's own Per Unit; kept in the kind's SI unit
+        _, value = answer_for_cf(self.unit_in.currentData(), self._cf_unit_of(who), text)
+        if value is None:
+            self._cf_answers.pop(row[0], None)
+        else:
+            self._cf_answers[row[0]] = _cf_text(value)
         self._update_cf()  # the rows below of this kind show it too
 
     def _cf_row_for(self, who: str):
@@ -2366,16 +2377,15 @@ class MaterialDialog(QDialog):
                 continue
             if share_of[who] <= 0 or (_num(rates[who].text()) or 0) <= 0:
                 continue  # a route with no share or rate adds nothing anyway
-            _, ask_unit = self._cf_row_for(who) or (None, unit)
             problems.append((
                 "warning", "Conversion Factor",
                 f"{who} rate is per {_unit_sym(unit)} but its Conversion Factor "
-                f"(1 {_unit_sym(mat)} = ? {_unit_sym(ask_unit)}) is blank - "
+                f"(1 {_unit_sym(mat)} = ? {_unit_sym(unit)}) is blank - "
                 f"{who.lower()} adds nothing.", None, who))
         return problems
 
     def _cf_values(self) -> dict:
-        """The answered rows as numbers: {kind: value}, blanks and 0 left out."""
+        """The answers as numbers: {SI unit of the kind: value}, blanks and 0 left out."""
         return {k: _num(t) for k, t in self._cf_answers.items() if (_num(t) or 0) > 0}
 
     def _carbon_cf(self):
@@ -2461,9 +2471,8 @@ class MaterialDialog(QDialog):
         problems = [(*p, None) for p in problems] + self._route_cf_problems()
         for level, title, message, turns_off, focus in problems:
             if message == CF_REQUIRED_MSG and self._cf_row_for("Carbon"):
-                _, ask_unit = self._cf_row_for("Carbon")
                 message = (f"Enter carbon's Conversion Factor "
-                           f"(1 {_unit_sym(unit)} = ? {_unit_sym(ask_unit)}).")
+                           f"(1 {_unit_sym(unit)} = ? {_unit_sym(den)}).")
                 focus = "Carbon"
             if level == "error":
                 QMessageBox.critical(self, title, message)
@@ -2588,18 +2597,21 @@ class MaterialDialog(QDialog):
                 "unit_to_si": unit_to_si or 1.0,
                 "rate": float(self.rate_in.text()) if self.rate_in.text().strip() else None,
                 "rate_source": _rate_src,
-                # carbon_emissions group: value in kgCO₂e per unit; cf = how many unit
-                # in 1 material unit. None when carbon is off.
+                # carbon_emissions group: value in kgCO₂e per unit. None when carbon is off.
                 "carbon_emissions": {
                     "value": float(_em_text) if _em_text else None,
                     "unit": (_carbon_denom
                              if _carbon_denom not in (_PLACEHOLDER, None, "") else None),
-                    "cf": self._carbon_cf(),
                     "src": _c_src,
                 } if carbon_on else None,
-                # end_of_life group: each route's share (%), rate per its unit, and
-                # cf = how many unit in 1 material unit. None when End-of-life is off.
+                # end_of_life group: each route's share (%) and rate per its unit.
+                # None when End-of-life is off.
                 "end_of_life": self._eol_values() if eol_on else None,
+                # conversion factors: {material unit: {SI unit of a kind: how many
+                # in 1 material unit}}; each section's cf is worked out from them
+                # (unit_resolver.cf_for_unit). Kept for a section that is off.
+                "cf": ({actual_unit: _cf} if actual_unit and (_cf := self._cf_values())
+                       else None),
             },
             "meta": {
                 "source": source,
@@ -2616,20 +2628,8 @@ class MaterialDialog(QDialog):
             },
         }
 
-    def shared_cfs(self) -> dict:
-        """{"carbon" or route: (its Per Unit, its cf)}, worked out from the
-        shared answers even for a section that is off or not shown. The
-        single-section pages copy these into the other section's saved cf
-        (when its unit is the same), so both keep the same answer per kind."""
-        mat = self.unit_in.currentData()
-        den = self.carbon_denom_cb.currentData()
-        out = {"carbon": (den if self._usable(den) else None, self._carbon_cf())}
-        out.update({key: (r["unit"], r["cf"]) for key, r in self._eol_values().items()})
-        return out if self._usable(mat) else {}
-
     def _eol_values(self) -> dict:
-        """{route: {percentage, rate, unit, cf}}; dumping's share is the rest, so not saved."""
-        mat = self.unit_in.currentData()
+        """{route: {percentage, rate, unit}}; dumping's share is the rest, so not saved."""
         out = {}
         for (key, _), pct_in, rate_in, cb in zip(
             EOL_ROUTES,
@@ -2639,12 +2639,7 @@ class MaterialDialog(QDialog):
         ):
             unit = cb.currentData() if self._usable(cb.currentData()) else None
             route = {} if pct_in is None else {"percentage": _num(pct_in.text())}  # "." alone is blank
-            route.update({
-                "rate": _num(rate_in.text()),
-                "unit": unit,
-                "cf": (cf_for_unit(mat, unit, self._cf_values())
-                       if unit and self._usable(mat) else None),
-            })
+            route.update({"rate": _num(rate_in.text()), "unit": unit})
             out[key] = route
         return out
 

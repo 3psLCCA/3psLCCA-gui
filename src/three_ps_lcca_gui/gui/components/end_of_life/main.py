@@ -540,13 +540,9 @@ class EndOfLife(QWidget):
             if comp_name in data and data_index < len(data[comp_name]):
                 target = data[comp_name][data_index]
                 target["values"]["end_of_life"] = v_vals.get("end_of_life")
-                # carbon's cf only (not its group, which this dialog may return as
-                # None): both come from the same answer per kind of unit (e.g.
-                # density), so saving one alone would let them differ
-                ce = target["values"].get("carbon_emissions")
-                unit, cf = dialog.shared_cfs().get("carbon", (None, None))
-                if ce and cf is not None and unit == ce.get("unit"):
-                    ce["cf"] = cf
+                # the conversion factors are shared with carbon (one answer per
+                # kind of unit); the dialog keeps carbon's answers in them
+                target["values"]["cf"] = v_vals.get("cf")
                 target["values"].setdefault("exclusion_reason", {})["recycling"] = ""
                 target["state"]["included_in_end_of_life"] = vals.get("state", {}).get(
                     "included_in_end_of_life", False

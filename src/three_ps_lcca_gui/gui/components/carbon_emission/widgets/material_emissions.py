@@ -781,14 +781,9 @@ class MaterialEmissions(QWidget):
             if comp_name in data and data_index < len(data[comp_name]):
                 target = data[comp_name][data_index]
                 target["values"]["carbon_emissions"] = v_vals.get("carbon_emissions")
-                # End-of-life routes' cf only (not the group, which this dialog may
-                # return as None): both come from the same answer per kind of unit
-                # (e.g. density), so saving one alone would let them differ
-                cfs = dialog.shared_cfs()
-                for key, route in (target["values"].get("end_of_life") or {}).items():
-                    unit, cf = cfs.get(key, (None, None))
-                    if route and cf is not None and unit == route.get("unit"):
-                        route["cf"] = cf
+                # the conversion factors are shared with End-of-life (one answer per
+                # kind of unit); the dialog keeps End-of-life's answers in them
+                target["values"]["cf"] = v_vals.get("cf")
                 target["values"].setdefault("exclusion_reason", {})["carbon"] = ""
                 target["state"]["included_in_carbon_emission"] = vals.get("state", {}).get(
                     "included_in_carbon_emission", True
