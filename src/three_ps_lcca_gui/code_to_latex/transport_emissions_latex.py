@@ -2,6 +2,7 @@ import math
 import pandas as pd
 from ..gui.components.utils.common_requested_data import get_chunk, get_transport_data
 from ..gui.components.utils.definitions import STRUCTURE_CHUNKS
+from ..gui.components.utils.unit_resolver import cf_for_unit, cf_answers
 from .SETTINGS import DECIMAL_PLACES_FOR_LATEX
 from .html_to_latex import format_remarks_latex
 from .common_code import latex_layout
@@ -67,9 +68,13 @@ def _build_material_index() -> dict:
 
 
 def _material_entry_values(mat_entry):
-    if isinstance(mat_entry, dict):
-        return mat_entry.get("uuid"), float(mat_entry.get("kg_factor", 1.0) or 0)
-    return mat_entry, 1.0
+    """A delivery's material uuid ([{uuid}], or a plain uuid)."""
+    return mat_entry.get("uuid") if isinstance(mat_entry, dict) else mat_entry
+
+
+def _kg_per_unit(v: dict):
+    """kg in 1 unit of a material: a mass unit itself, or its kg answer (values.cf); None when not given."""
+    return cf_for_unit(v.get("unit") or "", "kg", cf_answers(v))
 
 
 def _vehicle_table_to_latex(entry: dict, mat_index: dict, table_no: int) -> str:
@@ -86,7 +91,7 @@ def _vehicle_table_to_latex(entry: dict, mat_index: dict, table_no: int) -> str:
     total_emission = 0.0
 
     for mat_entry in entry.get("materials", []):
-        mat_uuid, kg_factor = _material_entry_values(mat_entry)
+        mat_uuid = _material_entry_values(mat_entry)
 
         if mat_uuid not in mat_index:
             rows.append({"Material": "Unknown", "Category": "",
@@ -106,7 +111,12 @@ def _vehicle_table_to_latex(entry: dict, mat_index: dict, table_no: int) -> str:
             continue
 
         v        = item.get("values", {})
-        unit     = v.get("unit", "")
+        kg_factor = _kg_per_unit(v)
+        if kg_factor is None:  # no kg per unit: no weight to carry (the page warns)
+            rows.append({"Material": v.get("material_name", ""), "Category": record["category"],
+                         "kg Conversion Factor": None, "Quantity (kg)": None, "Trips": None,
+                         "Emissions (kgCO₂e)": 0.0})
+            continue
         quantity = float(v.get("quantity", 0) or 0)
         qty_kg   = quantity * kg_factor
         qty_t    = qty_kg / 1000.0
@@ -173,12 +183,12 @@ def transport_emissions_to_latex(controller=None) -> str:
         ef           = float(vehicle.get("emission_factor", 0) or 0)
         total = 0.0
         for mat_entry in entry.get("materials", []):
-            mat_uuid, kg_factor = _material_entry_values(mat_entry)
+            mat_uuid = _material_entry_values(mat_entry)
             rec = mat_index.get(mat_uuid)
             if not rec or rec["item"].get("state", {}).get("in_trash", False):
                 continue
             v       = rec["item"].get("values", {})
-            qty_kg  = float(v.get("quantity", 0) or 0) * kg_factor
+            qty_kg  = float(v.get("quantity", 0) or 0) * (_kg_per_unit(v) or 0)
             trips   = math.ceil(qty_kg / 1000.0 / capacity) if capacity > 0 else 0
             total  += (gross_weight + empty_weight) * trips * distance * ef
 

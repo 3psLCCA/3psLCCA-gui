@@ -89,6 +89,7 @@ from ...utils.table_widgets import (
 )
 from ...utils.definitions import STRUCTURE_CHUNKS, UNIT_DISPLAY
 from ...utils.unit_resolver import get_unit_info, cf_for_unit, cf_answers
+from ...structure.widgets.material_dialog import _cf_text
 from ...utils.display_format import fmt, fmt_comma, DECIMAL_PLACES
 from ...utils.doc_link import doc_inline, doc_label
 
@@ -465,18 +466,20 @@ class TransportDialog(QDialog):
 
     # ── Material table ────────────────────────────────────────────────
 
-    def _resolve_kg_factor(self, v: dict, mat_uuid: str, is_mass: bool, saved_kg: dict) -> tuple[float, bool]:
-        if mat_uuid in saved_kg:
-            return saved_kg[mat_uuid], False
-        # the material's mass unit, or its kg answer (one cf per kind of unit)
-        kg = cf_for_unit(v.get("unit") or "", "kg", cf_answers(v))
-        if kg:
-            return kg, not is_mass
-        if v.get("transport_kg_factor"):  # typed in an earlier delivery
-            return float(v["transport_kg_factor"]), False
-        return 0.0, False
+    @staticmethod
+    def _kg_lock_reason(item: dict, kg: float) -> str:
+        """Why a material's kg per unit can't be typed here, or "": it came
+        from a database or an Excel file that isn't unlocked for editing
+        (the Add Material dialog's lock)."""
+        origin = (item.get("meta", {}).get("db_original") or {}).get("action", "")
+        if (kg and origin in ("internal_db", "custom_db", "excel")
+                and not item.get("state", {}).get("allow_edit_checked", False)):
+            src = "the Excel file" if origin == "excel" else "the database"
+            return (f"Comes from {src} - allow editing the material in "
+                    f"Construction Works to change it.")
+        return ""
 
-    def _insert_material_row(self, row, mat_uuid, v, category, unit, qty, kg_factor, qty_kg, is_mass, is_assigned, kg_from_carbon, saved_kg):
+    def _insert_material_row(self, row, mat_uuid, v, category, unit, qty, kg_factor, qty_kg, is_mass, is_assigned, lock, checked):
         _grey = QColor(get_token("text_secondary"))
         _ro = Qt.ItemIsEnabled
         name_val = v.get("material_name", "")
@@ -492,7 +495,7 @@ class TransportDialog(QDialog):
             chk = QCheckBox()
             can_select = kg_factor > 0
             chk.setEnabled(can_select)
-            chk.setChecked(can_select and mat_uuid in saved_kg)
+            chk.setChecked(can_select and checked)
             chk.stateChanged.connect(self._update_summary)
             chk.stateChanged.connect(lambda _: self._refresh_select_all_label())
             cl.addWidget(chk)
@@ -529,15 +532,18 @@ class TransportDialog(QDialog):
             ai.setForeground(_grey)
             ai.setFlags(_ro)
             self.mat_table.setItem(row, 4, ai)
-        elif is_mass:
+        elif is_mass or lock:
             fi = QTableWidgetItem(fmt(kg_factor) if kg_factor > 0 else "")
             fi.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
             fi.setData(Qt.UserRole, kg_factor)
             fi.setFlags(_ro)
+            fi.setToolTip(lock)
             self.mat_table.setItem(row, 4, fi)
         else:
-            prefill = saved_kg.get(mat_uuid, kg_factor)
-            edit = TableLineEdit("" if prefill <= 0 else fmt(prefill))
+            # the material's own kg per unit (values.cf): a change is saved
+            # back into it, so every page uses the same value
+            prefill = kg_factor
+            edit = TableLineEdit("" if prefill <= 0 else _cf_text(prefill))  # in full: a rounded value would be saved back
             edit.setPlaceholderText("kg per unit")
             edit.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             edit.setValidator(QDoubleValidator(0, 1e9, 4))
@@ -567,7 +573,8 @@ class TransportDialog(QDialog):
     def _populate_materials(self):
         self.mat_table.setRowCount(0)
         self._rows_metadata = []
-        saved_kg = {m["uuid"]: m["kg_factor"] for m in self.existing_data.get("materials", [])} if self.is_edit else {}
+        in_delivery = {m.get("uuid") if isinstance(m, dict) else m
+                       for m in self.existing_data.get("materials", [])}
 
         for chunk_id, category in STRUCTURE_CHUNKS:
             chunk_data = self.controller.engine.fetch_chunk(chunk_id) or {}
@@ -580,12 +587,15 @@ class TransportDialog(QDialog):
                     qty = float(v.get("quantity", 0) or 0)
                     is_mass = get_unit_info(unit)[1] == "Mass"  # custom mass units too
                     is_assigned = mat_uuid in self.assigned_uuids
-                    kg_factor, kg_from_carbon = self._resolve_kg_factor(v, mat_uuid, is_mass, saved_kg)
+                    # kg in 1 unit: from a mass unit itself, or the material's kg answer
+                    kg_factor = cf_for_unit(unit or "", "kg", cf_answers(v)) or 0.0
+                    lock = "" if is_mass else self._kg_lock_reason(item, kg_factor)
                     qty_kg = qty * kg_factor
                     row = self.mat_table.rowCount()
                     self.mat_table.insertRow(row)
-                    name_val = self._insert_material_row(row, mat_uuid, v, category, unit, qty, kg_factor, qty_kg, is_mass, is_assigned, kg_from_carbon, saved_kg)
-                    self._rows_metadata.append({"uuid": mat_uuid, "material_name": name_val, "category": category, "unit": unit, "qty": qty, "kg_factor": kg_factor, "qty_kg": qty_kg, "is_assigned": is_assigned})
+                    name_val = self._insert_material_row(row, mat_uuid, v, category, unit, qty, kg_factor, qty_kg, is_mass, is_assigned, lock, mat_uuid in in_delivery)
+                    self._rows_metadata.append({"uuid": mat_uuid, "material_name": name_val, "category": category, "unit": unit, "qty": qty, "kg_factor": kg_factor, "qty_kg": qty_kg, "is_assigned": is_assigned,
+                                                "kg_saved": kg_factor, "kg_editable": not (is_mass or lock or is_assigned)})
 
         self.mat_table.setSortingEnabled(False)
         self._refresh_mat_count()
@@ -721,8 +731,15 @@ class TransportDialog(QDialog):
             meta = self._rows_metadata[row]
             edit = self.mat_table.cellWidget(row, 4)
             kg_factor = float(edit.text() or 0) if isinstance(edit, QLineEdit) else (self.mat_table.item(row, 4).data(Qt.UserRole) or 0.0)
-            result.append({"uuid": meta["uuid"], "kg_factor": kg_factor, "qty": meta["qty"], "material_name": meta["material_name"]})
+            result.append({"uuid": meta["uuid"], "kg_factor": kg_factor, "qty": meta["qty"], "material_name": meta["material_name"],
+                           "kg_changed": meta["kg_editable"] and kg_factor > 0
+                                         and abs(kg_factor - meta["kg_saved"]) > 1e-9 * max(kg_factor, 1)})
         return result
+
+    def kg_changes(self) -> dict:
+        """{material uuid: kg per unit} typed here that differ from the
+        material's own value: the page saves them into the material."""
+        return {m["uuid"]: m["kg_factor"] for m in self._get_selected() if m["kg_changed"]}
 
     # ── Load existing entry ───────────────────────────────────────────
 
@@ -783,7 +800,8 @@ class TransportDialog(QDialog):
                 "destination": "Site",
                 "distance_km": dist,
             },
-            "materials": [{"uuid": m["uuid"], "kg_factor": m["kg_factor"]} for m in materials],
+            # kg per unit is the material's own (values.cf), read live
+            "materials": [{"uuid": m["uuid"]} for m in materials],
             "summary": {
                 "total_cargo_kg": total_kg,
                 "total_cargo_t": total_t,

@@ -23,7 +23,7 @@ from PySide6.QtCore import Qt, QTimer
 
 from .transport_dialog import TransportDialog
 from ...utils.definitions import STRUCTURE_CHUNKS
-from ...utils.unit_resolver import get_unit_info
+from ...utils.unit_resolver import cf_for_unit, cf_answers, answer_for_cf
 from ...utils.fab_button import FabButton
 from ...utils.table_widgets import (
     TableCard, TooltipTableMixin, WordWrapHeaderView, fit_to_contents,
@@ -143,11 +143,8 @@ def calc_vehicle_emission(entry: dict, mat_index: dict) -> tuple:
         warnings.append("The emission factor is 0. The emission is 0 kgCO₂e.")
 
     for mat_entry in uuids:
-        # materials is now [{uuid, kg_factor}]
+        # materials is [{uuid}]: kg per unit is the material's own, read live
         mat_uuid = mat_entry.get("uuid") if isinstance(mat_entry, dict) else mat_entry
-        kg_factor = (
-            mat_entry.get("kg_factor", 1.0) if isinstance(mat_entry, dict) else 1.0
-        )
 
         if mat_uuid not in mat_index:
             material_results.append(
@@ -181,7 +178,9 @@ def calc_vehicle_emission(entry: dict, mat_index: dict) -> tuple:
         unit = val.get("unit", "")
         name = val.get("material_name", "")
 
-        # Use kg_factor from transport entry (not structure conv factor)
+        # kg in 1 unit: a mass unit itself, or the material's kg answer (values.cf)
+        kg = cf_for_unit(unit or "", "kg", cf_answers(val))
+        kg_factor = kg or 0.0
         qty_kg = qty * kg_factor
         qty_t = qty_kg / 1000.0
         trips = math.ceil(qty_t / cap) if cap > 0 else 0
@@ -193,13 +192,11 @@ def calc_vehicle_emission(entry: dict, mat_index: dict) -> tuple:
         warns = []
         if qty <= 0:
             warns.append("⚠ The quantity is 0.")
-        if qty_kg <= 0 and qty > 0:
-            warns.append("⚠ The weight is 0 kg. Make sure that the kg factor is correct.")
+        if kg is None:
+            warns.append("⚠ The kg per unit is missing. Set it with Edit delivery.")
+            warnings.append(f"{name}: the kg per unit is missing - set it with Edit delivery.")
         if trips > 1000:
             warns.append(f"⚠ The number of trips ({trips:,}) is high.")
-        is_mass = get_unit_info(unit)[1] == "Mass"  # custom mass units too
-        if not is_mass and abs(kg_factor - 1.0) < 1e-6:
-            warns.append(f"⚠ The kg factor is 1 kg/{unit}. Make sure that this value is correct.")
 
         warn = " | ".join(warns)
         if trips > 1000:
@@ -548,37 +545,37 @@ class TransportEmissions(QWidget):
                     assigned.add(m)  # fallback for plain uuid strings
         return assigned
 
-    def _write_back_kg_factors(self, entry: dict):
-        """
-        Persist kg_factor for non-mass materials back into each material's
-        values dict (transport_kg_factor key) so the next delivery dialog
-        pre-fills the factor automatically.
-        """
-        for m in entry.get("materials", []):
-            if not isinstance(m, dict):
-                continue
-            uid = m.get("uuid")
-            kf  = m.get("kg_factor", 0.0)
-            if not uid or not kf:
-                continue
-            for chunk_id, _ in STRUCTURE_CHUNKS:
-                chunk_data = self.controller.engine.fetch_chunk(chunk_id) or {}
-                changed = False
-                for comp_items in chunk_data.values():
-                    for item in comp_items:
-                        if item.get("id") == uid:
-                            item.setdefault("values", {})["transport_kg_factor"] = kf
-                            changed = True
-                if changed:
-                    self.controller.engine.stage_update(chunk_name=chunk_id, data=chunk_data)
-                    break
+    def _write_back_kg(self, changes: dict):
+        """Save each kg per unit typed in a delivery ({uuid: kg}) into the
+        material's conversion factors (values.cf, in its kind's SI unit), so
+        Construction Works, Emissions, End-of-life and every delivery use
+        the same value; those pages refresh."""
+        if not changes:
+            return
+        for chunk_id, _ in STRUCTURE_CHUNKS:
+            chunk_data = self.controller.engine.fetch_chunk(chunk_id) or {}
+            changed = False
+            for comp_items in chunk_data.values():
+                for item in comp_items:
+                    kg = changes.get(item.get("id"))
+                    v = item.get("values") or {}
+                    ans = answer_for_cf(v.get("unit") or "", "kg", kg) if kg and v.get("unit") else None
+                    if not ans or ans[1] is None:
+                        continue
+                    v["cf"] = {v["unit"]: {**cf_answers(v), ans[0]: ans[1]}}
+                    item.setdefault("meta", {})["modified_on"] = datetime.datetime.now().isoformat()
+                    changed = True
+            if changed:
+                self.controller.engine.stage_update(chunk_name=chunk_id, data=chunk_data)
+                if hasattr(self.controller, "chunk_updated"):
+                    self.controller.chunk_updated.emit(chunk_id)
 
     def _open_add_dialog(self):
         assigned = self._get_assigned_uuids()
         dialog = TransportDialog(self.controller, assigned, parent=self)
         if dialog.exec():
             entry = dialog.get_vehicle_entry()
-            self._write_back_kg_factors(entry)
+            self._write_back_kg(dialog.kg_changes())
             data = self.controller.engine.fetch_chunk("transport_data") or {}
             data.setdefault("vehicles", []).append(entry)
             self.controller.engine.stage_update(chunk_name="transport_data", data=data)
@@ -596,7 +593,7 @@ class TransportEmissions(QWidget):
         dialog = TransportDialog(self.controller, assigned, data=entry, parent=self)
         if dialog.exec():
             updated = dialog.get_vehicle_entry()
-            self._write_back_kg_factors(updated)
+            self._write_back_kg(dialog.kg_changes())
             vehicles = [updated if v.get("id") == entry_id else v for v in vehicles]
             data["vehicles"] = vehicles
             self.controller.engine.stage_update(chunk_name="transport_data", data=data)
