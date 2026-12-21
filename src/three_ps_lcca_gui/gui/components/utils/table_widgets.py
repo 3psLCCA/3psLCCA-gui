@@ -35,7 +35,7 @@ from PySide6.QtWidgets import (
     QToolTip,
     QVBoxLayout,
 )
-from PySide6.QtCore import Qt, QObject, QSize, QRect, QEvent
+from PySide6.QtCore import Qt, QObject, QSize, QRect, QEvent, QPoint
 from PySide6.QtGui import QPainter, QColor
 from shiboken6 import isValid
 from three_ps_lcca_gui.gui.assets.themes.table_style import COL_MIN_ROLE
@@ -119,14 +119,15 @@ class WordWrapHeaderView(QHeaderView):
             size.setWidth(max(size.width(), floor))
         return size
 
-    def _one_line_height(self, text="X"):
-        """Height of a one-line section, with the style's own padding."""
+    def _one_line_size(self, text="X") -> QSize:
+        """Size of a one-line section, with the style's own padding."""
         opt = QStyleOptionHeader()
         self.initStyleOption(opt)
         opt.text = text
-        return self.style().sizeFromContents(
-            QStyle.CT_HeaderSection, opt, QSize(), self
-        ).height()
+        return self.style().sizeFromContents(QStyle.CT_HeaderSection, opt, QSize(), self)
+
+    def _one_line_height(self, text="X"):
+        return self._one_line_size(text).height()
 
 
 # ---------------------------------------------------------------------------
@@ -149,6 +150,17 @@ class GroupedHeaderView(WordWrapHeaderView):
         for start, span, label in self._groups:
             for c in range(start, start + span):
                 self._col_group[c] = (start, span, label)
+
+    def sectionSizeFromContents(self, logicalIndex):
+        # a group label never clips: the group's visible columns share its width
+        size = super().sectionSizeFromContents(logicalIndex)
+        group = self._col_group.get(logicalIndex)
+        if group:
+            start, span, label = group
+            shown = sum(not self.isSectionHidden(c) for c in range(start, start + span))
+            if shown:
+                size.setWidth(max(size.width(), -(-self._one_line_size(label).width() // shown)))
+        return size
 
     def _group_tier_height(self):
         return max((self._one_line_height(label) for *_, label in self._groups),
@@ -622,9 +634,19 @@ class TableCard(QFrame):
         btn.setPopupMode(QToolButton.InstantPopup)
         btn.setFixedSize(BTN_SM, BTN_SM)
         btn.setMenu(menu)
+        menu.installEventFilter(self)  # opens right-aligned under the button: eventFilter
         self._head.addWidget(btn)
         self.menu_btn = btn
         return btn
+
+    def eventFilter(self, obj, event):
+        """The ⋮ button sits at the card's right edge, so its menu opens with its
+        right edge under the button's (Qt opens it left-aligned, past the card).
+        Only x moves: Qt's y still flips the menu up near the screen bottom."""
+        if event.type() == QEvent.Show and self.menu_btn and obj is self.menu_btn.menu():
+            btn = self.menu_btn
+            obj.move(btn.mapToGlobal(QPoint(btn.width() - obj.width(), 0)).x(), obj.y())
+        return super().eventFilter(obj, event)
 
     def add_footer(self, text: str = "") -> QPushButton:
         """Add the "+ Add ..." row under the table; returns the button."""

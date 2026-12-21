@@ -614,7 +614,7 @@ def _record_values(record: dict) -> dict:
         # conversion factors, as MaterialDialog.get_values() saves them
         "cf": {raw_unit: {ans[0]: ans[1]}} if ans and ans[1] is not None else None,
         # the End-of-life columns -> nested end_of_life group, rates per the
-        # material unit; None when no rate is > 0 (the dialog leaves it out then)
+        # material unit; None when every rate is 0 or blank (the dialog leaves it out then)
         "end_of_life": {
             "reuse": {"percentage": eol["reuse_pct"], "rate": eol["reuse_rate"], "unit": raw_unit},
             "scrap": {"percentage": eol["scrap_pct"], "rate": eol["scrap_rate"], "unit": raw_unit},
@@ -624,8 +624,9 @@ def _record_values(record: dict) -> dict:
 
 
 def _eol_counts(cells: dict) -> bool:
-    """End-of-life is saved only when a route's rate is > 0 (as in the dialog)."""
-    return any((cells.get(f"{key}_rate") or 0) > 0 for key, _ in EOL_ROUTES)
+    """End-of-life is saved only when a route's rate is not 0 or blank (as in the
+    dialog); a negative rate counts - it only flips credit and cost (EOL_ROUTES)."""
+    return any(cells.get(f"{key}_rate") for key, _ in EOL_ROUTES)
 
 
 
@@ -687,7 +688,7 @@ def _validate_for_engine(
 
     AUTO-EXCLUSIONS (row imports, flag silently set to False):
       4. state.included_in_carbon_emission → False if EF <= 0 or CF <= 0
-    (End-of-life needs none: it is only saved when a rate is > 0)
+    (End-of-life needs none: it is only saved when a rate is not 0 or blank)
     """
     v = values_dict.get("values", {})
     st = values_dict.get("state", {})
@@ -796,7 +797,7 @@ _SHORT_WARNINGS = (
     ("Conversion factor is 0", "Zero conversion"),
     ("Conversion factor is required", "Missing conversion"),
     ("Unit mismatch", "Check conversion"),
-    ("End-of-life shares and rates cannot", "Negative end-of-life"),
+    ("End-of-life shares cannot", "Negative share"),
     ("Reuse and scrap shares add up", "Shares over 100%"),
     ("All end-of-life rates are zero", "No end-of-life"),
     ("Unknown unit", "Unknown unit"),

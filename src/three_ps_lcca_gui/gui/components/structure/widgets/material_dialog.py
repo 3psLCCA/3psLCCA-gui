@@ -51,6 +51,7 @@ from ...utils.common_requested_data import get_currency
 from ..registry.material_catalog import list_databases
 from ..registry.search_engine import MaterialSearchEngine, AdvancedSearchEngine, _component_matches
 
+import math
 import uuid as _uuid_mod
 
 from three_ps_lcca_gui.gui.themes import get_token
@@ -430,18 +431,28 @@ def _validate_item(item: dict) -> bool:
 
 
 def _num(value):
-    """A number from a field's text (or a number); None when blank or not a number."""
+    """A number from a field's text (or a number); None when blank or not a
+    number. "inf" and "nan" are not numbers: they would turn every total built
+    on them into inf or nan."""
     if value is None or str(value).strip() == "":
         return None
     try:
-        return float(value)
+        number = float(value)
     except (TypeError, ValueError):
         return None
+    return number if math.isfinite(number) else None
 
 
 # End-of-life routes of a material after demolition: (key, label).
 # Each route has a share of the quantity (%) and a rate per unit; dumping
 # takes the rest of the quantity, so its share is never saved.
+# A rate may be negative: it only flips the route's sign. Reuse and scrap are a
+# credit at a positive rate and a cost at a negative one (e.g. paying to have
+# scrap taken away); dumping is a cost at a positive rate and a credit at a
+# negative one (e.g. fill that is sold). Shares can't be negative.
+# A rate quoted per another unit is turned into per material unit by
+# multiplying by the conversion factor (unit_resolver.eol_rate), never by
+# dividing, so a factor of 0 gives 0 and never inf.
 EOL_ROUTES = (("reuse", "Reuse"), ("scrap", "Scrap"), ("dumping", "Dumping"))
 # Saved in values["end_of_life"] (kept when End-of-life is excluded):
 #   {route: {"percentage", "rate", "unit"}}; dumping has no "percentage".
@@ -570,25 +581,28 @@ def check_material(
                                  "Conversion factor is 1.0 - is this correct?", None))
 
     if eol_on:
-        rates = {"reuse": _num(reuse_rate), "scrap": _num(scrap_rate), "dumping": _num(dumping_rate)}
-        entered = [_num(reuse_pct), _num(scrap_pct), *rates.values()]
-        shares = eol_shares(reuse_pct, scrap_pct)
-        if any(x is not None and x < 0 for x in entered):
-            problems.append(("error", "Validation Error",
-                             "End-of-life shares and rates cannot be negative.", None))
-        elif shares["dumping"] < 0:
-            problems.append(("error", "Validation Error",
-                             "Reuse and scrap shares add up to more than 100%.", None))
-        elif all((r or 0) <= 0 for r in rates.values()):
-            problems.append(("warning", "End-of-life",
-                             "All end-of-life rates are zero or blank.", "eol"))
-        else:
-            for key, label in EOL_ROUTES:
-                if shares[key] > 0 and (rates[key] or 0) <= 0:
-                    problems.append(("warning", "End-of-life",
-                                     f"{label} share is {shares[key]:g}% but its rate is zero or blank - "
-                                     f"{label.lower()} adds nothing.", None))
+        problems += eol_problems(reuse_pct, reuse_rate, scrap_pct, scrap_rate, dumping_rate)
     return problems
+
+
+def eol_problems(reuse_pct, reuse_rate, scrap_pct, scrap_rate, dumping_rate) -> list:
+    """End-of-life's rules, as check_material problems, on the rates as typed
+    (per each route's own unit): only whether a rate is 0 or blank matters.
+    A negative rate is allowed - it turns a credit into a cost or back (see
+    EOL_ROUTES). Also used by the End-of-life page to sort materials."""
+    rates = {"reuse": _num(reuse_rate), "scrap": _num(scrap_rate), "dumping": _num(dumping_rate)}
+    shares = eol_shares(reuse_pct, scrap_pct)
+    if any(x is not None and x < 0 for x in (_num(reuse_pct), _num(scrap_pct))):
+        return [("error", "Validation Error", "End-of-life shares cannot be negative.", None)]
+    if shares["dumping"] < 0:
+        return [("error", "Validation Error",
+                 "Reuse and scrap shares add up to more than 100%.", None)]
+    if all(not r for r in rates.values()):  # each 0 or blank
+        return [("warning", "End-of-life", "All end-of-life rates are zero or blank.", "eol")]
+    return [("warning", "End-of-life",
+             f"{label} share is {shares[key]:g}% but its rate is zero or blank - "
+             f"{label.lower()} adds nothing.", None)
+            for key, label in EOL_ROUTES if shares[key] > 0 and not rates[key]]
 
 
 def build_excel_snapshot(values_dict: dict) -> dict:
@@ -877,6 +891,10 @@ class MaterialDialog(QDialog):
         dbl.setBottom(0.0)
         dbl.setNotation(QDoubleValidator.StandardNotation)
         dbl.setDecimals(DECIMAL_PLACES_CUSTOM)
+        # End-of-life rates may be negative (see EOL_ROUTES): no bottom
+        eol_rate_v = QDoubleValidator()
+        eol_rate_v.setNotation(QDoubleValidator.StandardNotation)
+        eol_rate_v.setDecimals(DECIMAL_PLACES_CUSTOM)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -1209,13 +1227,13 @@ class MaterialDialog(QDialog):
         routes = {key: e.get(key) or {} for key, _ in EOL_ROUTES}
         reuse, scrap, dumping = routes["reuse"], routes["scrap"], routes["dumping"]
         self.reuse_pct_in = _eol_input(reuse.get("percentage"), "e.g. 20", _share_validator())
-        self.reuse_rate_in = _eol_input(reuse.get("rate"), "e.g. 2000", dbl)
+        self.reuse_rate_in = _eol_input(reuse.get("rate"), "e.g. 2000", eol_rate_v)
         self.scrap_pct_in = _eol_input(scrap.get("percentage"), "e.g. 70", _share_validator())
-        self.scrap_rate_in = _eol_input(scrap.get("rate"), "e.g. 50", dbl)
+        self.scrap_rate_in = _eol_input(scrap.get("rate"), "e.g. 50", eol_rate_v)
         self.dumping_pct_in = _eol_input(None, "", None)
         self.dumping_pct_in.setEnabled(False)
         self.dumping_pct_in.setToolTip("100 - reuse - scrap")
-        self.dumping_rate_in = _eol_input(dumping.get("rate"), "e.g. 300", dbl)
+        self.dumping_rate_in = _eol_input(dumping.get("rate"), "e.g. 300", eol_rate_v)
 
         self._eol_rate_lbls = []  # (label widget, route label): text set with the currency and unit
         self._eol_unit_cbs = []   # per unit, per route: the unit its rate is quoted per
@@ -1728,7 +1746,7 @@ class MaterialDialog(QDialog):
                     # the file's rates are per the material unit
                     for cb in self._eol_unit_cbs:
                         _select_unit(cb, unit)
-                    self.eol_chk.setChecked(any((_num(item.get(f"{k}_rate")) or 0) > 0
+                    self.eol_chk.setChecked(any(_num(item.get(f"{k}_rate"))  # not 0 or blank
                                                 for k, _ in EOL_ROUTES))
                 self._update_cf()
 
@@ -2189,8 +2207,8 @@ class MaterialDialog(QDialog):
         for who, unit in self._cf_needs():
             if who == "Carbon" or cf_for_unit(mat, unit, self._cf_values()) is not None:
                 continue
-            if share_of[who] <= 0 or (_num(rates[who].text()) or 0) <= 0:
-                continue  # a route with no share or rate adds nothing anyway
+            if share_of[who] <= 0 or not _num(rates[who].text()):
+                continue  # a route with no share, or a 0 or blank rate, adds nothing anyway
             problems.append((
                 "warning", "Conversion Factor",
                 f"{who} rate is per {_unit_sym(unit)} but its Conversion Factor "

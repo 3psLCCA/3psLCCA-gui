@@ -286,6 +286,15 @@ QAbstractItemView::indicator:checked {
     background-color: $primary;   /* keeps the unticked border */
 }
 
+/* partly ticked (e.g. "Select all" over a mixed list): accent border, no fill */
+QCheckBox::indicator:indeterminate,
+QGroupBox::indicator:indeterminate,
+QAbstractItemView::indicator:indeterminate {
+    width: 14px;   /* same outer size as the 16px + 1px border box */
+    height: 14px;
+    border: 2px solid $primary;
+}
+
 QCheckBox::indicator:checked:hover,
 QGroupBox::indicator:checked:hover,
 QAbstractItemView::indicator:checked:hover {
@@ -824,6 +833,7 @@ QMenu#cardMenu { padding: $sp1; }
 QMenu#cardMenu::item { padding: $sp2 $sp4 $sp2 $sp2; }
 QMenu#cardMenu::icon { padding-left: $sp3; }
 QMenu#cardMenu::separator { margin: $sp1 $sp2; }
+QMenu#cardMenu QCheckBox { padding: $sp2 $sp4 $sp2 $sp2; }
 
 /* right-click Save table menu on output tables and charts */
 QMenu#tableExportMenu {

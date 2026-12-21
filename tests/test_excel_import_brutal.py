@@ -704,10 +704,24 @@ class TestValidation:
         ({"carbon_emission": "12"}, "Please select a unit for the emission factor denominator."),
         ({"reuse_pct": "60", "scrap_pct": "50", "scrap_rate": "5"},
          "Reuse and scrap shares add up to more than 100%."),
-        ({"scrap_rate": "-1"}, "End-of-life shares and rates cannot be negative."),
+        ({"scrap_pct": "-1", "scrap_rate": "5"}, "End-of-life shares cannot be negative."),
     ])
     def test_add_material_refusals_are_errors(self, fields, message):
         assert message in self._one(**fields)["_errors"]
+
+    # a negative End-of-life rate only turns a credit into a cost (or back)
+    @pytest.mark.parametrize("field", ["reuse_rate", "scrap_rate", "dumping_rate"])
+    def test_negative_eol_rate_is_allowed(self, field):
+        assert self._one(**{"reuse_pct": "20", "scrap_pct": "30", field: "-5"})["_errors"] == []
+
+    def test_negative_only_eol_rates_are_saved(self):
+        """All three rates negative: End-of-life is still imported, not dropped."""
+        m = ei.record_to_material_dict({
+            "name": "Fill", "quantity": "10", "unit": "m3", "rate": "100", "component": "Exc",
+            "reuse_pct": "20", "reuse_rate": "-5", "scrap_pct": "30", "scrap_rate": "-5",
+            "dumping_rate": "-5", "_chunk_key": "str_foundation"})
+        eol = m["values"]["end_of_life"]
+        assert eol and {eol[k]["rate"] for k in ("reuse", "scrap", "dumping")} == {-5.0}
 
     @pytest.mark.parametrize("fields, start", [
         ({"rate": "0"}, "Rate (unit cost) is 0"),

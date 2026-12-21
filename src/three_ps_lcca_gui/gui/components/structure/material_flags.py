@@ -141,9 +141,9 @@ def _differs(values: dict, original: dict, kind: str) -> bool:
                         carbon_emission_src=None)
         if no_saved_carbon:
             original["conversion_factor"] = None
-    if kind == "excel" and not any((_number(original.get(f"{k}_rate")) or 0) > 0
+    if kind == "excel" and not any(_number(original.get(f"{k}_rate"))
                                    for k in ("reuse", "scrap", "dumping")):
-        # likewise End-of-life is saved only when a rate is > 0
+        # likewise End-of-life is saved only when a rate is not 0 or blank (may be negative)
         original = dict(original, reuse_pct=None, reuse_rate=None, scrap_pct=None,
                         scrap_rate=None, dumping_rate=None)
 
