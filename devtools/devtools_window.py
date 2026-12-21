@@ -14,7 +14,6 @@ Workflow:
   4. Share - create a binary .3ps (with or without blobs)
 """
 
-import difflib
 import hashlib
 import json
 import shutil
@@ -57,6 +56,80 @@ ICON_MODIFIED = "●"
 ICON_CHANGED  = "Δ"   # changed on disk since the previous refresh
 CHANGED_BG    = "#2a3550"
 
+# Key diff: background per tag
+DIFF_BG = {"add": "#1f3a2a", "mod": "#3d3a1c", "del": "#3a1f2a"}
+_MISSING = object()      # key absent on one side
+_UNREADABLE = object()   # previous version could not be decoded
+
+
+def _lines(prefix: str, value, ind: int, comma: bool) -> list[str]:
+    """`value` as pretty JSON lines, indented and prefixed."""
+    pad = " " * ind
+    lines = json.dumps(value, indent=4, ensure_ascii=False).splitlines()
+    lines = [pad + (prefix if i == 0 else "") + line for i, line in enumerate(lines)]
+    if comma:
+        lines[-1] += ","
+    return lines
+
+
+def _side(out: list, left: list[str], right: list[str], tag):
+    """Append rows pairing old lines with new ones; the shorter side gets blanks."""
+    for i in range(max(len(left), len(right))):
+        out.append((left[i] if i < len(left) else "",
+                    right[i] if i < len(right) else "", tag))
+
+
+def _pair_items(old: list, new: list) -> list[tuple]:
+    """Pair list items by "id" when every item has one, else by position."""
+    if all(isinstance(x, dict) and "id" in x for x in old + new):
+        by_id = {x["id"]: x for x in old}
+        new_ids = {x["id"] for x in new}
+        return ([(by_id.get(x["id"], _MISSING), x) for x in new]
+                + [(x, _MISSING) for x in old if x["id"] not in new_ids])
+    n = max(len(old), len(new))
+    return [(old[i] if i < len(old) else _MISSING,
+             new[i] if i < len(new) else _MISSING) for i in range(n)]
+
+
+def json_key_diff(old, new, prefix: str = "", ind: int = 0, comma: bool = False,
+                  out: list | None = None) -> list:
+    """`old` and `new` JSON side by side, compared key by key, as
+    (old line, new line, tag) rows. tag: "add" | "mod" | "del" | None.
+    Deleted keys are shown where they were (after the kept keys of their
+    object); a modified value shows in full on both sides."""
+    out = [] if out is None else out
+    pad = " " * ind
+    end = "," if comma else ""
+    if old == new:
+        lines = _lines(prefix, new, ind, comma)
+        _side(out, lines, lines, None)
+    elif isinstance(old, dict) and isinstance(new, dict):
+        entries = ([(k, old.get(k, _MISSING), v) for k, v in new.items()]
+                   + [(k, v, _MISSING) for k, v in old.items() if k not in new])
+        out.append((pad + prefix + "{", pad + prefix + "{", None))
+        for i, (k, o, n) in enumerate(entries):
+            kp = json.dumps(k, ensure_ascii=False) + ": "
+            _diff_entry(out, kp, o, n, ind + 4, i < len(entries) - 1)
+        out.append((pad + "}" + end, pad + "}" + end, None))
+    elif isinstance(old, list) and isinstance(new, list):
+        pairs = _pair_items(old, new)
+        out.append((pad + prefix + "[", pad + prefix + "[", None))
+        for i, (o, n) in enumerate(pairs):
+            _diff_entry(out, "", o, n, ind + 4, i < len(pairs) - 1)
+        out.append((pad + "]" + end, pad + "]" + end, None))
+    else:
+        _side(out, _lines(prefix, old, ind, comma), _lines(prefix, new, ind, comma), "mod")
+    return out
+
+
+def _diff_entry(out, prefix, o, n, ind, comma):
+    if o is _MISSING:
+        _side(out, [], _lines(prefix, n, ind, comma), "add")
+    elif n is _MISSING:
+        _side(out, _lines(prefix, o, ind, comma), [], "del")
+    else:
+        json_key_diff(o, n, prefix, ind, comma, out)
+
 class DevToolsWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -87,9 +160,9 @@ class DevToolsWindow(QMainWindow):
 
         # file → (mtime_ns, size) at the last load; auto refresh skips if equal
         self._sig: dict[str, tuple[int, int]] = {}
-        # (kind, name) changed by the last refresh, and its text before it
+        # (kind, name) changed by the last refresh; per item, its data before its last change
         self._changed: set[tuple[str, str]] = set()
-        self._prev_text: dict[tuple[str, str], str] = {}
+        self._prev_data: dict[tuple[str, str], object] = {}
         self._showing_diff: bool = False
 
         self._build_ui()
@@ -216,23 +289,34 @@ class DevToolsWindow(QMainWindow):
         self.btn_revert = self._small_btn("Revert", self._revert_chunk)
         self.btn_save   = self._small_btn("Save",   self._save_chunk)
         self.btn_diff   = self._small_btn("Diff",   self._toggle_diff)
-        self.btn_diff.setToolTip("What changed on disk at the last refresh")
+        self.btn_diff.setToolTip("What changed in this item at its last change on disk")
         for b in (self.btn_diff, self.btn_edit, self.btn_revert, self.btn_save):
             b.setEnabled(False)
             hdr_layout.addWidget(b)
 
         layout.addWidget(hdr)
 
-        # JSON viewer / editor
-        self.viewer = QPlainTextEdit()
-        self.viewer.setReadOnly(True)
+        # JSON viewer / editor; in Diff the previous version shows on its left
         vf = QFont("Consolas", 10)
         vf.setStyleHint(QFont.Monospace)
-        self.viewer.setFont(vf)
-        self.viewer.setStyleSheet(
-            "QPlainTextEdit { background:#1a1a2e; color:#cdd6f4; border:none; }"
-        )
-        layout.addWidget(self.viewer)
+        self.viewer_old = QPlainTextEdit()
+        self.viewer = QPlainTextEdit()
+        for v in (self.viewer_old, self.viewer):
+            v.setReadOnly(True)
+            v.setFont(vf)
+            v.setStyleSheet(
+                "QPlainTextEdit { background:#1a1a2e; color:#cdd6f4; border:none; }"
+            )
+        self.viewer_old.setLineWrapMode(QPlainTextEdit.NoWrap)
+        self.viewer_old.hide()
+        # the two panes scroll together, row for row
+        for a, b in ((self.viewer_old, self.viewer), (self.viewer, self.viewer_old)):
+            a.verticalScrollBar().valueChanged.connect(b.verticalScrollBar().setValue)
+            a.horizontalScrollBar().valueChanged.connect(b.horizontalScrollBar().setValue)
+        panes = QSplitter(Qt.Horizontal)
+        panes.addWidget(self.viewer_old)
+        panes.addWidget(self.viewer)
+        layout.addWidget(panes)
         return panel
 
     def _build_bottom_bar(self) -> QWidget:
@@ -389,21 +473,23 @@ class DevToolsWindow(QMainWindow):
         old_meta = dict(self._meta_raw)
         old_blobs = {n: self._file_sig(p) for n, p in self._blob_paths.items()}
         old_status = dict(self._chunk_status)
+        old_prev = dict(self._prev_data)
+        was_diff = self._showing_diff
 
         self._load_from_dir(self._source_dir, label=self._source_label)
 
         changed: set[tuple[str, str]] = set()
-        prev: dict[tuple[str, str], str] = {}
+        prev: dict[tuple[str, str], object] = {}
         for n, raw in self._chunk_raw.items():
             if old_chunks.get(n) == raw:
                 self._chunk_status[n] = old_status.get(n, "unknown")
             else:
                 changed.add(("chunk", n))
-                prev[("chunk", n)] = self._chunk_text(old_chunks[n]) if n in old_chunks else ""
+                prev[("chunk", n)] = self._chunk_data(old_chunks[n]) if n in old_chunks else {}
         for n, text in self._meta_raw.items():
             if old_meta.get(n) != text:
                 changed.add(("meta", n))
-                prev[("meta", n)] = self._meta_text(old_meta.get(n, ""))
+                prev[("meta", n)] = self._meta_data(old_meta[n]) if n in old_meta else {}
         for n, p in self._blob_paths.items():
             if old_blobs.get(n) != self._file_sig(p):
                 changed.add(("blob", n))
@@ -411,9 +497,17 @@ class DevToolsWindow(QMainWindow):
                    + len(old_meta.keys() - self._meta_raw.keys())
                    + len(old_blobs.keys() - self._blob_paths.keys()))
 
-        self._changed, self._prev_text = changed, prev
+        # Each item keeps its data from before its own last change
+        live = ({("chunk", n) for n in self._chunk_raw}
+                | {("meta", n) for n in self._meta_raw})
+        self._prev_data = {k: v for k, v in {**old_prev, **prev}.items() if k in live}
+        self._changed = changed
         self._refresh_lists()
         self._reselect(kind, name, scroll)
+        if was_diff and (kind, name) in self._prev_data:
+            self._toggle_diff()   # stays in Diff; jumps to the new change
+            if (kind, name) not in changed:
+                self.viewer.verticalScrollBar().setValue(scroll)
         if changed or removed:
             names = ", ".join(sorted(n for _, n in changed))
             self._set_status(
@@ -443,18 +537,18 @@ class DevToolsWindow(QMainWindow):
         return sig
 
     @staticmethod
-    def _chunk_text(raw: bytes) -> str:
+    def _chunk_data(raw: bytes):
         try:
-            return json.dumps(decode_bytes(raw), indent=4, ensure_ascii=False)
-        except Exception as e:
-            return f"// Cannot decode this chunk:\n// {e}"
+            return decode_bytes(raw)
+        except Exception:
+            return _UNREADABLE
 
     @staticmethod
-    def _meta_text(raw: str) -> str:
+    def _meta_data(raw: str):
         try:
-            return json.dumps(json.loads(raw), indent=4, ensure_ascii=False)
+            return json.loads(raw)
         except Exception:
-            return raw
+            return _UNREADABLE
 
     def _reselect(self, kind: str, name: str, scroll: int):
         for lst in (self.chunk_list, self.meta_list, self.blob_list):
@@ -494,7 +588,7 @@ class DevToolsWindow(QMainWindow):
         self._source_label = label
         self._editing = False
         self._changed.clear()
-        self._prev_text.clear()
+        self._prev_data.clear()
         self._sig = self._scan_sig(directory)
 
         # Load chunks
@@ -629,9 +723,11 @@ class DevToolsWindow(QMainWindow):
     def _show_active(self):
         kind, name = self._active_kind, self._active_name
         self._showing_diff = False
+        self.viewer_old.hide()
+        self.viewer.setLineWrapMode(QPlainTextEdit.WidgetWidth)
         self.viewer.setExtraSelections([])
         self.btn_diff.setText("Diff")
-        self.btn_diff.setEnabled((kind, name) in self._prev_text)
+        self.btn_diff.setEnabled((kind, name) in self._prev_data)
 
         if kind == "chunk":
             self._show_chunk(name)
@@ -706,6 +802,8 @@ class DevToolsWindow(QMainWindow):
         self.viewer.clear()
         self.viewer.setReadOnly(True)
         self.viewer.setExtraSelections([])
+        self.viewer.setLineWrapMode(QPlainTextEdit.WidgetWidth)
+        self.viewer_old.hide()
         self._showing_diff = False
         self.btn_diff.setText("Diff")
         for b in (self.btn_diff, self.btn_edit, self.btn_revert, self.btn_save):
@@ -719,35 +817,47 @@ class DevToolsWindow(QMainWindow):
             self._show_active()
             return
         key = (self._active_kind, self._active_name)
-        if key not in self._prev_text:
+        if key not in self._prev_data:
             return
-        new = (self._chunk_text(self._chunk_raw[key[1]]) if key[0] == "chunk"
-               else self._meta_text(self._meta_raw[key[1]]))
-        lines = list(difflib.unified_diff(
-            self._prev_text[key].splitlines(), new.splitlines(),
-            "before refresh", "after refresh", lineterm="", n=3,
-        ))
-        self.viewer.setPlainText("\n".join(lines) or "// No text difference")
+        old = self._prev_data[key]
+        new = (self._chunk_data(self._chunk_raw[key[1]]) if key[0] == "chunk"
+               else self._meta_data(self._meta_raw[key[1]]))
+        if old is _UNREADABLE or new is _UNREADABLE:
+            self.viewer.setPlainText("// Cannot compare: one version does not decode.")
+            rows = []
+        else:
+            rows = json_key_diff(old, new)
+            self.viewer_old.setPlainText("\n".join(r[0] for r in rows))
+            self.viewer.setPlainText("\n".join(r[1] for r in rows))
+            self.viewer.setLineWrapMode(QPlainTextEdit.NoWrap)  # rows must line up
+            self.viewer_old.show()
 
-        colors = {"+": "#1f3a2a", "-": "#3a1f2a", "@": "#2a2a45"}
-        selections = []
-        for i, line in enumerate(lines):
-            color = colors.get(line[:1])
-            if not color or line.startswith(("+++", "---")):
-                continue
-            fmt = QTextCharFormat()
-            fmt.setBackground(QColor(color))
-            fmt.setProperty(QTextFormat.FullWidthSelection, True)
-            sel = QTextEdit.ExtraSelection()
-            sel.format = fmt
-            sel.cursor = QTextCursor(self.viewer.document().findBlockByNumber(i))
-            selections.append(sel)
-        self.viewer.setExtraSelections(selections)
+        tags = [r[2] for r in rows]
+        for v in (self.viewer_old, self.viewer):
+            selections = []
+            for i, tag in enumerate(tags):
+                if not tag:
+                    continue
+                fmt = QTextCharFormat()
+                fmt.setBackground(QColor(DIFF_BG[tag]))
+                fmt.setProperty(QTextFormat.FullWidthSelection, True)
+                sel = QTextEdit.ExtraSelection()
+                sel.format = fmt
+                sel.cursor = QTextCursor(v.document().findBlockByNumber(i))
+                selections.append(sel)
+            v.setExtraSelections(selections)
+        first = next((i for i, tag in enumerate(tags) if tag), 0)
+        self.viewer.setTextCursor(QTextCursor(self.viewer.document().findBlockByNumber(first)))
+        self.viewer.centerCursor()
 
+        counts = {t: tags.count(t) for t in DIFF_BG}
         self._showing_diff = True
         self.btn_diff.setText("JSON")
         self.btn_edit.setEnabled(False)
-        self.viewer_title.setText(f"{key[1]}  [{ICON_CHANGED} diff since previous refresh]")
+        self.viewer_title.setText(
+            f"{key[1]}  [{ICON_CHANGED} last change: left before, right now — rows: "
+            f"{counts['add']} added, {counts['mod']} modified, {counts['del']} deleted]"
+        )
 
     # ── Edit / Save / Revert ───────────────────────────────────────────────────
 
