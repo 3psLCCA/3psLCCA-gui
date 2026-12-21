@@ -11,7 +11,7 @@ Public API:
     get_unit_info(code, custom_units=None)         -> (to_si, dimension)
     suggest_cf(mat_code, denom_code, ...)          -> float | None
     kinds_to_ask / cf_for_unit / answer_for_cf     -> one cf answer per kind
-    cf_answers(values)                             -> a material's saved answers
+    cf_answers(values) / carbon_cf(values)         -> a material's saved answers / carbon's cf
     analyze_conversion_sympy(mat, denom, cf, ...)  -> dict  (main entry point)
 """
 
@@ -300,6 +300,15 @@ def answer_for_cf(mat_unit: str, unit: str, cf) -> tuple[str, float | None] | No
 def cf_answers(values: dict) -> dict:
     """The material's saved answers for its current unit; {} when none or stale."""
     return (values.get("cf") or {}).get(values.get("unit")) or {}
+
+
+def carbon_cf(values: dict) -> float | None:
+    """Carbon's cf: how many of its unit are in 1 material unit, from the
+    saved answers. None when either unit is missing or the factor isn't
+    given - never a silent 1."""
+    unit = values.get("unit") or ""
+    den = (values.get("carbon_emissions") or {}).get("unit") or ""
+    return cf_for_unit(unit, den, cf_answers(values)) if unit and den else None
 
 
 

@@ -37,7 +37,7 @@ No Qt: safe to call from the report builders.
 
 import math
 
-from ..utils.unit_resolver import _UNIT_ALIASES, get_known_units, suggest_cf
+from ..utils.unit_resolver import _UNIT_ALIASES, get_known_units, suggest_cf, carbon_cf
 
 FLAGS = (
     "db", "db_modified",
@@ -159,7 +159,7 @@ def _differs(values: dict, original: dict, kind: str) -> bool:
     if denom != o_denom:
         return True
 
-    cf, o_cf = _number(_value(values, "carbon_emissions.cf")), _number(original.get("conversion_factor"))
+    cf, o_cf = carbon_cf(values), _number(original.get("conversion_factor"))
     if kind == "db" and o_cf == 0:
         o_cf = None                       # the dialog leaves a 0 CF blank
     if o_cf is None:

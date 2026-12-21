@@ -15,6 +15,7 @@ from typing import Optional
 # never next to this file: the install folder is read-only for an
 # all-users install.
 from three_ps_lcca_gui.core import start_manager as _sm
+from ...utils.unit_resolver import carbon_cf
 
 CUSTOM_PREFIX = "custom::"
 
@@ -155,7 +156,7 @@ class CustomMaterialDB:
         carbon_em = c.get("value")
         carbon_em_str = str(carbon_em) if carbon_em else None
 
-        cf = c.get("cf")
+        cf = carbon_cf(v)
         cf_str = str(cf) if cf else None
 
         scrap = v.get("scrap_rate", None)

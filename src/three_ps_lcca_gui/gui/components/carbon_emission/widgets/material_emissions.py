@@ -20,7 +20,7 @@ import datetime
 import json
 import time
 
-from ...utils.unit_resolver import analyze_conversion_sympy
+from ...utils.unit_resolver import analyze_conversion_sympy, carbon_cf
 from ...utils.definitions import UNIT_DISPLAY
 from ...utils.display_format import fmt, fmt_comma
 from ...utils.icons import make_icon
@@ -94,7 +94,7 @@ _NA = {None, ""}
 
 
 def _carbon(v: dict) -> dict:
-    """The item's nested carbon_emissions group {value, unit, cf, src}; {} when off."""
+    """The item's nested carbon_emissions group {value, unit, src}; {} when off."""
     return v.get("carbon_emissions") or {}
 
 
@@ -104,29 +104,17 @@ def _carbon_label(v: dict) -> str:
     return _fmt_carbon_unit(f"kgCO₂e/{unit}") if unit else ""
 
 
-def _cf_value(v: dict) -> float:
-    """Return the conversion factor, defaulting to 1.0 when not explicitly set."""
-    raw = _carbon(v).get("cf")
-    if raw in _NA:
-        return 1.0
-    try:
-        val = float(raw)
-        return val if val > 0 else 1.0
-    except (TypeError, ValueError):
-        return 1.0
+def _cf_missing(v: dict) -> bool:
+    """Both units are set but the factor between them isn't given."""
+    return bool(v.get("unit") and _carbon(v).get("unit")) and carbon_cf(v) is None
 
 
 def is_carbon_valid(item) -> bool:
-    """Valid when the carbon_emissions value is non-zero and its cf (if set) is positive."""
+    """Valid when the carbon_emissions value is non-zero and its cf is known
+    (a missing carbon unit is left to the unit check: Suspicious Data)."""
     v = item.get("values", {})
-    # Explicitly stored CF of 0 or negative is invalid (not just suspicious)
-    cf_raw = _carbon(v).get("cf")
-    if cf_raw not in _NA:
-        try:
-            if float(cf_raw) <= 0:
-                return False
-        except (TypeError, ValueError):
-            pass  # unparseable CF treated as not_available → default 1.0
+    if _cf_missing(v):
+        return False
     try:
         emission_raw = _carbon(v).get("value")
         if emission_raw in _NA:
@@ -163,16 +151,15 @@ def _excluded(names: list) -> str:
 
 def _issues(result: dict) -> dict:
     """Material names grouped by what is wrong with them, from _compute()."""
-    iss = {k: [] for k in ("ef_missing", "cf_bad", "no_unit", "mismatch", "manual",
+    iss = {k: [] for k in ("ef_missing", "cf_missing", "no_unit", "mismatch", "manual",
                            "zero", "neg_ef", "neg_qty")}
     # Excluded items, by what actually keeps them out
     for _cat, _ci, _cn, _idx, item, reason, _an in result["excluded_items"]:
         v = item.get("values", {})
         name = _item_name(v)
         if reason == REASON_INCOMPLETE:
-            cf = _num(_carbon(v).get("cf"))
-            if cf is not None and cf <= 0:
-                iss["cf_bad"].append(name)
+            if _cf_missing(v):
+                iss["cf_missing"].append(name)
             if not _num(_carbon(v).get("value")):
                 iss["ef_missing"].append(name)
         elif reason == REASON_SUSPICIOUS:
@@ -199,12 +186,12 @@ def _issues(result: dict) -> dict:
 
 
 def calc_carbon(item: dict) -> float:
-    """Carbon = quantity × carbon_emissions.cf × carbon_emissions.value"""
+    """Carbon = quantity × carbon's cf × carbon_emissions.value"""
     v = item.get("values", {})
     try:
         return (
             float(v.get("quantity") or 0)
-            * _cf_value(v)
+            * (carbon_cf(v) or 0)
             * float(_carbon(v).get("value") or 0)
         )
     except (TypeError, ValueError):
@@ -486,13 +473,13 @@ class MaterialEmissions(QWidget):
 
                     # Unit resolver analysis (cached - same inputs always yield same result)
                     analysis = _cached_analysis(
-                        v.get("unit", ""), carbon_denom, _cf_value(v)
+                        v.get("unit", ""), carbon_denom, carbon_cf(v)
                     )
 
                     valid = is_carbon_valid(item)
                     is_included_flag = state.get("included_in_carbon_emission") is True
                     is_confirmed = state.get("carbon_conversion_confirmed", False)
-                    suspicious = analysis["is_suspicious"] and not is_confirmed
+                    suspicious = valid and analysis["is_suspicious"] and not is_confirmed
 
                     if suspicious and is_included_flag:
                         state["included_in_carbon_emission"] = False
@@ -543,7 +530,7 @@ class MaterialEmissions(QWidget):
             t.setItem(row, 1, QTableWidgetItem(v.get("material_name", "")))
             t.setItem(row, 2, _ri(fmt(v.get("quantity", 0))))
             t.setItem(row, 3, QTableWidgetItem(_fmt_unit(v.get("unit", ""))))
-            _cf_raw = _carbon(v).get("cf")
+            _cf_raw = carbon_cf(v)
             t.setItem(row, 4, _ri(fmt(_cf_raw) if _cf_raw not in _NA else "-"))
             t.setItem(row, 5, _ri(fmt(_carbon(v).get("value"))))
             t.setItem(
@@ -589,7 +576,7 @@ class MaterialEmissions(QWidget):
             t.setItem(row, 1, QTableWidgetItem(v.get("material_name", "")))
             t.setItem(row, 2, _ri(fmt(v.get("quantity", 0))))
             t.setItem(row, 3, QTableWidgetItem(_fmt_unit(v.get("unit", ""))))
-            _cf_raw = _carbon(v).get("cf")
+            _cf_raw = carbon_cf(v)
             t.setItem(row, 4, _ri(fmt(_cf_raw) if _cf_raw not in _NA else "-"))
             t.setItem(row, 5, _ri(fmt(_carbon(v).get("value"))))
             t.setItem(
@@ -669,8 +656,8 @@ class MaterialEmissions(QWidget):
 
         v = item_data.get("values", {})
         carbon_denom = _carbon(v).get("unit") or ""
-        analysis = _cached_analysis(v.get("unit", ""), carbon_denom, _cf_value(v))
-        _cf_raw = _carbon(v).get("cf")
+        analysis = _cached_analysis(v.get("unit", ""), carbon_denom, carbon_cf(v))
+        _cf_raw = carbon_cf(v)
 
         if include:
             # Block re-inclusion of a suspicious unconfirmed item
@@ -839,12 +826,12 @@ class MaterialEmissions(QWidget):
                     state = item.get("state", {})
                     carbon_denom = _carbon(v).get("unit") or ""
                     analysis = _cached_analysis(
-                        v.get("unit", ""), carbon_denom, _cf_value(v)
+                        v.get("unit", ""), carbon_denom, carbon_cf(v)
                     )
                     valid = is_carbon_valid(item)
                     is_included_flag = state.get("included_in_carbon_emission") is True
                     is_confirmed = state.get("carbon_conversion_confirmed", False)
-                    suspicious = analysis["is_suspicious"] and not is_confirmed
+                    suspicious = valid and analysis["is_suspicious"] and not is_confirmed
 
                     if suspicious and is_included_flag:
                         state["included_in_carbon_emission"] = False
@@ -893,7 +880,7 @@ class MaterialEmissions(QWidget):
             return {"errors": [], "warnings": warnings}
 
         iss = _issues(result)
-        ef_missing, cf_bad, no_unit, mismatch = iss["ef_missing"], iss["cf_bad"], iss["no_unit"], iss["mismatch"]
+        ef_missing, cf_missing, no_unit, mismatch = iss["ef_missing"], iss["cf_missing"], iss["no_unit"], iss["mismatch"]
         zero, neg_ef, neg_qty = iss["zero"], iss["neg_ef"], iss["neg_qty"]
 
         if iss["all_manual"]:
@@ -907,10 +894,10 @@ class MaterialEmissions(QWidget):
                 f"Emission factor is missing or 0 for {_names(ef_missing)} - "
                 f"{_excluded(ef_missing)}; set it with the Edit button"
             )
-        if cf_bad:
+        if cf_missing:
             warnings.append(
-                f"Conversion factor is 0 or negative for {_names(cf_bad)} - "
-                f"{_excluded(cf_bad)}; set it with the Edit button"
+                f"Conversion factor is missing for {_names(cf_missing)} - "
+                f"{_excluded(cf_missing)}; set it with the Edit button"
             )
         if no_unit:
             warnings.append(

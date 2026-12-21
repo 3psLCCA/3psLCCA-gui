@@ -25,6 +25,7 @@ import datetime as _dt
 import pandas as pd
 
 from ..utils.display_format import to_number
+from ..utils.unit_resolver import carbon_cf
 
 CHUNKS = [
     ("CAT#Foundation",      "str_foundation"),
@@ -124,7 +125,7 @@ def _chunk_to_rows(engine, chunk_key: str) -> list[dict]:
                 "CID#Rate_Src":               v.get("rate_source", ""),
                 "CID#Carbon_Emission_Factor": _blank_if_zero(c.get("value")),
                 "CID#Carbon_Emission_units":  c.get("unit") or "",
-                "CID#Conversion_Factor":      _blank_if_zero(c.get("cf")),
+                "CID#Conversion_Factor":      _blank_if_zero(carbon_cf(v)),
                 "CID#Carbon_Emission_Src":    c.get("src") or "",
                 "CID#Scrap_Rate":             _blank_if_zero(v.get("scrap_rate")),
                 "CID#Recovery_Pct":           _blank_if_zero(v.get("post_demolition_recovery_percentage")),
