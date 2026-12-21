@@ -532,13 +532,20 @@ class StructureManagerWidget(QWidget):
                     new_state = new_data.get("state", {})
 
                     new_db_original = new_meta.get("db_original")
+                    old_carbon_flag = item_to_edit["state"].get("included_in_carbon_emission")
+                    had_carbon = bool(item_to_edit["values"].get("carbon_emissions"))
                     item_to_edit["values"] = new_values
                     now = datetime.datetime.now().isoformat()
                     item_to_edit["meta"]["modified_on"] = now
                     item_to_edit["meta"]["source"] = new_meta.get("source", item_to_edit["meta"].get("source", "manual"))
                     if new_db_original is not None:
                         item_to_edit["meta"]["db_original"] = new_db_original
-                    item_to_edit["state"]["included_in_carbon_emission"] = new_state.get("included_in_carbon_emission", True)
+                    new_carbon_flag = new_state.get("included_in_carbon_emission", True)
+                    # excluded on the Emissions page: stays excluded while it keeps its carbon data
+                    item_to_edit["state"]["included_in_carbon_emission"] = (
+                        False if new_carbon_flag and had_carbon and old_carbon_flag is False
+                        else new_carbon_flag
+                    )
                     item_to_edit["state"]["included_in_end_of_life"] = new_state.get("included_in_end_of_life", False)
                     item_to_edit["state"]["allow_edit_checked"] = new_state.get("allow_edit_checked", False)
 

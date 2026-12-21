@@ -715,7 +715,7 @@ class MaterialEmissions(QWidget):
             # Write reason when moving to excluded
             live_data = self.controller.engine.fetch_chunk(chunk_id) or {}
             if comp_name in live_data and idx < len(live_data[comp_name]):
-                live_data[comp_name][idx]["values"].setdefault("exclusion_reason", {})["carbon"] = "User Excluded"
+                live_data[comp_name][idx]["values"].setdefault("exclusion_reason", {})["carbon"] = REASON_EXCLUDED
                 self.controller.engine.stage_update(chunk_name=chunk_id, data=live_data)
 
             t = self.excluded_table
@@ -728,7 +728,7 @@ class MaterialEmissions(QWidget):
             t.setItem(row, 4, _ri(fmt(_cf_raw) if _cf_raw not in _NA else "-"))
             t.setItem(row, 5, _ri(fmt(_carbon(v).get("value"))))
             t.setItem(row, 6, QTableWidgetItem(_carbon_label(v)))
-            t.setItem(row, 7, QTableWidgetItem("User Excluded"))
+            t.setItem(row, 7, QTableWidgetItem(REASON_EXCLUDED))
             row_data = {"btns": ["edit", "include"], "chunk_id": chunk_id,
                         "comp_name": comp_name, "idx": idx, "item": item_data}
             action_item = QTableWidgetItem()
@@ -747,7 +747,7 @@ class MaterialEmissions(QWidget):
         if comp_name in data and data_index < len(data[comp_name]):
             target = data[comp_name][data_index]
             target["state"]["included_in_carbon_emission"] = include
-            target["values"].setdefault("exclusion_reason", {})["carbon"] = "" if include else "User Excluded"
+            target["values"].setdefault("exclusion_reason", {})["carbon"] = "" if include else REASON_EXCLUDED
             self.controller.engine.stage_update(chunk_name=chunk_id, data=data)
             self._mark_dirty()
 

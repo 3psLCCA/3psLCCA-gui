@@ -1093,7 +1093,9 @@ class MaterialDialog(QDialog):
             self.carbon_chk.setEnabled(False)
             self._sor_carbon_available = False
         else:
-            self.carbon_chk.setChecked(bool(_carbon_state))
+            # ticked when carbon data is saved: the flag says only whether the
+            # Emissions page includes it, and its Exclude must not hide the data
+            self.carbon_chk.setChecked(bool(c))
         carbon_hdr.addWidget(self.carbon_chk)
         root.addLayout(carbon_hdr)
 
