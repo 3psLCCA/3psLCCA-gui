@@ -14,6 +14,7 @@ Workflow:
   4. Share - create a binary .3ps (with or without blobs)
 """
 
+import difflib
 import hashlib
 import json
 import shutil
@@ -22,12 +23,10 @@ import time
 import zipfile
 from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QColor, QFont, QTextCharFormat, QTextCursor, QTextFormat
 from PySide6.QtWidgets import (
     QCheckBox,
-    QDialog,
-    QDialogButtonBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -37,12 +36,14 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QSpinBox,
     QSplitter,
+    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
-from lcca_codec import decode_bytes, decode_lcca, encode_dict, encode_json_str, is_binary
+from lcca_codec import decode_bytes, encode_dict
 from wpi_tool import WpiDatabaseDialog
 
 LCCA_EXT = ".lcca"
@@ -53,7 +54,8 @@ ICON_CLEAN    = "✓"
 ICON_MISMATCH = "⚠"
 ICON_CORRUPT  = "✕"
 ICON_MODIFIED = "●"
-
+ICON_CHANGED  = "Δ"   # changed on disk since the previous refresh
+CHANGED_BG    = "#2a3550"
 
 class DevToolsWindow(QMainWindow):
     def __init__(self):
@@ -82,6 +84,13 @@ class DevToolsWindow(QMainWindow):
         self._active_kind: str = ""   # "chunk" | "meta" | "blob"
         self._active_name: str = ""
         self._editing: bool = False
+
+        # file → (mtime_ns, size) at the last load; auto refresh skips if equal
+        self._sig: dict[str, tuple[int, int]] = {}
+        # (kind, name) changed by the last refresh, and its text before it
+        self._changed: set[tuple[str, str]] = set()
+        self._prev_text: dict[tuple[str, str], str] = {}
+        self._showing_diff: bool = False
 
         self._build_ui()
         self._set_status("Open a project folder or .3ps archive to begin.")
@@ -126,6 +135,21 @@ class DevToolsWindow(QMainWindow):
         layout.addWidget(self._tbtn("📦  Open Archive (.3ps)", self._open_archive))
         layout.addWidget(self._tbtn("🔄  Refresh", self._refresh))
 
+        self.chk_auto = QCheckBox("Auto every")
+        self.chk_auto.setStyleSheet("color:#cdd6f4;")
+        self.chk_auto.toggled.connect(self._toggle_auto_refresh)
+        layout.addWidget(self.chk_auto)
+
+        self.spin_auto = QSpinBox()
+        self.spin_auto.setRange(1, 5)
+        self.spin_auto.setValue(5)
+        self.spin_auto.setSuffix(" s")
+        self.spin_auto.valueChanged.connect(self._on_auto_interval)
+        layout.addWidget(self.spin_auto)
+
+        self._auto_timer = QTimer(self)
+        self._auto_timer.timeout.connect(self._auto_refresh)
+
         sep = QLabel("|")
         sep.setStyleSheet("color:#444; padding:0 4px;")
         layout.addWidget(sep)
@@ -140,9 +164,9 @@ class DevToolsWindow(QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
-        self.chunk_list = self._side_list("CHUNKS")
-        self.meta_list  = self._side_list("METADATA")
-        self.blob_list  = self._side_list("BLOBS")
+        self.chunk_list = self._side_list()
+        self.meta_list  = self._side_list()
+        self.blob_list  = self._side_list()
 
         layout.addWidget(self._section_header("CHUNKS"))
         layout.addWidget(self.chunk_list)
@@ -191,7 +215,9 @@ class DevToolsWindow(QMainWindow):
         self.btn_edit   = self._small_btn("✏️",   self._start_edit)
         self.btn_revert = self._small_btn("Revert", self._revert_chunk)
         self.btn_save   = self._small_btn("Save",   self._save_chunk)
-        for b in (self.btn_edit, self.btn_revert, self.btn_save):
+        self.btn_diff   = self._small_btn("Diff",   self._toggle_diff)
+        self.btn_diff.setToolTip("What changed on disk at the last refresh")
+        for b in (self.btn_diff, self.btn_edit, self.btn_revert, self.btn_save):
             b.setEnabled(False)
             hdr_layout.addWidget(b)
 
@@ -309,18 +335,6 @@ class DevToolsWindow(QMainWindow):
         lst.setMaximumHeight(140)
         return lst
 
-    # Fix: _side_list used as instance method accidentally - use static pattern
-    def _side_list(self, _title: str = "") -> QListWidget:  # noqa: F811
-        lst = QListWidget()
-        lst.setStyleSheet(
-            "QListWidget { background:#1e1e2e; color:#cdd6f4; border:none; font-size:12px; }"
-            "QListWidget::item { padding:2px 0; }"
-            "QListWidget::item:selected { background:#313244; }"
-            "QListWidget::item:hover { background:#252535; }"
-        )
-        lst.setMaximumHeight(140)
-        return lst
-
     # ── Open ───────────────────────────────────────────────────────────────────
 
     def _open_wpi_tool(self):
@@ -369,7 +383,105 @@ class DevToolsWindow(QMainWindow):
         if not self._source_dir or not self._source_dir.exists():
             self._set_status("Nothing to refresh — open a project first.")
             return
+        kind, name = self._active_kind, self._active_name
+        scroll = self.viewer.verticalScrollBar().value()
+        old_chunks = dict(self._chunk_raw)
+        old_meta = dict(self._meta_raw)
+        old_blobs = {n: self._file_sig(p) for n, p in self._blob_paths.items()}
+        old_status = dict(self._chunk_status)
+
         self._load_from_dir(self._source_dir, label=self._source_label)
+
+        changed: set[tuple[str, str]] = set()
+        prev: dict[tuple[str, str], str] = {}
+        for n, raw in self._chunk_raw.items():
+            if old_chunks.get(n) == raw:
+                self._chunk_status[n] = old_status.get(n, "unknown")
+            else:
+                changed.add(("chunk", n))
+                prev[("chunk", n)] = self._chunk_text(old_chunks[n]) if n in old_chunks else ""
+        for n, text in self._meta_raw.items():
+            if old_meta.get(n) != text:
+                changed.add(("meta", n))
+                prev[("meta", n)] = self._meta_text(old_meta.get(n, ""))
+        for n, p in self._blob_paths.items():
+            if old_blobs.get(n) != self._file_sig(p):
+                changed.add(("blob", n))
+        removed = (len(old_chunks.keys() - self._chunk_raw.keys())
+                   + len(old_meta.keys() - self._meta_raw.keys())
+                   + len(old_blobs.keys() - self._blob_paths.keys()))
+
+        self._changed, self._prev_text = changed, prev
+        self._refresh_lists()
+        self._reselect(kind, name, scroll)
+        if changed or removed:
+            names = ", ".join(sorted(n for _, n in changed))
+            self._set_status(
+                f"{self._source_label}  -  {ICON_CHANGED} {len(changed)} changed"
+                + (f": {names}" if names else "")
+                + (f",  {removed} removed" if removed else "")
+                + time.strftime("  (%H:%M:%S)")
+            )
+
+    @staticmethod
+    def _file_sig(p: Path) -> tuple[int, int]:
+        st = p.stat()
+        return st.st_mtime_ns, st.st_size
+
+    def _scan_sig(self, directory: Path) -> dict[str, tuple[int, int]]:
+        files = list((directory / "chunks").glob(f"*{LCCA_EXT}"))
+        files += [directory / n for n in META_FILES if (directory / n).exists()]
+        blobs_dir = directory / "blobs"
+        if blobs_dir.exists():
+            files += [f for f in blobs_dir.iterdir() if f.is_file()]
+        sig = {}
+        for f in files:
+            try:
+                sig[str(f)] = self._file_sig(f)
+            except OSError:   # deleted mid-scan; the next tick sees it
+                pass
+        return sig
+
+    @staticmethod
+    def _chunk_text(raw: bytes) -> str:
+        try:
+            return json.dumps(decode_bytes(raw), indent=4, ensure_ascii=False)
+        except Exception as e:
+            return f"// Cannot decode this chunk:\n// {e}"
+
+    @staticmethod
+    def _meta_text(raw: str) -> str:
+        try:
+            return json.dumps(json.loads(raw), indent=4, ensure_ascii=False)
+        except Exception:
+            return raw
+
+    def _reselect(self, kind: str, name: str, scroll: int):
+        for lst in (self.chunk_list, self.meta_list, self.blob_list):
+            for i in range(lst.count()):
+                item = lst.item(i)
+                if item.data(Qt.UserRole) == (kind, name):
+                    lst.setCurrentItem(item)
+                    self.viewer.verticalScrollBar().setValue(scroll)
+                    return
+
+    def _toggle_auto_refresh(self, on: bool):
+        if on:
+            self._auto_timer.start(self.spin_auto.value() * 1000)
+        else:
+            self._auto_timer.stop()
+
+    def _on_auto_interval(self, secs: int):
+        if self._auto_timer.isActive():
+            self._auto_timer.start(secs * 1000)
+
+    def _auto_refresh(self):
+        # Never wipe unsaved edits
+        if self._editing or self._chunk_modified:
+            return
+        if not self._source_dir or self._scan_sig(self._source_dir) == self._sig:
+            return
+        self._refresh()
 
     def _load_from_dir(self, directory: Path, label: str):
         self._source_dir = directory
@@ -381,6 +493,9 @@ class DevToolsWindow(QMainWindow):
         self._blob_paths.clear()
         self._source_label = label
         self._editing = False
+        self._changed.clear()
+        self._prev_text.clear()
+        self._sig = self._scan_sig(directory)
 
         # Load chunks
         chunks_dir = directory / "chunks"
@@ -430,13 +545,20 @@ class DevToolsWindow(QMainWindow):
             item = QListWidgetItem(f"  {name}")
             item.setData(Qt.UserRole, ("meta", name))
             item.setForeground(QColor("#a6e3a1"))
+            self._mark_changed(item)
             self.meta_list.addItem(item)
 
         for name in self._blob_paths:
             item = QListWidgetItem(f"  {name}")
             item.setData(Qt.UserRole, ("blob", name))
             item.setForeground(QColor("#fab387"))
+            self._mark_changed(item)
             self.blob_list.addItem(item)
+
+    def _mark_changed(self, item: QListWidgetItem):
+        if item.data(Qt.UserRole) in self._changed:
+            item.setText(f"{item.text()}  {ICON_CHANGED}")
+            item.setBackground(QColor(CHANGED_BG))
 
     def _chunk_item(self, name: str) -> QListWidgetItem:
         status = self._chunk_status.get(name, "unknown")
@@ -461,6 +583,7 @@ class DevToolsWindow(QMainWindow):
         item = QListWidgetItem(f"  {icon} {name}")
         item.setData(Qt.UserRole, ("chunk", name))
         item.setForeground(QColor(color))
+        self._mark_changed(item)
         return item
 
     def _update_chunk_item(self, name: str):
@@ -501,6 +624,14 @@ class DevToolsWindow(QMainWindow):
         kind, name = current.data(Qt.UserRole)
         self._active_kind = kind
         self._active_name = name
+        self._show_active()
+
+    def _show_active(self):
+        kind, name = self._active_kind, self._active_name
+        self._showing_diff = False
+        self.viewer.setExtraSelections([])
+        self.btn_diff.setText("Diff")
+        self.btn_diff.setEnabled((kind, name) in self._prev_text)
 
         if kind == "chunk":
             self._show_chunk(name)
@@ -574,11 +705,49 @@ class DevToolsWindow(QMainWindow):
         self.viewer_title.setText("No file selected")
         self.viewer.clear()
         self.viewer.setReadOnly(True)
-        for b in (self.btn_edit, self.btn_revert, self.btn_save):
+        self.viewer.setExtraSelections([])
+        self._showing_diff = False
+        self.btn_diff.setText("Diff")
+        for b in (self.btn_diff, self.btn_edit, self.btn_revert, self.btn_save):
             b.setEnabled(False)
         self._active_kind = ""
         self._active_name = ""
         self._editing = False
+
+    def _toggle_diff(self):
+        if self._showing_diff:
+            self._show_active()
+            return
+        key = (self._active_kind, self._active_name)
+        if key not in self._prev_text:
+            return
+        new = (self._chunk_text(self._chunk_raw[key[1]]) if key[0] == "chunk"
+               else self._meta_text(self._meta_raw[key[1]]))
+        lines = list(difflib.unified_diff(
+            self._prev_text[key].splitlines(), new.splitlines(),
+            "before refresh", "after refresh", lineterm="", n=3,
+        ))
+        self.viewer.setPlainText("\n".join(lines) or "// No text difference")
+
+        colors = {"+": "#1f3a2a", "-": "#3a1f2a", "@": "#2a2a45"}
+        selections = []
+        for i, line in enumerate(lines):
+            color = colors.get(line[:1])
+            if not color or line.startswith(("+++", "---")):
+                continue
+            fmt = QTextCharFormat()
+            fmt.setBackground(QColor(color))
+            fmt.setProperty(QTextFormat.FullWidthSelection, True)
+            sel = QTextEdit.ExtraSelection()
+            sel.format = fmt
+            sel.cursor = QTextCursor(self.viewer.document().findBlockByNumber(i))
+            selections.append(sel)
+        self.viewer.setExtraSelections(selections)
+
+        self._showing_diff = True
+        self.btn_diff.setText("JSON")
+        self.btn_edit.setEnabled(False)
+        self.viewer_title.setText(f"{key[1]}  [{ICON_CHANGED} diff since previous refresh]")
 
     # ── Edit / Save / Revert ───────────────────────────────────────────────────
 
@@ -859,7 +1028,7 @@ class DevToolsWindow(QMainWindow):
         if modified_count:
             msg_parts.append(f"\n{modified_count} chunk(s) contain your fixes.")
         if recreate_integrity:
-            msg_parts.append(f"\nIntegrity hashes rebuilt - all chunks will pass verification.")
+            msg_parts.append("\nIntegrity hashes rebuilt - all chunks will pass verification.")
         if errors:
             msg_parts.append(f"\n\n{len(errors)} error(s):\n" + "\n".join(errors))
 
