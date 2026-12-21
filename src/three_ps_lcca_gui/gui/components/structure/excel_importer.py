@@ -463,8 +463,6 @@ def verify_schema(parsed: dict[str, list[dict]]) -> dict[str, list[dict]]:
             if auto is not None and file_cf is not None and abs(file_cf - auto) > 1e-6 * auto:
                 warns.append(f"Conversion factor {file_cf:g} is not used - "
                              f"{record.get('unit', '')} to {den} is always {auto:g}")
-            scrap = record.get("scrap_rate", "")
-            recovery = record.get("recovery_pct", "")
             # a value that is not a number is already an error; checking it
             # again here would only repeat it ("must be greater than zero")
             problems = [] if any("must be a number" in e for e in errs) else check_material(
@@ -476,9 +474,8 @@ def verify_schema(parsed: dict[str, list[dict]]) -> dict[str, list[dict]]:
                 carbon_den=den,
                 emission=ef_str,
                 conversion=auto if auto is not None else record.get("conversion_factor", ""),
-                recycle_on=bool(scrap or recovery),
-                scrap=scrap,
-                recovery=recovery,
+                eol_on=False,  # no End-of-life columns in the file yet
+                reuse_pct=None, reuse_rate=None, scrap_pct=None, scrap_rate=None, dumping_rate=None,
             )
             for level, _title, message, _off in problems:
                 (errs if level == "error" else warns).append(message)
@@ -637,9 +634,8 @@ def _validate_for_engine(
             carbon_den=_carbon(v).get("unit") or "",
             emission=_carbon(v).get("value"),
             conversion=carbon_cf(v),
-            recycle_on=bool(st.get("included_in_end_of_life")),
-            scrap=v.get("scrap_rate"),
-            recovery=v.get("post_demolition_recovery_percentage"),
+            eol_on=False,  # no End-of-life columns in the file yet
+            reuse_pct=None, reuse_rate=None, scrap_pct=None, scrap_rate=None, dumping_rate=None,
         )
         if level == "error"
     ]
