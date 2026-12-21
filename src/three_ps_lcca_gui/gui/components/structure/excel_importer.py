@@ -77,7 +77,9 @@ from ..utils.unit_resolver import (
     get_known_units as _gku,
 )
 from ..utils.unit_resolver import get_known_units as _gku
-from ..utils.unit_resolver import get_unit_info, has_co2_label, suggest_cf
+from ..utils.unit_resolver import (
+    get_unit_info, has_co2_label, suggest_cf, answer_for_cf, carbon_cf,
+)
 from ..utils.table_widgets import TableCard, fit_to_contents
 from three_ps_lcca_gui.gui.assets.themes.column_style import apply_column_style
 from PySide6.QtWidgets import QPlainTextEdit
@@ -454,11 +456,13 @@ def verify_schema(parsed: dict[str, list[dict]]) -> dict[str, list[dict]]:
                 warns.append(
                     f"Carbon unit saved as 'kgCO₂e/{den.strip()}'"
                 )
-            # as the dialog does: a blank conversion factor is 1 only when
-            # the material and carbon units are the same
-            if ef_str and den and not record.get("conversion_factor") \
-                    and suggest_cf(record.get("unit", ""), den) == 1.0:
-                record["conversion_factor"] = "1"
+            # units of one kind (t and kg) convert by themselves, as in the
+            # dialog: the file's factor for them is not saved, so say when it differs
+            auto = suggest_cf(record.get("unit", ""), den) if den else None
+            file_cf = _num(record.get("conversion_factor"))
+            if auto is not None and file_cf is not None and abs(file_cf - auto) > 1e-6 * auto:
+                warns.append(f"Conversion factor {file_cf:g} is not used - "
+                             f"{record.get('unit', '')} to {den} is always {auto:g}")
             scrap = record.get("scrap_rate", "")
             recovery = record.get("recovery_pct", "")
             # a value that is not a number is already an error; checking it
@@ -471,7 +475,7 @@ def verify_schema(parsed: dict[str, list[dict]]) -> dict[str, list[dict]]:
                 carbon_on=bool(ef_str or den),
                 carbon_den=den,
                 emission=ef_str,
-                conversion=record.get("conversion_factor", ""),
+                conversion=auto if auto is not None else record.get("conversion_factor", ""),
                 recycle_on=bool(scrap or recovery),
                 scrap=scrap,
                 recovery=recovery,
@@ -532,10 +536,10 @@ def _record_values(record: dict) -> dict:
     if unit_to_si is None:
         unit_to_si = 1.0
 
-    cf = _float_or_none("conversion_factor")
-    # the default verify_schema fills in: blank is 1 when the units are the same
-    if cf is None and carbon_ef is not None and carbon_denom             and suggest_cf(raw_unit, carbon_denom) == 1.0:
-        cf = 1.0
+    # the file's carbon factor as the material's answer for its kind of unit
+    # (None when blank, or the units convert by themselves)
+    ans = answer_for_cf(raw_unit, carbon_denom, _float_or_none("conversion_factor")) \
+        if raw_unit and carbon_denom else None
 
     return {
         "src_id": record.get("src_id", "").strip() or None,
@@ -549,9 +553,10 @@ def _record_values(record: dict) -> dict:
         "carbon_emissions": {
             "value": carbon_ef,
             "unit": carbon_denom or None,
-            "cf": cf,
             "src": record.get("carbon_emission_src", "").strip() or None,
-        } if (carbon_ef is not None or carbon_denom or cf is not None) else None,
+        } if (carbon_ef is not None or carbon_denom) else None,
+        # conversion factors, as MaterialDialog.get_values() saves them
+        "cf": {raw_unit: {ans[0]: ans[1]}} if ans and ans[1] is not None else None,
         "scrap_rate": scrap,
         "post_demolition_recovery_percentage": recovery,
         "is_recyclable": (scrap or 0) > 0 or (recovery or 0) > 0,
@@ -631,7 +636,7 @@ def _validate_for_engine(
             carbon_on=st.get("included_in_carbon_emission") is True,
             carbon_den=_carbon(v).get("unit") or "",
             emission=_carbon(v).get("value"),
-            conversion=_carbon(v).get("cf"),
+            conversion=carbon_cf(v),
             recycle_on=bool(st.get("included_in_end_of_life")),
             scrap=v.get("scrap_rate"),
             recovery=v.get("post_demolition_recovery_percentage"),
@@ -670,10 +675,7 @@ def _validate_for_engine(
             ef = float(_carbon(v).get("value") or 0)
         except (ValueError, TypeError):
             ef = 0.0
-        try:
-            cf = float(_carbon(v).get("cf") or 0)
-        except (ValueError, TypeError):
-            cf = 0.0
+        cf = carbon_cf(v) or 0
         if ef <= 0 or cf <= 0:
             state["included_in_carbon_emission"] = False
 
@@ -815,14 +817,18 @@ _DIALOG_TO_FIELD = {
     "carbon_emissions.value": "carbon_emission",
     "carbon_emissions.unit": "carbon_emission_units_den",
     "carbon_emissions.src": "carbon_emission_src",
-    "carbon_emissions.cf": "conversion_factor",
+    "cf": "conversion_factor",               # carbon's, worked out (see _cell_text)
     "scrap_rate": "scrap_rate",
     "post_demolition_recovery_percentage": "recovery_pct",
 }
 
 
 def _cell_text(values: dict, key: str) -> str:
-    """A dialog value (key may be a "group.key" path) as the text the import table holds."""
+    """A dialog value (key may be a "group.key" path) as the text the import table holds.
+    "cf" is carbon's conversion factor, worked out from the saved answers."""
+    if key == "cf":
+        value = carbon_cf(values)
+        return "" if value is None else _field_text(value)
     if "." in key:
         group, key = key.split(".", 1)
         values = values.get(group) or {}
