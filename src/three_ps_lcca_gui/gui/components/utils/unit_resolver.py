@@ -15,7 +15,12 @@ Public API:
     analyze_conversion_sympy(mat, denom, cf, ...)  -> dict  (main entry point)
 """
 
+import re
+
 from .definitions import UNIT_TO_SI, UNIT_DIMENSION, SI_BASE_UNITS, _all_units
+
+# "<mass>CO₂e": the mass before a CO₂ / CO2 label with an optional "e", any case
+_CO2_SUFFIX = re.compile(r"^(.+?)co[2₂]e?$", re.IGNORECASE)
 
 # ---------------------------------------------------------------------------
 # Global custom-units cache
@@ -132,10 +137,11 @@ def get_unit_info(
     if alias and alias != code:
         return get_unit_info(alias, custom_units)
 
-    # ── Case 5: CO₂e label stripped (kgCO₂e → kg, tCO2e → tonne) ─────────────
-    for suffix in ("CO₂e", "CO2e"):
-        if code.endswith(suffix):
-            return get_unit_info(code[: -len(suffix)], custom_units)
+    # ── Case 5: CO₂e label stripped (kgCO₂e → kg, tco2 → tonne) ──────────────
+    # CO₂ or CO2, any case, "e" optional: the app counts every one as CO₂e
+    co2 = _CO2_SUFFIX.match(code)
+    if co2:
+        return get_unit_info(co2.group(1), custom_units)
 
     # ── Case 6: power notation (m^2, kg^1) - no slash or dash ─────────────────
     if "^" in code and "/" not in code and "-" not in code:
@@ -192,6 +198,18 @@ def has_co2_label(text: str) -> bool:
     any case, ₂ or 2), e.g. a full emission unit where only the 'per' unit
     was expected."""
     return "co2" in (text or "").lower().replace("₂", "2")  # co2e too
+
+
+def split_carbon_unit(text: str) -> tuple[float, str] | None:
+    """A full emission unit '<mass>CO₂e/<per unit>' as (kg in its mass, per
+    unit), e.g. 'tCO2/m3' -> (1000.0, 'm3'). The per unit is everything after
+    the first '/'. None when the part before it is not exactly a mass with a
+    CO₂ label (CO₂ or CO2, 'e' optional, any case)."""
+    num, sep, den = (text or "").strip().partition("/")
+    if not sep or not den.strip() or not has_co2_label(num):
+        return None
+    kg, dim = get_unit_info(num.strip())
+    return (kg, den.strip()) if dim == "Mass" else None
 
 
 def suggest_cf(
@@ -309,6 +327,32 @@ def carbon_cf(values: dict) -> float | None:
     unit = values.get("unit") or ""
     den = (values.get("carbon_emissions") or {}).get("unit") or ""
     return cf_for_unit(unit, den, cf_answers(values)) if unit and den else None
+
+
+def eol_rate(values: dict, route: str) -> float | None:
+    """An End-of-life route's rate per 1 material unit (the rate is saved per
+    the route's own unit). None when there is no rate, or the factor between
+    the units isn't given."""
+    r = (values.get("end_of_life") or {}).get(route) or {}
+    rate, unit, mat = r.get("rate"), r.get("unit") or "", values.get("unit") or ""
+    if rate is None or not mat:
+        return None
+    cf = cf_for_unit(mat, unit or mat, cf_answers(values))
+    return None if cf is None else float(rate) * cf
+
+
+def eol_fields(values: dict) -> dict:
+    """A material's End-of-life as flat fields {reuse_pct, reuse_rate, scrap_pct,
+    scrap_rate, dumping_rate} (the Excel columns): shares as saved, rates per
+    the material unit (None when blank or not convertible)."""
+    routes = values.get("end_of_life") or {}
+    return {
+        "reuse_pct": (routes.get("reuse") or {}).get("percentage"),
+        "reuse_rate": eol_rate(values, "reuse"),
+        "scrap_pct": (routes.get("scrap") or {}).get("percentage"),
+        "scrap_rate": eol_rate(values, "scrap"),
+        "dumping_rate": eol_rate(values, "dumping"),
+    }
 
 
 

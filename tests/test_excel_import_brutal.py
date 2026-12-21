@@ -22,10 +22,11 @@ CB, ISSUES, ID, NAME, QTY, UNIT, RATE = 0, 1, 2, 3, 4, 5, 6
 
 H = ["CID#ID", "CID#Name", "CID#Quantity", "CID#Unit", "CID#Rate", "CID#Component"]
 NUMERIC = ("rate", "quantity", "carbon_emission", "conversion_factor",
-           "scrap_rate", "recovery_pct")
+           "reuse_pct", "reuse_rate", "scrap_pct", "scrap_rate", "dumping_rate")
 ALL_KEYS = ("src_id", "name", "quantity", "unit", "rate", "rate_src",
             "carbon_emission", "carbon_emission_units_den", "conversion_factor",
-            "carbon_emission_src", "scrap_rate", "recovery_pct", "component")
+            "carbon_emission_src", "reuse_pct", "reuse_rate", "scrap_pct", "scrap_rate", "dumping_rate",
+            "component")
 
 
 # ── helpers ─────────────────────────────────────────────────────────────
@@ -367,10 +368,12 @@ class TestHeaderDetection:
         ("ID", "src_id"), ("Name", "name"), ("Quantity", "quantity"),
         ("Unit", "unit"), ("Rate", "rate"), ("Rate_Src", "rate_src"),
         ("Carbon_Emission_Factor", "carbon_emission"),
-        ("Carbon_Emission_units", "carbon_emission_units_den"),
+        ("Carbon_Emission_units_den", "carbon_emission_units_den"),
         ("Conversion_Factor", "conversion_factor"),
         ("Carbon_Emission_Src", "carbon_emission_src"),
-        ("Scrap_Rate", "scrap_rate"), ("Recovery_Pct", "recovery_pct"),
+        ("Reuse_Pct", "reuse_pct"), ("Reuse_Rate", "reuse_rate"),
+        ("Scrap_Pct", "scrap_pct"), ("Scrap_Rate", "scrap_rate"),
+        ("Dumping_Rate", "dumping_rate"),
         ("Component", "component"),
     ])
     @pytest.mark.parametrize("case", [str, str.lower, str.upper])
@@ -554,6 +557,49 @@ class TestBadFiles:
             ei.parse_excel(str(tmp_path))
 
 
+class TestFullCarbonUnit:
+    """CID#Carbon_Emission_units takes the full unit kgCO2e/<per unit>;
+    CID#Carbon_Emission_units_den only the per unit."""
+    HF = ["CID#Name", "CID#Unit", "CID#Rate", "CID#Carbon_Emission_Factor",
+          "CID#Carbon_Emission_units", "CID#Carbon_Emission_units_den"]
+
+    def row(self, tmp_path, full, den=""):
+        return mats(tmp_path, {"CAT#Foundation": [self.HF, ["Sand", "m3", "5", "0.1", full, den]]}
+                    )["CAT#Foundation"][0]
+
+    @pytest.mark.parametrize("full,den", [
+        ("kgCO2e/kg-m", "kg-m"), ("kgCO₂/m3", "m3"), ("KGCO2E/kg", "kg"),
+        ("kgco2e / t", "t"), ("kgCO2/m/mm", "m/mm"),
+    ])
+    def test_kg_co2_gives_per_unit(self, tmp_path, full, den):
+        r = self.row(tmp_path, full)
+        assert r["carbon_emission_units_den"] == den
+        assert r["_original"]["carbon_emission_units_den"] == den
+        assert "carbon_emission_units" not in r and not r["_errors"]
+
+    @pytest.mark.parametrize("full", ["tCO2e/kg", "gco2/m3", "tCO₂/t", "gCO2-mm/m", "tco2e mm/m"])
+    def test_other_mass_refuses_the_file(self, tmp_path, full):
+        with pytest.raises(ValueError, match=re.escape(f"'{full}'")):
+            self.row(tmp_path, full)
+
+    @pytest.mark.parametrize("full,hint", [
+        ("kgCO2-mm/m", "write it as 'kgCO2/m/mm'"),
+        ("kg", "or put only 'kg' in CID#Carbon_Emission_units_den"),
+        ("kg/m3", None), ("CO2e/kg", None), ("kWh/kg", None), ("kgCO2e", None), ("kgCO2e/", None),
+    ])
+    def test_not_a_full_unit_is_a_row_error(self, tmp_path, full, hint):
+        errs = self.row(tmp_path, full)["_errors"]
+        assert errs and errs[0].startswith(f"Carbon unit '{full}' must be kgCO2e/<per unit>")
+        assert hint is None or hint in errs[0]
+
+    def test_both_columns_agree(self, tmp_path):
+        r = self.row(tmp_path, "kgCO2e/kg", "kg")
+        assert r["carbon_emission_units_den"] == "kg" and not r["_errors"]
+
+    def test_both_columns_disagree(self, tmp_path):
+        assert "disagree" in self.row(tmp_path, "kgCO2e/kg", "t")["_errors"][0]
+
+
 # ═════════════════════════ verify_schema ════════════════════════════════
 
 
@@ -656,7 +702,9 @@ class TestValidation:
         ({"quantity": "0"}, "Quantity must be greater than zero."),
         ({"rate": "-3"}, "Rate cannot be negative."),
         ({"carbon_emission": "12"}, "Please select a unit for the emission factor denominator."),
-        ({"recovery_pct": "101"}, "Recovery percentage cannot exceed 100%."),
+        ({"reuse_pct": "60", "scrap_pct": "50", "scrap_rate": "5"},
+         "Reuse and scrap shares add up to more than 100%."),
+        ({"scrap_rate": "-1"}, "End-of-life shares and rates cannot be negative."),
     ])
     def test_add_material_refusals_are_errors(self, fields, message):
         assert message in self._one(**fields)["_errors"]
@@ -664,7 +712,7 @@ class TestValidation:
     @pytest.mark.parametrize("fields, start", [
         ({"rate": "0"}, "Rate (unit cost) is 0"),
         ({"carbon_emission": "0", "carbon_emission_units_den": "kg"}, "Emission factor is 0"),
-        ({"scrap_rate": "0"}, "Both scrap rate"),
+        ({"scrap_pct": "20"}, "All end-of-life rates are zero or blank"),
     ])
     def test_add_material_questions_are_warnings(self, fields, start):
         r = self._one(**fields)
@@ -760,7 +808,7 @@ class TestInitialState:
 
     def test_column_count(self, make):
         w = make(std_sheets())
-        assert block(w, FOUND, "Excavation")._tbl.columnCount() == 14
+        assert block(w, FOUND, "Excavation")._tbl.columnCount() == 17
 
     def test_new_valid_rows_ticked_error_rows_not(self, make):
         w = make(std_sheets())

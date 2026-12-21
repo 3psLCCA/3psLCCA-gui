@@ -40,7 +40,9 @@ Column format expected in Excel (same as excel_importer.py):
   Row 1 (or first row with CID# headers):
     CID#Name*, CID#Unit*, CID#Rate*, CID#Component,
     CID#ID (optional), CID#Quantity, CID#Rate_Src,
-    CID#Carbon_Emission_Factor, CID#Carbon_Emission_units,
+    CID#Carbon_Emission_Factor,
+    CID#Carbon_Emission_units (full unit, kgCO2e/<per unit>) or
+    CID#Carbon_Emission_units_den (the per unit only),
     CID#Conversion_Factor, CID#Carbon_Emission_Src,
     CID#Description (optional)
   (* = required; all other columns are optional)
@@ -74,6 +76,13 @@ try:
 except ImportError:
     sys.exit("openpyxl is required: pip install openpyxl")
 
+_SRC = Path(__file__).resolve().parent.parent / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+from three_ps_lcca_gui.gui.components.utils.unit_resolver import (  # noqa: E402  (no Qt)
+    has_co2_label, split_carbon_unit,
+)
+
 # ---------------------------------------------------------------------------
 # Constants (mirrors excel_importer.py)
 # ---------------------------------------------------------------------------
@@ -92,7 +101,7 @@ CID_TO_INTERNAL: dict[str, str] = {
     "rate": "rate",
     "rate_src": "rate_src",
     "carbon_emission_factor": "carbon_emission",
-    "carbon_emission_units": "carbon_emission_units_den",
+    "carbon_emission_units": "carbon_emission_units",  # full unit, see _carbon_den
     "carbon_emission_units_den": "carbon_emission_units_den",
     "conversion_factor": "conversion_factor",
     "carbon_emission_src": "carbon_emission_src",
@@ -249,6 +258,28 @@ REQUIRED_TEXT_FIELDS = ("unit",)
 CARBON_DETAIL_FIELDS = ("carbon_emission_units_den", "carbon_emission_src")
 
 
+def _carbon_den(record: dict[str, str], cells: dict[str, str]) -> list[str]:
+    """Fill carbon_emission_units_den from CID#Carbon_Emission_units (the full
+    unit, kgCO₂e/<per unit>), as the app's Excel import does. Only kgCO₂ (₂ or
+    2, 'e' optional, any case) is taken; another mass (tCO2e), any other text,
+    two columns that disagree, or a CO₂ part in the den column is a problem."""
+    full = record.pop("carbon_emission_units", "")
+    den = record.get("carbon_emission_units_den", "")
+    if _is_na(full):
+        if has_co2_label(den):
+            return [f"{cells['carbon_emission_units_den']} carbon_emission_units_den: "
+                    f"{den!r} has a CO2 part - give only the per unit"]
+        return []
+    where = f"{cells['carbon_emission_units']} carbon_emission_units"
+    parts = split_carbon_unit(full)
+    if parts is None or parts[0] != 1.0:
+        return [f"{where}: {full!r} must be kgCO2e/<per unit>"]
+    if not _is_na(den) and den != parts[1]:
+        return [f"{where}: {full!r} and the den column {den!r} disagree"]
+    record["carbon_emission_units_den"] = parts[1]
+    return []
+
+
 def _is_na(s: str) -> bool:
     return s == "" or s.strip().lower() == "not_available"
 
@@ -382,6 +413,7 @@ def parse_excel(path: str) -> dict[str, list[dict]]:
                 if record.get("name", "").strip():   # rows without a name are skipped
                     # a cell already reported as unresolved is not reported again
                     skip = {f for f, a in cells.items() if a in bad_cells}
+                    problems.extend(_carbon_den(record, cells))
                     problems.extend(check_types(record, cells, skip))
                 rows.append(record)
 

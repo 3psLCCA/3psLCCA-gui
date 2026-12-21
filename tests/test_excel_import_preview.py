@@ -218,8 +218,9 @@ def test_row_is_edited_in_the_material_dialog(preview, qapp, monkeypatch):
             return True
 
         def get_values(self):
-            v = dict(seen["data"]["values"], rate=250.0, carbon_emission=0.2,
-                     carbon_unit="kgCO₂e/kg", conversion_factor=2400.0)
+            v = dict(seen["data"]["values"], rate=250.0,
+                     carbon_emissions={"value": 0.2, "unit": "kg", "src": "IFC"},
+                     cf={seen["data"]["values"]["unit"]: {"kg": 2400.0}})
             return {"values": v, "meta": {"source": "excel_modified"}}
 
     monkeypatch.setattr(ei, "MaterialDialog", _Dialog)
@@ -312,18 +313,20 @@ def _cf_problems(unit, den, cf):
     from three_ps_lcca_gui.gui.components.structure.widgets.material_dialog import check_material
     return check_material(name="A", unit=unit, quantity="1", rate="5", carbon_on=True,
                           carbon_den=den, emission="0.2", conversion=cf,
-                          recycle_on=False, scrap="", recovery="")
+                          eol_on=False, reuse_pct=None, reuse_rate=None,
+                          scrap_pct=None, scrap_rate=None, dumping_rate=None)
 
 
 def test_blank_conversion_factor_is_refused_when_units_differ():
     assert [p[0] for p in _cf_problems("m3", "kg", "")] == ["error"]
 
 
-def test_blank_conversion_factor_with_same_units_is_one_on_import():
+def test_blank_conversion_factor_with_same_units_is_not_needed():
+    """kg vs kg converts by itself: the blank cell stays blank, no problems."""
     out = ei.verify_schema({"CAT#Foundation": [{
         "name": "A", "quantity": "1", "unit": "kg", "rate": "5", "component": "Exc",
         "carbon_emission": "0.2", "carbon_emission_units_den": "kg",
         "conversion_factor": "",
     }]})["CAT#Foundation"][0]
-    assert out["conversion_factor"] == "1"
+    assert out["conversion_factor"] == ""
     assert out["_errors"] == [] and out["_warnings"] == []

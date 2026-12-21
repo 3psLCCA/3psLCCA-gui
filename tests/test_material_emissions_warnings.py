@@ -11,7 +11,10 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from three_ps_lcca_gui.gui.components.carbon_emission.widgets.material_emissions import (  # noqa: E402
     MaterialEmissions,
 )
-from three_ps_lcca_gui.gui.components.utils.unit_resolver import analyze_conversion_sympy  # noqa: E402
+from three_ps_lcca_gui.gui.components.utils.unit_resolver import (  # noqa: E402
+    analyze_conversion_sympy,
+    answer_for_cf,
+)
 
 
 @pytest.fixture(scope="module")
@@ -35,10 +38,14 @@ class _Ctl:
         self.engine = _Engine(data)
 
 
-def it(name, q=10, unit="m3", ef=100, cu="kgCO2e/m3", cf=1, inc=True, conf=False):
+def it(name, q=10, unit="m3", ef=100, den="m3", cf=None, inc=True, conf=False):
+    """cf: carbon's factor (den per 1 material unit), saved the way the
+    dialog saves it - as values.cf in the SI unit of den's kind."""
+    ans = answer_for_cf(unit, den, cf) if cf is not None else None
     return {
         "values": {"material_name": name, "quantity": q, "unit": unit,
-                   "carbon_emission": ef, "carbon_unit": cu, "conversion_factor": cf},
+                   "carbon_emissions": {"value": ef, "unit": den, "src": ""},
+                   "cf": {unit: {ans[0]: ans[1]}} if ans and ans[1] is not None else None},
         "state": {"included_in_carbon_emission": inc, "carbon_conversion_confirmed": conf},
         "meta": {},
     }
@@ -61,7 +68,7 @@ def test_no_materials(qapp):
 
 
 def test_all_fine(qapp):
-    assert run(qapp, it("Concrete"), it("Steel", unit="t", cu="kgCO2e/t")) == []
+    assert run(qapp, it("Concrete"), it("Steel", unit="t", den="t")) == []
 
 
 def test_all_user_excluded(qapp):
@@ -87,32 +94,38 @@ def test_missing_ef_many_names_shortened(qapp):
                  "these are excluded from the calculation; set it with the Edit button"]
 
 
-@pytest.mark.parametrize("cf", [0, -2])
-def test_conversion_factor_not_positive(qapp, cf):
-    assert run(qapp, it("Concrete", cf=cf)) == [
-        "Conversion factor is 0 or negative for Concrete - it is excluded from the calculation; set it with the Edit button"
+@pytest.mark.parametrize("cf", [None, 0, -2])
+def test_conversion_factor_missing(qapp, cf):
+    """t vs m3 needs a factor; none, 0 or negative is not saved - missing."""
+    assert run(qapp, it("Rebar", unit="t", den="m3", cf=cf)) == [
+        "Conversion factor is missing for Rebar - it is excluded from the calculation; set it with the Edit button"
     ]
 
 
+def test_same_kind_needs_no_factor(qapp):
+    """t vs kg converts by itself - nothing saved, nothing missing."""
+    assert run(qapp, it("Steel", unit="t", den="kg")) == []
+
+
 def test_missing_carbon_unit(qapp):
-    assert run(qapp, it("Concrete", cu="")) == [
+    assert run(qapp, it("Concrete", den="")) == [
         "Carbon unit is missing for Concrete - it is excluded from the calculation; set it with the Edit button"
     ]
 
 
 def test_mass_material_volume_factor_cf_1(qapp):
-    assert run(qapp, it("Concrete"), it("Rebar", unit="t", cu="kgCO2e/m3")) == [
+    assert run(qapp, it("Concrete"), it("Rebar", unit="t", den="m3", cf=1)) == [
         "Conversion factor does not match the material unit and the emission factor unit for Rebar - "
         "it is excluded from the calculation until it is checked with the Edit button"
     ]
 
 
 def test_mass_material_volume_factor_confirmed(qapp):
-    assert run(qapp, it("Rebar", unit="t", cu="kgCO2e/m3", conf=True)) == []
+    assert run(qapp, it("Rebar", unit="t", den="m3", cf=1, conf=True)) == []
 
 
 def test_mass_material_volume_factor_real_cf(qapp):
-    assert run(qapp, it("Rebar", unit="t", cu="kgCO2e/m3", cf=0.127)) == []
+    assert run(qapp, it("Rebar", unit="t", den="m3", cf=0.127)) == []
 
 
 @pytest.mark.parametrize("q", [0, "abc"])
@@ -144,7 +157,7 @@ def test_negative_item_positive_total_no_total_warning(qapp):
 
 def test_mixed(qapp):
     w = run(qapp, it("Concrete"), it("Sand", ef=None),
-            it("Rebar", unit="t", cu="kgCO2e/m3"), it("Brick", inc=False))
+            it("Rebar", unit="t", den="m3", cf=1), it("Brick", inc=False))
     assert len(w) == 2
     assert w[0].startswith("Emission factor is missing or 0 for Sand")
     assert w[1].startswith("Conversion factor does not match") and "Rebar" in w[1]

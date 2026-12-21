@@ -24,9 +24,12 @@ The part after "cid#" must match the canonical field name EXACTLY.
 
 Canonical field names
   Required : ID, Name, Quantity, Unit, Rate, Component
-  Optional : Rate_Src, Carbon_Emission_Factor, Carbon_Emission_units,
+  Optional : Rate_Src, Carbon_Emission_Factor,
+             Carbon_Emission_units_den (the 'per' unit only, e.g. kg) or
+             Carbon_Emission_units (the full unit, e.g. kgCO2e/kg),
              Conversion_Factor, Carbon_Emission_Src,
-             Scrap_Rate, Recovery_Pct, Grade, Type
+             Reuse_Pct, Reuse_Rate, Scrap_Pct, Scrap_Rate,
+             Dumping_Rate, Grade, Type
 
 Sheet → chunk routing
 ---------------------
@@ -69,7 +72,8 @@ from PySide6.QtWidgets import QButtonGroup, QRadioButton, QGroupBox
 from three_ps_lcca_gui.gui.themes import get_token
 from three_ps_lcca_gui.gui.theme import SP1, SP2, SP3, SP4
 from .widgets.material_dialog import (
-    MaterialDialog, build_excel_snapshot, check_material, _field_text, _num, name_key,
+    EOL_ROUTES, _EXCEL_EOL_KEYS, MaterialDialog, build_excel_snapshot, check_material, _field_text, _num,
+    name_key,
 )
 import sys
 from ..utils.unit_resolver import (
@@ -78,7 +82,8 @@ from ..utils.unit_resolver import (
 )
 from ..utils.unit_resolver import get_known_units as _gku
 from ..utils.unit_resolver import (
-    get_unit_info, has_co2_label, suggest_cf, answer_for_cf, carbon_cf,
+    get_unit_info, has_co2_label, split_carbon_unit, suggest_cf, answer_for_cf,
+    carbon_cf, eol_fields,
 )
 from ..utils.table_widgets import TableCard, fit_to_contents
 from three_ps_lcca_gui.gui.assets.themes.column_style import apply_column_style
@@ -108,10 +113,14 @@ CID_FIELDS: set[str] = {
     "Rate_Src",
     "Carbon_Emission_Factor",
     "Carbon_Emission_units",
+    "Carbon_Emission_units_den",
     "Conversion_Factor",
     "Carbon_Emission_Src",
+    "Reuse_Pct",
+    "Reuse_Rate",
+    "Scrap_Pct",
     "Scrap_Rate",
-    "Recovery_Pct",
+    "Dumping_Rate",
     "Component",
 }
 
@@ -125,12 +134,15 @@ CID_TO_INTERNAL: dict[str, str] = {
     "rate": "rate",
     "rate_src": "rate_src",
     "carbon_emission_factor": "carbon_emission",
-    "carbon_emission_units": "carbon_emission_units_den",
+    "carbon_emission_units": "carbon_emission_units",  # full unit, see _full_carbon_unit
     "carbon_emission_units_den": "carbon_emission_units_den",
     "conversion_factor": "conversion_factor",
     "carbon_emission_src": "carbon_emission_src",
+    "reuse_pct": "reuse_pct",
+    "reuse_rate": "reuse_rate",
+    "scrap_pct": "scrap_pct",
     "scrap_rate": "scrap_rate",
-    "recovery_pct": "recovery_pct",
+    "dumping_rate": "dumping_rate",
     "component": "component",
 }
 
@@ -141,8 +153,7 @@ NUMERIC_FIELDS = {
     "rate",
     "carbon_emission",
     "conversion_factor",
-    "scrap_rate",
-    "recovery_pct",
+    *_EXCEL_EOL_KEYS,
     "quantity",
 }
 
@@ -240,6 +251,7 @@ def parse_excel(path: str) -> dict:
 
     materials: dict[str, list[dict]] = {}
     metadata: list[dict] = []
+    not_kg: list[str] = []  # tCO2 / gCO2 carbon units: the file is refused
 
     for sheet_name, df in all_sheets.items():
         if df.empty:
@@ -304,15 +316,60 @@ def parse_excel(path: str) -> dict:
                     )
                     val = ""
                 record[field] = val
+            bad = _full_carbon_unit(record)
+            if bad:
+                not_kg.append(f"{sheet_name} row {record['_row_num']}: '{bad}'")
 
             # the row as the file had it, untouched by validation or edits;
             # record_to_material_dict compares against it on import
-            record["_original"] = {f: record[f] for f in col_map}
+            record["_original"] = {f: v for f, v in record.items() if not f.startswith("_")}
             rows.append(record)
 
         materials[sheet_name] = rows
 
+    if not_kg:
+        raise ValueError(
+            "File not imported: carbon units must be in kgCO2e (e.g. kgCO2e/kg), "
+            "not another mass such as tCO2e or gCO2e. Fix these and import again:\n"
+            + "\n".join(not_kg[:20])
+            + (f"\n…and {len(not_kg) - 20} more" if len(not_kg) > 20 else ""))
     return {"materials": materials, "metadata": metadata}
+
+
+def _full_carbon_unit(record: dict) -> str | None:
+    """Turn a CID#Carbon_Emission_units cell (the full unit, 'kgCO₂e/<per
+    unit>') into the 'per' unit, as if the file had CID#Carbon_Emission_units_den.
+    Only kgCO₂ (₂ or 2, 'e' optional, any case) is taken: another mass (tCO2,
+    gCO2) is returned, and parse_excel refuses the whole file for it. Any
+    other cell is a row error; when it puts a unit on the CO₂ side
+    (kgCO2-mm/m), the error says how to write it (kgCO2/m/mm)."""
+    full = record.pop("carbon_emission_units", "")
+    if not full:
+        return
+    errs = record["_errors"]
+    parts = split_carbon_unit(full)
+    if parts is None:
+        hint = ""
+        num, sep, den = full.partition("/")
+        co2, dash, extra = num.strip().replace(" ", "-").partition("-")
+        mass = (split_carbon_unit(f"{co2}/x") or (None,))[0]
+        if mass not in (None, 1.0):
+            return full  # gCO2-mm/m: not kg either
+        if sep and dash and "/" not in den and mass == 1.0:
+            hint = f" - write it as '{co2}/{den.strip()}/{extra}'"
+        elif not has_co2_label(full) and get_unit_info(full)[0] is not None:
+            hint = f" - or put only '{full}' in CID#Carbon_Emission_units_den"
+        errs.append(f"Carbon unit '{full}' must be kgCO2e/<per unit>, "
+                    f"e.g. kgCO2e/kg{hint}")
+        return
+    kg, den = parts
+    if kg != 1.0:
+        return full
+    given = record.get("carbon_emission_units_den", "")
+    if given and given != den:
+        errs.append(f"Carbon units '{full}' and '{given}' disagree - fill only one")
+        return
+    record["carbon_emission_units_den"] = den
 
 
 def _find_header_row(df: pd.DataFrame) -> int | None:
@@ -474,8 +531,8 @@ def verify_schema(parsed: dict[str, list[dict]]) -> dict[str, list[dict]]:
                 carbon_den=den,
                 emission=ef_str,
                 conversion=auto if auto is not None else record.get("conversion_factor", ""),
-                eol_on=False,  # no End-of-life columns in the file yet
-                reuse_pct=None, reuse_rate=None, scrap_pct=None, scrap_rate=None, dumping_rate=None,
+                eol_on=any(record.get(k, "") for k in _EXCEL_EOL_KEYS),
+                **{k: record.get(k, "") for k in _EXCEL_EOL_KEYS},
             )
             for level, _title, message, _off in problems:
                 (errs if level == "error" else warns).append(message)
@@ -526,8 +583,7 @@ def _record_values(record: dict) -> dict:
     raw_unit = record.get("unit", "").strip()
     carbon_ef = _float_or_none("carbon_emission")
     carbon_denom = record.get("carbon_emission_units_den", "").strip()
-    scrap = _float_or_none("scrap_rate")
-    recovery = _float_or_none("recovery_pct")
+    eol = {k: _float_or_none(k) for k in _EXCEL_EOL_KEYS}
 
     unit_to_si, _ = get_unit_info(raw_unit)
     if unit_to_si is None:
@@ -554,10 +610,20 @@ def _record_values(record: dict) -> dict:
         } if (carbon_ef is not None or carbon_denom) else None,
         # conversion factors, as MaterialDialog.get_values() saves them
         "cf": {raw_unit: {ans[0]: ans[1]}} if ans and ans[1] is not None else None,
-        "scrap_rate": scrap,
-        "post_demolition_recovery_percentage": recovery,
-        "is_recyclable": (scrap or 0) > 0 or (recovery or 0) > 0,
+        # the End-of-life columns -> nested end_of_life group, rates per the
+        # material unit; None when no rate is > 0 (the dialog leaves it out then)
+        "end_of_life": {
+            "reuse": {"percentage": eol["reuse_pct"], "rate": eol["reuse_rate"], "unit": raw_unit},
+            "scrap": {"percentage": eol["scrap_pct"], "rate": eol["scrap_rate"], "unit": raw_unit},
+            "dumping": {"rate": eol["dumping_rate"], "unit": raw_unit},
+        } if _eol_counts(eol) else None,
     }
+
+
+def _eol_counts(cells: dict) -> bool:
+    """End-of-life is saved only when a route's rate is > 0 (as in the dialog)."""
+    return any((cells.get(f"{key}_rate") or 0) > 0 for key, _ in EOL_ROUTES)
+
 
 
 def record_to_material_dict(record: dict) -> dict:
@@ -582,7 +648,7 @@ def record_to_material_dict(record: dict) -> dict:
         "state": {
             "included_in_carbon_emission": (_carbon(values).get("value") or 0) > 0
                                            and bool(_carbon(values).get("unit")),
-            "included_in_end_of_life": values["is_recyclable"],
+            "included_in_end_of_life": values["end_of_life"] is not None,
         },
         # Top-level routing/control flags - consumed before add_material() is called
         "_force_overwrite": bool(record.get("_duplicate_name", False)),
@@ -618,7 +684,7 @@ def _validate_for_engine(
 
     AUTO-EXCLUSIONS (row imports, flag silently set to False):
       4. state.included_in_carbon_emission → False if EF <= 0 or CF <= 0
-    (recyclability needs none: it is only on when scrap or recovery is > 0)
+    (End-of-life needs none: it is only saved when a rate is > 0)
     """
     v = values_dict.get("values", {})
     st = values_dict.get("state", {})
@@ -634,8 +700,8 @@ def _validate_for_engine(
             carbon_den=_carbon(v).get("unit") or "",
             emission=_carbon(v).get("value"),
             conversion=carbon_cf(v),
-            eol_on=False,  # no End-of-life columns in the file yet
-            reuse_pct=None, reuse_rate=None, scrap_pct=None, scrap_rate=None, dumping_rate=None,
+            eol_on=v.get("end_of_life") is not None,
+            **eol_fields(v),
         )
         if level == "error"
     ]
@@ -691,8 +757,11 @@ IMPORT_COLUMNS: list[tuple[str, str, bool]] = [
     ("carbon_emission_units_den", "Carbon Unit", False),
     ("conversion_factor", "Conversion Factor", True),
     ("carbon_emission_src", "Carbon EF Source", False),
+    ("reuse_pct", "Reuse %", True),
+    ("reuse_rate", "Reuse Rate", True),
+    ("scrap_pct", "Scrap %", True),
     ("scrap_rate", "Scrap Rate", True),
-    ("recovery_pct", "Recovery %", True),
+    ("dumping_rate", "Dumping Rate", True),
 ]
 
 # Col 0 is the selection checkbox; all IMPORT_COLUMNS data starts at col 1
@@ -724,8 +793,9 @@ _SHORT_WARNINGS = (
     ("Conversion factor is 0", "Zero conversion"),
     ("Conversion factor is required", "Missing conversion"),
     ("Unit mismatch", "Check conversion"),
-    ("Recovery percentage cannot", "Recovery over 100%"),
-    ("Both scrap rate", "No recyclability"),
+    ("End-of-life shares and rates cannot", "Negative end-of-life"),
+    ("Reuse and scrap shares add up", "Shares over 100%"),
+    ("All end-of-life rates are zero", "No end-of-life"),
     ("Unknown unit", "Unknown unit"),
     ("CID#ID", "Duplicate ID"),
     ("Component '", "Merged component"),
@@ -814,16 +884,20 @@ _DIALOG_TO_FIELD = {
     "carbon_emissions.unit": "carbon_emission_units_den",
     "carbon_emissions.src": "carbon_emission_src",
     "cf": "conversion_factor",               # carbon's, worked out (see _cell_text)
-    "scrap_rate": "scrap_rate",
-    "post_demolition_recovery_percentage": "recovery_pct",
+    # End-of-life, as eol_fields gives it (rates per the material unit)
+    **{f"eol.{k}": k for k in _EXCEL_EOL_KEYS},
 }
 
 
 def _cell_text(values: dict, key: str) -> str:
     """A dialog value (key may be a "group.key" path) as the text the import table holds.
-    "cf" is carbon's conversion factor, worked out from the saved answers."""
+    "cf" is carbon's conversion factor, worked out from the saved answers;
+    "eol.<field>" an End-of-life field (see unit_resolver.eol_fields)."""
     if key == "cf":
         value = carbon_cf(values)
+        return "" if value is None else _field_text(value)
+    if key.startswith("eol."):
+        value = eol_fields(values)[key[4:]]
         return "" if value is None else _field_text(value)
     if "." in key:
         group, key = key.split(".", 1)
@@ -964,13 +1038,6 @@ class ImportComponentTable(QTableWidget):
         record = self._rows[rows_idx]
         data = record_to_material_dict(record)
         data["state"]["allow_edit_checked"] = True
-        # open End-of-life ticked whenever the file filled it, even with 0s,
-        # so Update with no change gives the same values back (Carbon is
-        # ticked by the dialog whenever carbon data is present)
-        v = data["values"]
-        data["state"]["included_in_end_of_life"] = (
-            v["scrap_rate"] is not None
-            or v["post_demolition_recovery_percentage"] is not None)
         # parented to the window, not the table: main.qss strips the borders
         # of every QLineEdit inside a QTableView (in-cell editors)
         dialog = MaterialDialog(

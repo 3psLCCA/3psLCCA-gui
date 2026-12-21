@@ -6,6 +6,8 @@ Checks per file:
   2. The fields an SOR entry cannot do without have a value:
      name, unit and rate_src non-empty, rate a number.
   3. Every value has its type (devtools/material_json_check.py).
+  4. carbon_emission_units_den is only the 'per' unit (kg), never a full
+     unit with a <mass>CO₂ part (kgCO₂e/kg): the app adds kgCO₂e itself.
 And once per run: dev_notes/material_database_summary.md is rewritten.
 """
 import importlib.util
@@ -16,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from three_ps_lcca_gui.gui.components.structure.registry import material_catalog
+from three_ps_lcca_gui.gui.components.utils.unit_resolver import has_co2_label
 
 DB_ROOT = Path(material_catalog.__file__).parent / "material_database"
 FILES = sorted(DB_ROOT.rglob("*.json"))
@@ -74,6 +77,21 @@ def test_required_values(path):
             if isinstance(rate, bool) or not isinstance(rate, (int, float)):
                 problems.append(f"{ref}: rate is {rate!r}")
     assert not problems, f"{len(problems)} problem(s):\n" + "\n".join(problems[:20])
+
+
+@pytest.mark.parametrize("path", FILES, ids=_ids(FILES))
+def test_carbon_den_has_no_co2(path):
+    """The den is the 'per' unit only: 'kg', not 'kgCO₂e/kg' or 'kgCO₂/kg'.
+    A CO₂ part makes it an unknown unit, so its conversion factor is lost."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    problems = []
+    for sheet in data:
+        for i, item in enumerate(sheet.get("data", [])):
+            den = item.get("carbon_emission_units_den")
+            if isinstance(den, str) and has_co2_label(den):
+                problems.append(f"{sheet.get('sheetName', '?')}[{i}] {item.get('src_id', '')} "
+                                f"{item.get('name', '?')!r}: den {den!r}")
+    assert not problems, f"{len(problems)} den(s) with CO₂:\n" + "\n".join(problems[:20])
 
 
 @pytest.mark.parametrize("path", FILES, ids=_ids(FILES))

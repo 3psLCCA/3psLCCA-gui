@@ -25,7 +25,7 @@ import datetime as _dt
 import pandas as pd
 
 from ..utils.display_format import to_number
-from ..utils.unit_resolver import carbon_cf
+from ..utils.unit_resolver import carbon_cf, eol_fields
 
 CHUNKS = [
     ("CAT#Foundation",      "str_foundation"),
@@ -44,11 +44,14 @@ CID_COLUMNS = [
     "CID#Rate",
     "CID#Rate_Src",
     "CID#Carbon_Emission_Factor",
-    "CID#Carbon_Emission_units",
+    "CID#Carbon_Emission_units_den",
     "CID#Conversion_Factor",
     "CID#Carbon_Emission_Src",
+    "CID#Reuse_Pct",
+    "CID#Reuse_Rate",
+    "CID#Scrap_Pct",
     "CID#Scrap_Rate",
-    "CID#Recovery_Pct",
+    "CID#Dumping_Rate",
     "CID#Component",
 ]
 
@@ -115,6 +118,7 @@ def _chunk_to_rows(engine, chunk_key: str) -> list[dict]:
                 continue
             v = item.get("values", {})
             c = v.get("carbon_emissions") or {}
+            eol = eol_fields(v)
             db_orig = item.get("meta", {}).get("db_original", {})
             rows.append({
                 "CID#ID":                     v.get("src_id") or db_orig.get("src_id") or "",
@@ -124,11 +128,15 @@ def _chunk_to_rows(engine, chunk_key: str) -> list[dict]:
                 "CID#Rate":                   v.get("rate", ""),
                 "CID#Rate_Src":               v.get("rate_source", ""),
                 "CID#Carbon_Emission_Factor": _blank_if_zero(c.get("value")),
-                "CID#Carbon_Emission_units":  c.get("unit") or "",
+                "CID#Carbon_Emission_units_den":  c.get("unit") or "",
                 "CID#Conversion_Factor":      _blank_if_zero(carbon_cf(v)),
                 "CID#Carbon_Emission_Src":    c.get("src") or "",
-                "CID#Scrap_Rate":             _blank_if_zero(v.get("scrap_rate")),
-                "CID#Recovery_Pct":           _blank_if_zero(v.get("post_demolition_recovery_percentage")),
+                # End-of-life rates per the material unit (blank when not convertible)
+                "CID#Reuse_Pct":              _blank_if_zero(eol["reuse_pct"]),
+                "CID#Reuse_Rate":             _blank_if_zero(eol["reuse_rate"]),
+                "CID#Scrap_Pct":              _blank_if_zero(eol["scrap_pct"]),
+                "CID#Scrap_Rate":             _blank_if_zero(eol["scrap_rate"]),
+                "CID#Dumping_Rate":           _blank_if_zero(eol["dumping_rate"]),
                 "CID#Component":              comp_name,
             })
     return rows

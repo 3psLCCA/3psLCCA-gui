@@ -7,7 +7,7 @@ The rules under test:
     MaterialDialog returns back into the record and cells; Cancel does nothing.
   * record_to_material_dict decides meta.source at import: "excel_modified"
     only when the values differ from the file's, "excel" otherwise (format
-    differences and the blank-CF default are not edits). meta.db_original is
+    differences, and a factor the units work out themselves, are not edits). meta.db_original is
     always the file's values.
   * MaterialDialog's "Allow editing Excel-imported values" box locks / unlocks
     every input of an Excel row and, when unchecked, puts the file back.
@@ -25,6 +25,7 @@ from three_ps_lcca_gui.gui import themes  # noqa: E402
 from three_ps_lcca_gui.gui.components.structure import excel_importer as ei  # noqa: E402
 from three_ps_lcca_gui.gui.components.structure.material_flags import material_flag  # noqa: E402
 from three_ps_lcca_gui.gui.components.structure.widgets import material_dialog as md  # noqa: E402
+from three_ps_lcca_gui.gui.components.utils.unit_resolver import carbon_cf  # noqa: E402
 
 SHEET = "CAT#Foundation"
 COMP = "Excavation"
@@ -32,19 +33,34 @@ COMP = "Excavation"
 # every CID# column, in file order
 HEADER = [
     "CID#ID", "CID#Name", "CID#Quantity", "CID#Unit", "CID#Rate", "CID#Rate_Src",
-    "CID#Carbon_Emission_Factor", "CID#Carbon_Emission_units", "CID#Conversion_Factor",
-    "CID#Carbon_Emission_Src", "CID#Scrap_Rate", "CID#Recovery_Pct", "CID#Component",
+    "CID#Carbon_Emission_Factor", "CID#Carbon_Emission_units_den", "CID#Conversion_Factor",
+    "CID#Carbon_Emission_Src", "CID#Reuse_Pct", "CID#Reuse_Rate", "CID#Scrap_Pct",
+    "CID#Scrap_Rate", "CID#Dumping_Rate", "CID#Component",
 ]
 FIELDS = (
     "src_id", "name", "quantity", "unit", "rate", "rate_src",
     "carbon_emission", "carbon_emission_units_den", "conversion_factor",
-    "carbon_emission_src", "scrap_rate", "recovery_pct", "component",
+    "carbon_emission_src", "reuse_pct", "reuse_rate", "scrap_pct", "scrap_rate",
+    "dumping_rate", "component",
 )
+EOL = ("reuse_pct", "reuse_rate", "scrap_pct", "scrap_rate", "dumping_rate")
 EDITABLE = [f for f in FIELDS if f != "component"]
 
+EOL_INPUTS = ("reuse_pct_in", "reuse_rate_in", "scrap_pct_in", "scrap_rate_in", "dumping_rate_in")
 TEXT_INPUTS = ("name_in", "qty_in", "rate_in", "id_in", "src_in", "carbon_em_in",
-               "carbon_src_in", "conv_factor_in", "scrap_in", "recycling_perc_in")
-TOGGLES = ("unit_in", "carbon_denom_cb", "carbon_chk", "recycle_chk")
+               "carbon_src_in", *EOL_INPUTS)
+TOGGLES = ("unit_in", "carbon_denom_cb", "carbon_chk", "eol_chk",
+           "eol_unit:0", "eol_unit:1", "eol_unit:2")
+
+
+def widget(d, name):
+    """A dialog input by name; "cf:Carbon" is carbon's Conversion Factor and
+    "eol_unit:i" the i-th End-of-life route's Per Unit."""
+    if name.startswith("cf:"):
+        return d._cf_inputs[name[3:]]
+    if name.startswith("eol_unit:"):
+        return d._eol_unit_cbs[int(name[9:])]
+    return getattr(d, name)
 
 
 # ── helpers ─────────────────────────────────────────────────────────────
@@ -60,8 +76,8 @@ def row(**kw):
 
 FULL = dict(src_id="A-1", name="Concrete M25", quantity="12", unit="m3", rate="4500",
             rate_src="DSR 2023", carbon_emission="0.25", carbon_emission_units_den="kg",
-            conversion_factor="2400", carbon_emission_src="ICE v3", scrap_rate="50",
-            recovery_pct="90")
+            conversion_factor="2400", carbon_emission_src="ICE v3", reuse_pct="10",
+            reuse_rate="2000", scrap_pct="70", scrap_rate="50", dumping_rate="300")
 
 
 def write_wb(path, rows, header=HEADER, sheet=SHEET):
@@ -245,20 +261,21 @@ class TestOriginalAtUpload:
 
     def test_numeric_cells_read_the_same_into_record_and_original(self, tmp_path):
         path = write_wb(tmp_path / "n.xlsx",
-                        [["ID1", "Sand", 5, "m3", 100.5, "", 0.2, "m3", None, "", 0, 90, COMP]])
+                        [["ID1", "Sand", 5, "m3", 100.5, "", 0.2, "m3", None, "",
+                          10, 2000.5, 70, 0, 300, COMP]])
         r = ei.verify_schema(ei.parse_excel(path)["materials"])[SHEET][0]
         for f in FIELDS:
             if f not in ("conversion_factor",):
                 assert r[f] == r["_original"][f], f
         assert source(r) == "excel"
 
-    def test_verify_cf_default_does_not_touch_original(self, tmp_path):
+    def test_same_unit_blank_cf_needs_nothing(self, tmp_path):
         r = wb_rows(tmp_path, [row(unit="kg", carbon_emission="0.2",
                                    carbon_emission_units_den="kg")])[SHEET][0]
-        assert r["conversion_factor"] == "1"
-        assert r["_original"]["conversion_factor"] == ""
+        assert r["conversion_factor"] == "" == r["_original"]["conversion_factor"]
         assert source(r) == "excel"
-        assert mat(r)["values"]["conversion_factor"] == 1.0
+        assert mat(r)["values"]["cf"] is None  # the units work it out: 1
+        assert carbon_cf(mat(r)["values"]) == 1.0
         assert mat(r)["meta"]["db_original"]["conversion_factor"] is None
 
     def test_blank_cf_different_units_stays_blank_everywhere(self, tmp_path):
@@ -266,18 +283,19 @@ class TestOriginalAtUpload:
                                    carbon_emission_units_den="kg")])[SHEET][0]
         assert r["conversion_factor"] == "" == r["_original"]["conversion_factor"]
         assert r["_errors"]  # the dialog would refuse it too
-        assert mat(r)["values"]["conversion_factor"] is None
+        assert carbon_cf(mat(r)["values"]) is None
 
-    def test_blank_cf_same_dimension_other_unit_is_not_defaulted(self, tmp_path):
+    def test_blank_cf_same_kind_other_unit_converts_by_itself(self, tmp_path):
         r = wb_rows(tmp_path, [row(unit="t", carbon_emission="0.2",
                                    carbon_emission_units_den="kg")])[SHEET][0]
-        assert r["conversion_factor"] == ""
-        assert mat(r)["values"]["conversion_factor"] is None
+        assert r["conversion_factor"] == "" and r["_errors"] == []
+        assert mat(r)["values"]["cf"] is None
+        assert carbon_cf(mat(r)["values"]) == 1000.0
 
     def test_cf_not_defaulted_without_an_emission_factor(self, tmp_path):
         r = wb_rows(tmp_path, [row(unit="kg", carbon_emission_units_den="kg")])[SHEET][0]
         assert r["conversion_factor"] == ""
-        assert mat(r)["values"]["conversion_factor"] is None
+        assert mat(r)["values"]["cf"] is None
         assert source(r) == "excel"
 
     def test_original_is_not_aliased_with_the_record(self, tmp_path):
@@ -326,8 +344,7 @@ class TestOriginalAtUpload:
 # ═════════════════════════ record_to_material_dict ══════════════════════
 
 
-NUMERIC = ("quantity", "rate", "carbon_emission", "conversion_factor",
-           "scrap_rate", "recovery_pct")
+NUMERIC = ("quantity", "rate", "carbon_emission", "conversion_factor", *EOL)
 
 
 class TestImportFlag:
@@ -356,7 +373,7 @@ class TestImportFlag:
     @pytest.mark.parametrize("field", NUMERIC)
     def test_python_float_written_back_is_not_an_edit(self, field):
         r = handmade(**{**FULL, field: "12.50"})
-        r[field] = ei._cell_text(field, 12.5)
+        r[field] = ei._field_text(12.5)  # how edit_row writes a number back
         assert source(r) == "excel"
 
     @pytest.mark.parametrize("field,new", [
@@ -364,7 +381,8 @@ class TestImportFlag:
         ("unit", "kg"), ("rate", "4501"), ("rate_src", "Market"),
         ("carbon_emission", "0.26"), ("carbon_emission_units_den", "t"),
         ("conversion_factor", "2401"), ("carbon_emission_src", "IPCC"),
-        ("scrap_rate", "51"), ("recovery_pct", "91"),
+        ("reuse_pct", "11"), ("reuse_rate", "2001"), ("scrap_pct", "71"),
+        ("scrap_rate", "51"), ("dumping_rate", "301"),
     ])
     def test_any_field_changed_is_modified(self, field, new):
         r = handmade(**FULL)
@@ -403,8 +421,7 @@ class TestImportFlag:
         r.update(scrap_rate=before["scrap_rate"])
         assert source(r) == "excel"
 
-    @pytest.mark.parametrize("field", ("rate", "carbon_emission", "scrap_rate",
-                                       "recovery_pct", "conversion_factor"))
+    @pytest.mark.parametrize("field", ("rate", "carbon_emission", *EOL))
     def test_blank_and_zero_differ(self, field):
         r = handmade(**{**FULL, field: ""})
         r[field] = "0"
@@ -419,10 +436,21 @@ class TestImportFlag:
             r["conversion_factor"] = cf
             assert source(r) == "excel", cf
 
-    def test_cf_changed_from_default_is_an_edit(self):
+    def test_cf_for_one_kind_is_not_used(self):
+        """kg to kg is always 1: a factor typed for it is not saved (verify
+        warns), so it is not an edit."""
         r = handmade(unit="kg", carbon_emission="0.2", carbon_emission_units_den="kg")
         r["conversion_factor"] = "2"
-        assert source(r) == "excel_modified"
+        assert source(r) == "excel"
+        assert carbon_cf(mat(r)["values"]) == 1.0
+
+    @pytest.mark.parametrize("cf", ["0", "-5"])
+    def test_zero_or_negative_cf_in_file_is_blank(self, cf):
+        """Never saved, so the import is not flagged as an edit."""
+        r = handmade(unit="m3", carbon_emission="0.2", carbon_emission_units_den="kg",
+                     conversion_factor=cf)
+        assert mat(r)["values"]["cf"] is None
+        assert source(r) == "excel"
 
     def test_explicit_cf_one_in_file_and_blank_now_same_units(self):
         r = handmade(unit="kg", carbon_emission="0.2", carbon_emission_units_den="kg",
@@ -432,7 +460,7 @@ class TestImportFlag:
 
     def test_blank_cf_different_units_stays_none(self):
         r = handmade(unit="m3", carbon_emission="0.2", carbon_emission_units_den="kg")
-        assert mat(r)["values"]["conversion_factor"] is None
+        assert carbon_cf(mat(r)["values"]) is None
         assert source(r) == "excel"
 
     def test_filling_a_missing_cf_is_an_edit(self):
@@ -454,8 +482,7 @@ class TestImportFlag:
 
     def test_db_original_blanks_are_none(self):
         snap = mat(handmade())["meta"]["db_original"]
-        for f in ("src_id", "rate_src", "carbon_emission", "conversion_factor",
-                  "scrap_rate", "recovery_pct"):
+        for f in ("src_id", "rate_src", "carbon_emission", "conversion_factor", *EOL):
             assert snap[f] is None, f
 
     def test_db_original_is_a_fresh_dict_each_time(self):
@@ -475,12 +502,11 @@ class TestImportFlag:
 
     def test_state_flags_follow_current_values(self):
         r = handmade(**FULL)
-        r.update(carbon_emission="", carbon_emission_units_den="", scrap_rate="",
-                 recovery_pct="")
+        r.update(carbon_emission="", carbon_emission_units_den="", **{k: "" for k in EOL})
         m = mat(r)
         assert material_flag(m) == "excel_modified"
         assert m["state"]["included_in_carbon_emission"] is False
-        assert m["state"]["included_in_recyclability"] is False
+        assert m["state"]["included_in_end_of_life"] is False
 
     def test_original_missing_columns_vs_blank_written_back(self):
         r = {"name": "Sand", "quantity": "1", "unit": "m3", "rate": "5", "component": COMP}
@@ -549,9 +575,10 @@ class TestEditRowWriteBack:
             fake_edit(monkeypatch, tbl, 0, {"rate": rate, "material_name": f"n{rate}"})
         assert rec_of(tbl, 0)["_original"] == orig
 
-    def test_carbon_unit_written_back_as_the_denominator(self, table, monkeypatch):
+    def test_carbon_unit_written_back(self, table, monkeypatch):
         w, tbl = table([handmade(**FULL)])
-        fake_edit(monkeypatch, tbl, 0, {"carbon_unit": "kgCO₂e/t"})
+        fake_edit(monkeypatch, tbl, 0, {"carbon_emissions": {"value": 0.25, "unit": "t",
+                                                            "src": "ICE v3"}})
         r = rec_of(tbl, 0)
         assert r["carbon_emission_units_den"] == "t"
         assert tbl.item(0, col("carbon_emission_units_den")).text() == "t"
@@ -574,13 +601,13 @@ class TestEditRowWriteBack:
         assert source(r) == "excel_modified"
         assert mat(r)["meta"]["db_original"]["rate"] is None
 
-    def test_edit_to_blank_cf_same_units_is_defaulted_and_not_an_edit(self, table,
-                                                                     monkeypatch):
+    def test_edit_to_blank_cf_same_units_is_worked_out_and_not_an_edit(self, table,
+                                                                      monkeypatch):
         w, tbl = table([handmade(unit="kg", carbon_emission="0.2",
                                  carbon_emission_units_den="kg")])
-        fake_edit(monkeypatch, tbl, 0, {"conversion_factor": None})
+        fake_edit(monkeypatch, tbl, 0, {"cf": None})
         r = rec_of(tbl, 0)
-        assert r["conversion_factor"] == "1"  # re-checked like on upload
+        assert r["conversion_factor"] == "1"  # the units' own factor, written back
         assert r["_original"]["conversion_factor"] == ""
         assert source(r) == "excel"
 
@@ -602,9 +629,11 @@ class TestEditRowWriteBack:
 
 def assert_locked(d, locked):
     for name in TEXT_INPUTS:
-        assert getattr(d, name).isReadOnly() == locked, name
+        assert widget(d, name).isReadOnly() == locked, name
     for name in TOGGLES:
-        assert getattr(d, name).isEnabled() == (not locked), name
+        assert widget(d, name).isEnabled() == (not locked), name
+    if locked:  # a cf field is locked by disabling it; unlocked, it depends on the row
+        assert not widget(d, "cf:Carbon").isEnabled()
 
 
 class TestAllowEditLock:
@@ -657,14 +686,12 @@ class TestAllowEditLock:
             for checked in (True, False):
                 d._allow_edit_chk.setChecked(checked)
                 # (rate/unit/carbon follow the old DB lock there, as before;
-                # the Excel lock must not touch name/qty/recycling)
+                # the Excel lock must not touch name/qty/End-of-life)
                 for name in ("name_in", "qty_in"):
                     assert getattr(d, name).isReadOnly(), (mode, checked, name)
-                if mode == "emissions_only":
-                    assert d.scrap_in.isReadOnly() and d.recycling_perc_in.isReadOnly()
-                else:
-                    assert not d.scrap_in.isReadOnly()
-                    assert not d.recycling_perc_in.isReadOnly()
+                for name in EOL_INPUTS:
+                    assert getattr(d, name).isReadOnly() == (mode == "emissions_only"), \
+                        (mode, checked, name)
 
     def test_database_material_quantity_stays_editable_when_locked(self, dialog):
         data = {
@@ -674,13 +701,13 @@ class TestAllowEditLock:
                      "db_original": {"action": "internal_db", "name": "DB Sand",
                                      "unit": "m3", "rate": 100.0, "db_key": "k"}},
             "state": {"included_in_carbon_emission": False,
-                      "included_in_recyclability": False},
+                      "included_in_end_of_life": False},
         }
         d = dialog(data, allow_edit=False)
         assert d.rate_in.isReadOnly()  # the DB-filled inputs are locked
         assert not d.qty_in.isReadOnly()
         assert not d.name_in.isReadOnly()
-        assert not d.scrap_in.isReadOnly()
+        assert not d.scrap_rate_in.isReadOnly()
         d._allow_edit_chk.setChecked(True)
         d._allow_edit_chk.setChecked(False)
         assert not d.qty_in.isReadOnly()
@@ -700,11 +727,12 @@ def edit_everything(d):
     d.carbon_chk.setChecked(True)
     d.carbon_em_in.setText("9")
     set_unit(d.carbon_denom_cb, "t")
-    d.conv_factor_in.setText("5")
+    widget(d, "cf:Carbon").setText("5")
     d.carbon_src_in.setText("Other carbon")
-    d.recycle_chk.setChecked(True)
-    d.scrap_in.setText("1")
-    d.recycling_perc_in.setText("2")
+    d.eol_chk.setChecked(True)
+    for i, name in enumerate(EOL_INPUTS, 1):
+        getattr(d, name).setText(str(i))
+    set_unit(d._eol_unit_cbs[1], "t")
 
 
 def assert_shows_file(d, f):
@@ -722,12 +750,14 @@ def assert_shows_file(d, f):
         assert d.carbon_denom_cb.currentData() == f["carbon_emission_units_den"]
         assert d.carbon_src_in.text() == f["carbon_emission_src"]
         if f["conversion_factor"]:
-            assert numeric_text(d.conv_factor_in.text()) == numeric_text(
+            assert numeric_text(widget(d, "cf:Carbon").text()) == numeric_text(
                 f["conversion_factor"])
-    has_recycle = bool(f["scrap_rate"] or f["recovery_pct"])
-    assert d.recycle_chk.isChecked() == has_recycle
-    assert numeric_text(d.scrap_in.text()) == numeric_text(f["scrap_rate"])
-    assert numeric_text(d.recycling_perc_in.text()) == numeric_text(f["recovery_pct"])
+    has_eol = any(float(f[f"{k}_rate"] or 0) > 0 for k in ("reuse", "scrap", "dumping"))
+    assert d.eol_chk.isChecked() == has_eol
+    for name, key in zip(EOL_INPUTS, EOL):
+        assert numeric_text(getattr(d, name).text()) == numeric_text(f[key]), key
+    # the file's rates are per the material unit
+    assert all(cb.currentData() == f["unit"] for cb in d._eol_unit_cbs)
 
 
 class TestUncheckRestoresTheFile:
@@ -743,9 +773,7 @@ class TestUncheckRestoresTheFile:
         d = dialog(r)
         edit_everything(d)
         d._allow_edit_chk.setChecked(False)
-        expected = orig_values(r)
-        expected.pop("is_recyclable")  # not part of the dialog's values
-        assert d.get_values()["values"] == expected
+        assert d.get_values()["values"] == orig_values(r)
 
     @pytest.mark.parametrize("field,value", [
         ("carbon_emission", "0.179"),
@@ -759,30 +787,33 @@ class TestUncheckRestoresTheFile:
         edit_everything(d)
         d._allow_edit_chk.setChecked(False)
         got = d.get_values()["values"]
-        key = {"quantity": "quantity", "rate": "rate", "carbon_emission": "carbon_emission",
-               "conversion_factor": "conversion_factor"}[field]
-        assert got[key] == float(value)
+        read = {"quantity": lambda v: v["quantity"], "rate": lambda v: v["rate"],
+                "carbon_emission": lambda v: v["carbon_emissions"]["value"],
+                "conversion_factor": carbon_cf}[field]
+        assert read(got) == float(value)
 
-    def test_includes_come_back_off_for_a_row_without_carbon_or_recycling(self, dialog):
+    def test_includes_come_back_off_for_a_row_without_carbon_or_end_of_life(self, dialog):
         r = handmade(src_id="S1", rate_src="Mkt")
         d = dialog(r)
         edit_everything(d)  # turns both sections on
-        assert d.carbon_chk.isChecked() and d.recycle_chk.isChecked()
+        assert d.carbon_chk.isChecked() and d.eol_chk.isChecked()
         d._allow_edit_chk.setChecked(False)
         assert not d.carbon_chk.isChecked()
-        assert not d.recycle_chk.isChecked()
+        assert not d.eol_chk.isChecked()
         assert_shows_file(d, r["_original"])
 
     def test_includes_come_back_on_after_being_switched_off(self, dialog):
         r = handmade(**FULL)
         d = dialog(r)
         d.carbon_chk.setChecked(False)
-        d.recycle_chk.setChecked(False)
+        d.eol_chk.setChecked(False)
         d._allow_edit_chk.setChecked(False)
-        assert d.carbon_chk.isChecked() and d.recycle_chk.isChecked()
+        assert d.carbon_chk.isChecked() and d.eol_chk.isChecked()
 
-    def test_only_scrap_in_file(self, dialog):
-        r = handmade(scrap_rate="40")
+    @pytest.mark.parametrize("kw", [dict(scrap_rate="40"), dict(scrap_pct="20")],
+                             ids=["scrap_rate_only", "share_without_rate"])
+    def test_only_some_end_of_life_in_file(self, dialog, kw):
+        r = handmade(**kw)
         d = dialog(r)
         edit_everything(d)
         d._allow_edit_chk.setChecked(False)
@@ -800,11 +831,11 @@ class TestUncheckRestoresTheFile:
         r = handmade(unit="kg", carbon_emission="0.2", carbon_emission_units_den="kg")
         d = dialog(r)
         set_unit(d.unit_in, "m3")
-        d.conv_factor_in.setText("2400")
+        widget(d, "cf:Carbon").setText("2400")
         d._allow_edit_chk.setChecked(False)
         assert d.unit_in.currentData() == "kg"
         assert d.carbon_denom_cb.currentData() == "kg"
-        assert numeric_text(d.conv_factor_in.text()) == 1.0
+        assert numeric_text(widget(d, "cf:Carbon").text()) == 1.0
 
     def test_uncheck_then_recheck_keeps_values_editable_and_importable(self, dialog):
         r = handmade(**FULL)
@@ -834,9 +865,11 @@ NO_CHANGE_ROWS = {
     "carbon_cf_same_dimension": dict(unit="t", carbon_emission="0.2",
                                      carbon_emission_units_den="kg",
                                      conversion_factor="1000"),
-    "recycle_both": dict(scrap_rate="50", recovery_pct="90"),
-    "recycle_scrap_only": dict(scrap_rate="50"),
-    "recycle_recovery_only": dict(recovery_pct="90"),
+    "eol_all": dict(reuse_pct="10", reuse_rate="2000", scrap_pct="70", scrap_rate="50",
+                    dumping_rate="300"),
+    "eol_scrap_only": dict(scrap_pct="50", scrap_rate="40"),
+    "eol_rate_only": dict(dumping_rate="300"),
+    "eol_share_without_rate": dict(scrap_pct="20"),  # left out, as the dialog does
     "rate_decimals": dict(rate="4500.75"),
     "formatted_numbers": dict(quantity="10.00", rate="100.0"),
 }
@@ -861,8 +894,8 @@ class TestRealDialogUpdateWithoutChange:
 
     @pytest.mark.parametrize("kw", [dict(quantity="12.345"),
                                     dict(scrap_rate="12.345"),
-                                    dict(recovery_pct="33.333")],
-                             ids=["quantity", "scrap", "recovery"])
+                                    dict(reuse_pct="33.333", reuse_rate="5")],
+                             ids=["quantity", "scrap_rate", "reuse_share"])
     def test_more_than_two_decimals_survive_update(self, table, monkeypatch, kw):
         w, tbl = table([handmade(**kw)])
         real_edit(monkeypatch, tbl, 0)
@@ -878,8 +911,8 @@ class TestRealDialogUpdateWithoutChange:
         assert not r["_errors"]
         assert source(r) == "excel"
 
-    def test_zero_recovery_with_scrap_survives_update(self, table, monkeypatch):
-        w, tbl = table([handmade(scrap_rate="10", recovery_pct="0")])
+    def test_zero_share_with_a_rate_survives_update(self, table, monkeypatch):
+        w, tbl = table([handmade(scrap_rate="10", reuse_pct="0")])
         real_edit(monkeypatch, tbl, 0)
         assert source(rec_of(tbl, 0)) == "excel"
 
@@ -984,13 +1017,13 @@ class TestRealDialogEdits:
         assert source(r) == "excel_modified"
         assert mat(r)["meta"]["db_original"]["rate"] is None
 
-    def test_fixing_missing_cf_by_unit_suggestion_is_not_modified(self, table, monkeypatch):
-        """A blank CF filled with the units' own ratio is what the report
-        assumes anyway (material_flag), so the row stays plain excel."""
+    def test_blank_cf_worked_out_by_the_units_is_not_modified(self, table, monkeypatch):
+        """A blank CF written back as the units' own ratio is what the report
+        uses anyway (material_flag), so the row stays plain excel."""
         w, tbl = table([handmade(unit="t", carbon_emission="0.2",
                                  carbon_emission_units_den="kg")])
-        assert rec_of(tbl, 0)["_errors"]
-        real_edit(monkeypatch, tbl, 0)  # the dialog suggests 1000
+        assert not rec_of(tbl, 0)["_errors"]  # t to kg converts by itself
+        real_edit(monkeypatch, tbl, 0)  # the dialog shows 1000
         r = rec_of(tbl, 0)
         assert not r["_errors"]
         assert float(r["conversion_factor"]) == 1000.0

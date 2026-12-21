@@ -32,10 +32,14 @@ def _state(d):
         "per_unit": d.carbon_denom_cb.currentIndex(),
         "per_unit_enabled": d.carbon_denom_cb.isEnabled(),
         "carbon_source": d.carbon_src_in.text(),
-        "conversion": d.conv_factor_in.text(),
-        "recycle_on": d.recycle_chk.isChecked(),
-        "scrap": d.scrap_in.text(),
-        "recovery": d.recycling_perc_in.text(),
+        "conversion": {who: inp.text() for who, inp in d._cf_inputs.items()},
+        "cf_answers": dict(d._cf_answers),
+        "eol_on": d.eol_chk.isChecked(),
+        "reuse_pct": d.reuse_pct_in.text(),
+        "reuse_rate": d.reuse_rate_in.text(),
+        "scrap_pct": d.scrap_pct_in.text(),
+        "scrap_rate": d.scrap_rate_in.text(),
+        "dumping_rate": d.dumping_rate_in.text(),
         "allow_edit": d._allow_edit_chk.isChecked(),
         "db_item": d._sor_item is not None,
     }
@@ -54,10 +58,13 @@ def _fill_from_db(d):
     d.carbon_em_in.setText("0.11")
     d.carbon_denom_cb.setCurrentIndex(5)
     d.carbon_src_in.setText("IFC")
-    d.conv_factor_in.setText("2400")
-    d.recycle_chk.setChecked(True)
-    d.scrap_in.setText("50")
-    d.recycling_perc_in.setText("90")
+    d._cf_inputs["Carbon"].setText("2400")
+    d.eol_chk.setChecked(True)
+    d.reuse_pct_in.setText("20")
+    d.reuse_rate_in.setText("2000")
+    d.scrap_pct_in.setText("70")
+    d.scrap_rate_in.setText("50")
+    d.dumping_rate_in.setText("300")
     d._lock_autofilled_fields(True)
 
 

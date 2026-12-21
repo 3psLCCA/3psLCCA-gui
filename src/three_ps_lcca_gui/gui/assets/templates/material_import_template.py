@@ -60,19 +60,29 @@ COLUMNS = [
     ("CID#Carbon_Emission_Factor", "Emission factor (kgCO₂e)", OPT,
      "kgCO₂e emitted per ONE carbon unit (the next column). Leave blank to skip carbon "
      "for this item.", 16),
-    ("CID#Carbon_Emission_units", "Carbon unit (per …)", IF_,
+    ("CID#Carbon_Emission_units_den", "Carbon unit (per …)", IF_,
      "Needed when an emission factor is entered. Only the 'per' unit, e.g. kg for "
-     "kgCO₂e/kg. Do not type kgCO₂e here: the app adds it.", 14),
+     "kgCO₂e/kg. Do not type kgCO₂e here: the app adds it. To give the full unit "
+     "instead, name the column CID#Carbon_Emission_units and write kgCO2e/<per unit>, "
+     "e.g. kgCO2e/kg (kgCO2e only: a file with tCO2e or gCO2e is not imported).", 14),
     ("CID#Conversion_Factor", "Conversion factor", IF_,
-     "Needed when Unit and Carbon unit differ: how many carbon units are in one unit "
-     "(e.g. 1060 kg per m of pile, 2400 kg per m3 of concrete, 1000 kg per t). "
-     "Blank is taken as 1 when both units are the same.", 14),
+     "Needed when Unit and Carbon unit measure different things: how many carbon units "
+     "are in one unit (e.g. 1060 kg per m of pile, 2400 kg per m3 of concrete). "
+     "Units of one kind (t and kg) convert by themselves: leave it blank.", 14),
     ("CID#Carbon_Emission_Src", "Emission factor source", OPT,
      "Where the emission factor comes from, e.g. IFC, ICE database.", 22),
+    ("CID#Reuse_Pct", "Reuse share %", OPT,
+     "End-of-life: share of the quantity reused after demolition, 0 to 100.", 12),
+    ("CID#Reuse_Rate", "Reuse rate", OPT,
+     "End-of-life: value of one unit reused (plain number, per the unit in Unit).", 12),
+    ("CID#Scrap_Pct", "Scrap share %", OPT,
+     "End-of-life: share of the quantity sold as scrap, 0 to 100. Reuse + scrap "
+     "cannot be over 100; the rest is dumped.", 12),
     ("CID#Scrap_Rate", "Scrap rate", OPT,
-     "Scrap value per unit (plain number). With recovery %, describes recyclability.", 12),
-    ("CID#Recovery_Pct", "Recovery %", OPT,
-     "Percentage recovered after demolition, 0 to 100.", 12),
+     "End-of-life: scrap value of one unit (plain number, per the unit in Unit).", 12),
+    ("CID#Dumping_Rate", "Dumping rate", OPT,
+     "End-of-life: cost to dump one unit (plain number, per the unit in Unit). "
+     "End-of-life is left out when every rate is blank or 0.", 12),
     ("CID#Component", "Component", OPT,
      "Group inside the sheet, e.g. Pile, Pier, Deck slab. Blank goes to 'Uncategorised'.", 18),
 ]
@@ -82,14 +92,16 @@ COL = {c[0]: get_column_letter(i + 1) for i, c in enumerate(COLUMNS)}
 # one illustrative row per sheet (values are examples only)
 EXAMPLES = {
     "CAT#Foundation": ["12.26", "Example material 1", 100, "m", 7501, "Example rate source",
-                       0.11, "kg", 1060, "Example emission source", None, None, "Pile"],
+                       0.11, "kg", 1060, "Example emission source",
+                       None, None, None, None, None, "Pile"],
     "CAT#Sub-Structure": ["", "Example material 2", 50, "m3", 9000, "Example rate source",
-                          0.159, "kg", 2400, "Example emission source", None, None, "Pier"],
+                          0.159, "kg", 2400, "Example emission source",
+                          None, None, None, None, None, "Pier"],
     "CAT#Super-Structure": ["", "Example material 3", 25, "t", 75000, "Example rate source",
-                            1.99, "kg", 1000, "Example emission source", 30000, 90,
-                            "Deck slab"],
+                            1.99, "kg", None, "Example emission source",
+                            10, 40000, 85, 30000, 500, "Deck slab"],
     "CAT#Misc": ["", "Example material 4", 20, "m", 12000, "Example rate source",
-                 None, None, None, None, None, None, "Expansion joint"],
+                 None, None, None, None, None, None, None, None, None, "Expansion joint"],
 }
 
 
@@ -160,7 +172,7 @@ def _workbook() -> Workbook:
         "Leave rows 1 to 3 as they are: row 1 shows the colour key, row 2 a short label, and row 3 the "
         "CID# headers the app reads. Do not rename or delete the CID# headers.",
         "Type plain numbers (no units, no formulas) in number columns: Quantity, Rate, Emission factor, "
-        "Conversion factor, Scrap rate, Recovery %.",
+        "Conversion factor and the End-of-life shares and rates.",
         "Save as .xlsx. In 3psLCCA open Construction Work Data, press Import and pick this "
         "file. The preview lists every item with its errors and warnings before anything is imported.",
     ], 1):
@@ -300,17 +312,19 @@ def _workbook() -> Workbook:
                                        "'Also accepted' column work too (cum, sqm, MT …); anything "
                                        "else is shown as an unknown-unit warning on import.")
         dv_unit.add(f"{COL['CID#Unit']}4:{COL['CID#Unit']}{LAST}")
-        dv_unit.add(f"{COL['CID#Carbon_Emission_units']}4:{COL['CID#Carbon_Emission_units']}{LAST}")
+        dv_unit.add(f"{COL['CID#Carbon_Emission_units_den']}4:{COL['CID#Carbon_Emission_units_den']}{LAST}")
         dv_num = DataValidation(type="decimal", operator="greaterThanOrEqual", formula1="0",
                                 allow_blank=True, errorStyle="stop", showErrorMessage=True,
                                 errorTitle="Number needed", error="Enter a plain number, 0 or more.")
         for h in ("CID#Quantity", "CID#Rate", "CID#Carbon_Emission_Factor",
-                  "CID#Conversion_Factor", "CID#Scrap_Rate"):
+                  "CID#Conversion_Factor", "CID#Reuse_Rate", "CID#Scrap_Rate",
+                  "CID#Dumping_Rate"):
             dv_num.add(f"{COL[h]}4:{COL[h]}{LAST}")
         dv_pct = DataValidation(type="decimal", operator="between", formula1="0", formula2="100",
                                 allow_blank=True, errorStyle="stop", showErrorMessage=True,
-                                errorTitle="0 to 100", error="Recovery % is a number from 0 to 100.")
-        dv_pct.add(f"{COL['CID#Recovery_Pct']}4:{COL['CID#Recovery_Pct']}{LAST}")
+                                errorTitle="0 to 100", error="A share is a number from 0 to 100.")
+        for h in ("CID#Reuse_Pct", "CID#Scrap_Pct"):
+            dv_pct.add(f"{COL[h]}4:{COL[h]}{LAST}")
         for dv in (dv_unit, dv_num, dv_pct):
             s.add_data_validation(dv)
 

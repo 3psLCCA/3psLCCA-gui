@@ -26,11 +26,11 @@ after the mark (abc¹, edf§²): see material_db_key and report_databases.
 "Changed" means a value differs from the snapshot now: a value edited and
 set back is unchanged. Which values count:
     excel             every field (ID, name, quantity, unit, rate, sources,
-                      emission factor and unit, conversion factor, scrap,
-                      recovery)
+                      emission factor and unit, conversion factor, and the
+                      End-of-life shares, rates and the units they are per)
     db / custom_db    only what the database fills in (ID, unit, rate,
                       sources, emission factor and unit, conversion factor);
-                      name, quantity, scrap and recovery are the user's
+                      name, quantity and End-of-life are the user's
 
 No Qt: safe to call from the report builders.
 """
@@ -64,8 +64,11 @@ _TEXT_FIELDS = {
 }
 _NUMBER_FIELDS = {
     "excel": {"quantity": "quantity", "rate": "rate", "carbon_emissions.value": "carbon_emission",
-              "scrap_rate": "scrap_rate",
-              "post_demolition_recovery_percentage": "recovery_pct"},
+              "end_of_life.reuse.percentage": "reuse_pct",
+              "end_of_life.reuse.rate": "reuse_rate",
+              "end_of_life.scrap.percentage": "scrap_pct",
+              "end_of_life.scrap.rate": "scrap_rate",
+              "end_of_life.dumping.rate": "dumping_rate"},
     "db": {"rate": "rate", "carbon_emissions.value": "carbon_emission"},
 }
 
@@ -137,6 +140,11 @@ def _differs(values: dict, original: dict, kind: str) -> bool:
                         carbon_emission_src=None)
         if _dict(values).get("carbon_emissions") is None:
             original["conversion_factor"] = None
+    if kind == "excel" and not any((_number(original.get(f"{k}_rate")) or 0) > 0
+                                   for k in ("reuse", "scrap", "dumping")):
+        # likewise End-of-life is saved only when a rate is > 0
+        original = dict(original, reuse_pct=None, reuse_rate=None, scrap_pct=None,
+                        scrap_rate=None, dumping_rate=None)
 
     for v_key, o_key in _TEXT_FIELDS[kind].items():
         if _text(_value(values, v_key)) != _text(original.get(o_key)):
@@ -153,6 +161,11 @@ def _differs(values: dict, original: dict, kind: str) -> bool:
     unit, o_unit = _unit(values.get("unit")), _unit(original.get("unit"))
     if unit != o_unit:
         return True
+    if kind == "excel":
+        # the file's End-of-life rates are per the material unit
+        for route in _dict(values.get("end_of_life")).values():
+            if _unit(_dict(route).get("unit")) not in ("", o_unit):
+                return True
 
     denom = _unit(_value(values, "carbon_emissions.unit"))
     o_denom = _unit(original.get("carbon_emission_units_den"))
@@ -160,8 +173,8 @@ def _differs(values: dict, original: dict, kind: str) -> bool:
         return True
 
     cf, o_cf = carbon_cf(values), _number(original.get("conversion_factor"))
-    if kind == "db" and o_cf == 0:
-        o_cf = None                       # the dialog leaves a 0 CF blank
+    if o_cf is not None and o_cf <= 0:
+        o_cf = None                       # a 0 or negative CF is never saved: blank
     if o_cf is None:
         # A blank CF is filled by the units: 1 for the same unit, the ratio
         # for the same dimension. That value, or still blank, is unchanged.
@@ -192,11 +205,10 @@ def _same_number(a, b) -> bool:
 
 
 def _value(values: dict, key: str):
-    """values[key], or values[group][key] for a "group.key" path (group may be None)."""
-    if "." in key:
-        group, key = key.split(".", 1)
-        return _dict(values.get(group)).get(key)
-    return values.get(key)
+    """values[key], or the value at a "group.key" path (any group may be None)."""
+    for part in key.split("."):
+        values = _dict(values).get(part)
+    return values
 
 
 def _dict(value) -> dict:

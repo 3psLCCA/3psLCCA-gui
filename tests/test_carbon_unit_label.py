@@ -12,7 +12,8 @@ from three_ps_lcca_gui.gui.components.structure import excel_importer as ei  # n
 
 ALL_KEYS = ("src_id", "name", "quantity", "unit", "rate", "rate_src",
             "carbon_emission", "carbon_emission_units_den", "conversion_factor",
-            "carbon_emission_src", "scrap_rate", "recovery_pct", "component")
+            "carbon_emission_src", "reuse_pct", "reuse_rate", "scrap_pct", "scrap_rate", "dumping_rate",
+            "component")
 PREFIX = "Carbon unit saved as 'kgCO₂e/{}'"
 
 
@@ -75,13 +76,10 @@ def test_plain_den_no_warning(den):
     assert not any("Carbon unit saved as" in str(e) for e in r["_errors"])
 
 
-@pytest.mark.parametrize("den, stored", [
-    ("kg", "kgCO₂e/kg"),
-    ("kgCO₂/kg", "kgCO₂e/kgCO₂/kg"),
-    ("tCO2e/kg", "kgCO₂e/tCO2e/kg"),
-])
-def test_stored_carbon_unit(den, stored):
-    assert ei._record_values(check(den))["carbon_unit"] == stored
+@pytest.mark.parametrize("den", ["kg", "kgCO₂/kg", "tCO2e/kg"])
+def test_stored_carbon_unit(den):
+    """The file's unit is saved as given, in carbon_emissions.unit."""
+    assert ei._record_values(check(den))["carbon_emissions"]["unit"] == den
 
 
 # ── Status pill text ───────────────────────────────────────────────────

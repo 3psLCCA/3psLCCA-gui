@@ -1718,6 +1718,8 @@ class MaterialDialog(QDialog):
                         self.eol_chk.setChecked(snap["eol_chk"])
                         for w, text in zip(self._eol_inputs, snap["eol_texts"]):
                             w.setText(text)
+                        for cb, idx in zip(self._eol_unit_cbs, snap["eol_unit_idx"]):
+                            cb.setCurrentIndex(idx)
                 finally:
                     self._sor_filling = False
             else:
@@ -1752,6 +1754,8 @@ class MaterialDialog(QDialog):
                     # else it's never touched, so it's not kept or put back
                     self._user_edited_snapshot["eol_chk"] = self.eol_chk.isChecked()
                     self._user_edited_snapshot["eol_texts"] = [w.text() for w in self._eol_inputs]
+                    self._user_edited_snapshot["eol_unit_idx"] = [cb.currentIndex()
+                                                                 for cb in self._eol_unit_cbs]
                 # Restore all values from the DB suggestion that was selected
                 self._sor_filling = True
                 try:
@@ -1807,7 +1811,13 @@ class MaterialDialog(QDialog):
                         eol = [item.get(k) or "" for k in _EXCEL_EOL_KEYS]
                         for w, text in zip(self._eol_inputs, eol):
                             w.setText(text)
-                        self.eol_chk.setChecked(any(eol))
+                        # the file's rates are per the material unit
+                        for cb in self._eol_unit_cbs:
+                            idx = _resolve_unit_code(unit, cb) if unit else -1
+                            if idx >= 0:
+                                cb.setCurrentIndex(idx)
+                        self.eol_chk.setChecked(any((_num(item.get(f"{k}_rate")) or 0) > 0
+                                                    for k, _ in EOL_ROUTES))
                 finally:
                     self._sor_filling = False
                 self._update_cf()
