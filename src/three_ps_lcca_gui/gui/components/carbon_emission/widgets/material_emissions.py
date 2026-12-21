@@ -680,7 +680,7 @@ class MaterialEmissions(QWidget):
                 data = self.controller.engine.fetch_chunk(chunk_id) or {}
                 if comp_name in data and idx < len(data[comp_name]):
                     data[comp_name][idx]["state"]["included_in_carbon_emission"] = False
-                    data[comp_name][idx]["values"].setdefault("exclusion_reason", {})["carbon"] = "Suspicious Data"
+                    data[comp_name][idx]["values"].setdefault("exclusion_reason", {})["carbon"] = REASON_SUSPICIOUS
                     self.controller.engine.stage_update(chunk_name=chunk_id, data=data)
                 QTimer.singleShot(0, self.on_refresh)
                 return

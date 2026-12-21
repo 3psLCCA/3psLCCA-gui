@@ -962,11 +962,10 @@ class ImportComponentTable(QTableWidget):
         record = self._rows[rows_idx]
         data = record_to_material_dict(record)
         data["state"]["allow_edit_checked"] = True
-        # open with a section ticked whenever the file filled it, even with 0s,
-        # so Update with no change gives the same values back
+        # open End-of-life ticked whenever the file filled it, even with 0s,
+        # so Update with no change gives the same values back (Carbon is
+        # ticked by the dialog whenever carbon data is present)
         v = data["values"]
-        data["state"]["included_in_carbon_emission"] = (
-            _carbon(v).get("value") is not None and bool(_carbon(v).get("unit")))
         data["state"]["included_in_end_of_life"] = (
             v["scrap_rate"] is not None
             or v["post_demolition_recovery_percentage"] is not None)

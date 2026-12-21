@@ -24,6 +24,7 @@ import traceback
 
 from .base_table import StructureTableWidget, _make_msgbox
 from .material_dialog import MaterialDialog, name_key
+from ...carbon_emission.widgets.material_emissions import REASON_EXCLUDED
 from .defaults import PAGE_DEFAULT_SHEET, prune_deleted_components
 from ...utils.definitions import UNIT_DISPLAY
 from ...utils.validation_helpers import freeze_widgets
@@ -532,8 +533,8 @@ class StructureManagerWidget(QWidget):
                     new_state = new_data.get("state", {})
 
                     new_db_original = new_meta.get("db_original")
-                    old_carbon_flag = item_to_edit["state"].get("included_in_carbon_emission")
-                    had_carbon = bool(item_to_edit["values"].get("carbon_emissions"))
+                    # read before the values are replaced: get_values() has no exclusion_reason
+                    old_reasons = item_to_edit["values"].get("exclusion_reason") or {}
                     item_to_edit["values"] = new_values
                     now = datetime.datetime.now().isoformat()
                     item_to_edit["meta"]["modified_on"] = now
@@ -541,11 +542,12 @@ class StructureManagerWidget(QWidget):
                     if new_db_original is not None:
                         item_to_edit["meta"]["db_original"] = new_db_original
                     new_carbon_flag = new_state.get("included_in_carbon_emission", True)
-                    # excluded on the Emissions page: stays excluded while it keeps its carbon data
-                    item_to_edit["state"]["included_in_carbon_emission"] = (
-                        False if new_carbon_flag and had_carbon and old_carbon_flag is False
-                        else new_carbon_flag
-                    )
+                    # excluded by the user on the Emissions page: stays excluded while it
+                    # keeps its carbon data (an Incomplete or Suspicious one is re-checked)
+                    if new_carbon_flag and old_reasons.get("carbon") == REASON_EXCLUDED:
+                        new_carbon_flag = False
+                        new_values["exclusion_reason"] = dict(old_reasons)
+                    item_to_edit["state"]["included_in_carbon_emission"] = new_carbon_flag
                     item_to_edit["state"]["included_in_end_of_life"] = new_state.get("included_in_end_of_life", False)
                     item_to_edit["state"]["allow_edit_checked"] = new_state.get("allow_edit_checked", False)
 

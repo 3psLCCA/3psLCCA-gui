@@ -1083,7 +1083,7 @@ class MaterialDialog(QDialog):
         _allow_edit_saved = s.get("allow_edit_checked", False)
         _db_has_no_carbon = _is_db_source and _values_carbon in MaterialDialog._DB_NA and not _allow_edit_saved
 
-        _carbon_state = s.get("included_in_carbon_emission", False)  # a new material starts unticked
+        _carbon_state = s.get("included_in_carbon_emission", False)  # None: carbon not available
         if _db_has_no_carbon:
             self.carbon_chk.setChecked(False)
             self.carbon_chk.setEnabled(False)
