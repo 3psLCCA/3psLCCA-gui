@@ -132,13 +132,14 @@ def db_label(db_key: str) -> str:
 def _differs(values: dict, original: dict, kind: str) -> bool:
     no_carbon = (_number(original.get("carbon_emission")) is None
                  or not _text(original.get("carbon_emission_units_den")))
-    if no_carbon and (kind == "db" or _dict(values).get("carbon_emissions") is None):
+    no_saved_carbon = not any(_dict(_dict(values).get("carbon_emissions")).values())
+    if no_carbon and (kind == "db" or no_saved_carbon):
         # the dialog fills carbon from the source only when both the factor and
         # its unit are there; otherwise it saves no carbon at all - not even a
         # conversion factor the source had on its own
         original = dict(original, carbon_emission=None, carbon_emission_units_den=None,
                         carbon_emission_src=None)
-        if _dict(values).get("carbon_emissions") is None:
+        if no_saved_carbon:
             original["conversion_factor"] = None
     if kind == "excel" and not any((_number(original.get(f"{k}_rate")) or 0) > 0
                                    for k in ("reuse", "scrap", "dumping")):

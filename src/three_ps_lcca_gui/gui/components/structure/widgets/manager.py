@@ -24,7 +24,6 @@ import traceback
 
 from .base_table import StructureTableWidget, _make_msgbox
 from .material_dialog import MaterialDialog, name_key
-from ...carbon_emission.widgets.material_emissions import REASON_EXCLUDED
 from .defaults import PAGE_DEFAULT_SHEET, prune_deleted_components
 from ...utils.definitions import UNIT_DISPLAY
 from ...utils.validation_helpers import freeze_widgets
@@ -453,15 +452,6 @@ class StructureManagerWidget(QWidget):
         else:
             self.on_refresh()
 
-    def _get_project_country(self) -> str:
-        try:
-            return (
-                self.controller.get_chunk("general_info").get("project_country", "")
-                or ""
-            )
-        except Exception:
-            return ""
-
     def _get_project_sor_db(self) -> str:
         try:
             return (
@@ -483,7 +473,6 @@ class StructureManagerWidget(QWidget):
         dialog = MaterialDialog(
             comp_name,
             self,
-            country=self._get_project_country(),
             sor_db_key=self._get_project_sor_db(),
             search_cat=self._section_search_cats.get(comp_name),
         )
@@ -503,7 +492,7 @@ class StructureManagerWidget(QWidget):
                 )
                 return
             self.add_material(comp_name, values)
-            dialog._reset_for_next(name)
+            dialog._reset_for_next()
 
         dialog.material_added.connect(_on_material_added)
         dialog.exec()
@@ -523,7 +512,6 @@ class StructureManagerWidget(QWidget):
                     comp_name,
                     self,
                     data=item_to_edit,
-                    country=self._get_project_country(),
                     sor_db_key=self._get_project_sor_db(),
                 )
                 if dialog.exec():
@@ -533,21 +521,14 @@ class StructureManagerWidget(QWidget):
                     new_state = new_data.get("state", {})
 
                     new_db_original = new_meta.get("db_original")
-                    # read before the values are replaced: get_values() has no exclusion_reason
-                    old_reasons = item_to_edit["values"].get("exclusion_reason") or {}
                     item_to_edit["values"] = new_values
                     now = datetime.datetime.now().isoformat()
                     item_to_edit["meta"]["modified_on"] = now
                     item_to_edit["meta"]["source"] = new_meta.get("source", item_to_edit["meta"].get("source", "manual"))
                     if new_db_original is not None:
                         item_to_edit["meta"]["db_original"] = new_db_original
-                    new_carbon_flag = new_state.get("included_in_carbon_emission", True)
-                    # excluded by the user on the Emissions page: stays excluded while it
-                    # keeps its carbon data (an Incomplete or Suspicious one is re-checked)
-                    if new_carbon_flag and old_reasons.get("carbon") == REASON_EXCLUDED:
-                        new_carbon_flag = False
-                        new_values["exclusion_reason"] = dict(old_reasons)
-                    item_to_edit["state"]["included_in_carbon_emission"] = new_carbon_flag
+                    item_to_edit["state"]["included_in_carbon_emission"] = new_state.get(
+                        "included_in_carbon_emission", True)
                     item_to_edit["state"]["included_in_end_of_life"] = new_state.get("included_in_end_of_life", False)
                     item_to_edit["state"]["allow_edit_checked"] = new_state.get("allow_edit_checked", False)
 

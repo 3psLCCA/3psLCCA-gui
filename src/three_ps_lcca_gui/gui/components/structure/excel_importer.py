@@ -534,7 +534,10 @@ def verify_schema(parsed: dict[str, list[dict]]) -> dict[str, list[dict]]:
                 eol_on=any(record.get(k, "") for k in _EXCEL_EOL_KEYS),
                 **{k: record.get(k, "") for k in _EXCEL_EOL_KEYS},
             )
-            for level, _title, message, _off in problems:
+            for level, _title, message, incomplete in problems:
+                if incomplete:
+                    section = "carbon" if incomplete == "carbon" else "end-of-life"
+                    message = f"{message[:-1]} - {section} is imported excluded."
                 (errs if level == "error" else warns).append(message)
 
             # EC13: duplicate CID#ID across all sheets
@@ -700,7 +703,7 @@ def _validate_for_engine(
             carbon_den=_carbon(v).get("unit") or "",
             emission=_carbon(v).get("value"),
             conversion=carbon_cf(v),
-            eol_on=v.get("end_of_life") is not None,
+            eol_on=st.get("included_in_end_of_life") is True,
             **eol_fields(v),
         )
         if level == "error"

@@ -85,7 +85,7 @@ def dialog(qapp):
 
 
 def test_add_to_table_resets_every_field(dialog, fresh):
-    dialog._reset_for_next("Asphaltic Plug joint")
+    dialog._reset_for_next()
     # The reset runs after the 800 ms "✓ Added" pause. Wait for it rather than
     # a fixed time: late in a full run the first event-loop pass also deletes
     # earlier tests' widgets, which can take longer than the margin.
@@ -105,7 +105,7 @@ def test_closing_during_added_pause_is_safe(qapp):
     sys.excepthook = lambda *exc: errors.append(exc[1])
     try:
         d = MaterialDialog("Excavation")
-        d._reset_for_next("Asphaltic Plug joint")
+        d._reset_for_next()
         d.deleteLater()
         QTest.qWait(1200)
     finally:

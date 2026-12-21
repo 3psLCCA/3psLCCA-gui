@@ -36,7 +36,7 @@ from ...utils.definitions import (
     SI_BASE_UNITS,
     UNIT_DISPLAY,
 )
-from ...utils.display_format import fmt, fmt_comma
+from ...utils.display_format import fmt_comma
 from ...utils.unit_resolver import (
     get_custom_units,
     load_custom_units,
@@ -44,7 +44,7 @@ from ...utils.unit_resolver import (
 )
 from ...utils.form_builder.form_builder import _PLACEHOLDER
 from ...utils.unit_resolver import (
-    get_unit_info as _get_unit_info_impl, suggest_cf, kinds_to_ask, cf_for_unit, answer_for_cf,
+    get_unit_info, suggest_cf, kinds_to_ask, cf_for_unit, answer_for_cf,
     cf_answers,
 )
 from ...utils.common_requested_data import get_currency
@@ -335,29 +335,28 @@ def _unit_sym(code: str) -> str:
     return code
 
 
-def _resolve_unit_code(sor_unit: str, combo: "QComboBox") -> int:
-    """
-    Find the combo index for sor_unit.  If no standard match is found and
-    add_if_missing=True (default), the raw unit string is appended as a
-    plain-text fallback item so compound units like 'sqm-mm' are preserved.
-    """
-    if not sor_unit:
-        return -1
-    idx = combo.findData(sor_unit)
-    if idx >= 0:
-        return idx
-    lower = sor_unit.lower()
-    idx = combo.findData(lower)
-    if idx >= 0:
-        return idx
-    alias = _SOR_UNIT_ALIASES.get(lower)
-    if alias:
-        idx = combo.findData(alias)
+def _find_unit(combo: "QComboBox", code: str) -> int:
+    """Index of unit `code` in a unit combo, matched as is, in lower case or
+    by alias (cum, rmt, MT...); -1 when absent."""
+    lower = (code or "").lower()
+    for c in (code, lower, _SOR_UNIT_ALIASES.get(lower)):
+        idx = combo.findData(c) if c else -1
         if idx >= 0:
             return idx
-    # Unit not in the standard list - append it so it isn't silently dropped.
-    combo.addItem(_unit_sym(sor_unit), sor_unit)
-    return combo.count() - 1
+    return -1
+
+
+def _select_unit(combo: "QComboBox", code: str):
+    """Select unit `code` in a unit combo (see _find_unit). A unit not in
+    the list (a DB compound unit such as 'm2-mm') is appended, so it is
+    never dropped. An empty code changes nothing."""
+    if not code:
+        return
+    idx = _find_unit(combo, code)
+    if idx < 0:
+        combo.addItem(_unit_sym(code), code)
+        idx = combo.count() - 1
+    combo.setCurrentIndex(idx)
 
 
 def _list_sor_options(country: str = None) -> list[dict]:
@@ -407,16 +406,6 @@ def _list_sor_sheet_components(db_keys: list = None) -> list[tuple[str, str]]:
         return []
 
 
-_REQUIRED_ITEM_KEYS = (
-    "name",
-    "unit",
-    "rate",
-    "rate_src",
-    "carbon_emission",
-    "carbon_emission_units_den",
-    "conversion_factor",
-    "carbon_emission_src",
-)
 _ITEM_DEFAULTS = {
     "rate": None,
     "rate_src": None,
@@ -429,8 +418,8 @@ _ITEM_DEFAULTS = {
 
 def _validate_item(item: dict) -> bool:
     """
-    Ensure item has all required schema keys, filling optional ones with
-    'not_available' defaults rather than dropping the item entirely.
+    Ensure item has all schema keys, filling optional ones with None
+    rather than dropping the item entirely.
     Returns False only if the truly essential keys (name, unit) are missing.
     """
     if not item.get("name") or not item.get("unit"):
@@ -454,7 +443,7 @@ def _num(value):
 # Each route has a share of the quantity (%) and a rate per unit; dumping
 # takes the rest of the quantity, so its share is never saved.
 EOL_ROUTES = (("reuse", "Reuse"), ("scrap", "Scrap"), ("dumping", "Dumping"))
-# Saved in values["end_of_life"] (None when End-of-life is off):
+# Saved in values["end_of_life"] (kept when End-of-life is excluded):
 #   {route: {"percentage", "rate", "unit"}}; dumping has no "percentage".
 # Their conversion factors are in values["cf"] (see unit_resolver.cf_answers).
 # The Excel column keys, in the order of MaterialDialog._eol_inputs:
@@ -531,10 +520,12 @@ def check_material(
 ) -> list[tuple[str, str, str, str | None]]:
     """The Add Material rules, in the order the dialog asks them.
 
-    Each problem is (level, title, message, turns_off):
+    Each problem is (level, title, message, incomplete):
       "error"   - cannot be saved
-      "warning" - saved only if the user continues; *turns_off* names the
-                  section ("carbon" / "eol") that is then left out
+      "warning" - saved only if the user continues
+      *incomplete* names the section ("carbon" / "eol") this leaves
+      incomplete: the dialog refuses to save it included, the Excel import
+      brings it in excluded.
     Shared by MaterialDialog and the Excel import, so both check the same.
     """
     problems = []
@@ -562,17 +553,17 @@ def check_material(
         ef, cf = _num(emission), _num(conversion)
         if ef is None or ef <= 0:
             problems.append(("warning", "Emission Factor",
-                             "Emission factor is 0 or blank - carbon cost will be skipped.", "carbon"))
+                             "Emission factor is 0 or blank.", "carbon"))
         elif cf is None or cf <= 0:
             if suggest_cf(unit or "", carbon_den or "") != 1.0:
                 # different units cannot be compared without a factor
                 problems.append(("error", "Validation Error", CF_REQUIRED_MSG, None))
             else:
                 problems.append(("warning", "Conversion Factor",
-                                 "Conversion factor is 0 or blank - carbon cost will be skipped.", "carbon"))
+                                 "Conversion factor is 0 or blank.", "carbon"))
         else:
-            _, mat_dim = _get_unit_info_impl(unit or "")
-            _, den_dim = _get_unit_info_impl(carbon_den or "")
+            _, mat_dim = get_unit_info(unit or "")
+            _, den_dim = get_unit_info(carbon_den or "")
             if mat_dim != den_dim and abs(cf - 1.0) < 1e-6:
                 problems.append(("warning", "Check Conversion Factor",
                                  f"Unit mismatch: material is {mat_dim}, carbon unit is {den_dim}.\n"
@@ -590,7 +581,7 @@ def check_material(
                              "Reuse and scrap shares add up to more than 100%.", None))
         elif all((r or 0) <= 0 for r in rates.values()):
             problems.append(("warning", "End-of-life",
-                             "All end-of-life rates are zero or blank - end-of-life will be excluded.", "eol"))
+                             "All end-of-life rates are zero or blank.", "eol"))
         else:
             for key, label in EOL_ROUTES:
                 if shares[key] > 0 and (rates[key] or 0) <= 0:
@@ -829,9 +820,12 @@ class _SaveToCustomDBDialog(QDialog):
 
 class MaterialDialog(QDialog):
     _CUSTOM_CODE = "__custom__"
-    _NO_SUGGESTIONS_CODE = "__no_suggestions__"
 
     material_added = Signal(dict)
+
+    # "Don't show this again" on the unit-change warning: kept for this app
+    # session only, never saved
+    _skip_unit_warning = False
 
     def __init__(
         self,
@@ -840,7 +834,6 @@ class MaterialDialog(QDialog):
         data: dict = None,
         emissions_only: bool = False,
         end_of_life_only: bool = False,
-        country: str = None,
         sor_db_key: str = None,
         search_cat: dict = None,
         show_sor_info: bool = True,  # False: no "Suggestions from" row (Excel import)
@@ -853,8 +846,6 @@ class MaterialDialog(QDialog):
         self._search_cat = search_cat  # {"component": ..., "sheet": ...} or None
         self._sor_item = None
         self._sor_filled_name = None  # name that triggered the last autofill
-        self._sor_filling = False
-        self._pre_allow_edit_source = None  # saved when "Allow editing" is checked
         self._sor_carbon_available = True  # False when SOR has no carbon data
         self._db_original = {}  # immutable snapshot of DB values at suggestion time
 
@@ -879,7 +870,6 @@ class MaterialDialog(QDialog):
         # (internal_db, custom_db, excel) is where the material came from;
         # no snapshot means it was typed in by hand.
         _meta = data.get("meta", {}) if data else {}
-        self._meta = _meta
         self._db_original = _meta.get("db_original") or {}
         _origin = self._db_original.get("action", "")
 
@@ -906,7 +896,6 @@ class MaterialDialog(QDialog):
         outer.addWidget(scroll)
 
         # SOR database is selected project-wide (General Info → Project Settings).
-        self.sor_cb = None
         self._sor_db_key = (sor_db_key or "").strip()
 
         # ── Active SOR info label ─────────────────────────────────────────
@@ -1008,10 +997,6 @@ class MaterialDialog(QDialog):
         self._user_edited_snapshot = {}  # saved when user unchecks "Allow editing"
         self._reload_suggestions()
         self.name_in.textEdited.connect(self._on_name_search_changed)
-        if self.sor_cb:
-            self.sor_cb.currentIndexChanged.connect(self._on_sor_changed)
-
-        self._skip_btn = None
 
         # ── Allow-edit checkbox ───────────────────────────────────────────
         self._allow_edit_chk = QCheckBox("Allow editing DB-filled values")
@@ -1037,7 +1022,7 @@ class MaterialDialog(QDialog):
         unit_col.setSpacing(3)
         unit_col.addWidget(_lbl("Unit *"))
         current_unit = v.get("unit", _PLACEHOLDER)
-        self.unit_in = self._build_unit_dropdown(current_unit, None)
+        self.unit_in = self._build_unit_dropdown(current_unit)
         self.unit_in.wheelEvent = lambda event: event.ignore()
         self.unit_in.currentIndexChanged.connect(self._on_unit_combobox_changed)
         unit_col.addWidget(self.unit_in)
@@ -1062,9 +1047,7 @@ class MaterialDialog(QDialog):
         src_col = QVBoxLayout()
         src_col.setSpacing(3)
         src_col.addWidget(_lbl("Rate Source"))
-        # Store original source so it can be restored when "Allow editing" is unchecked
-        self._original_source = v.get("rate_source", "")
-        self.src_in = QLineEdit(self._original_source)
+        self.src_in = QLineEdit(v.get("rate_source", ""))
         self.src_in.setPlaceholderText("e.g. DSR 2023, Market Rate")
         self.src_in.setMinimumHeight(32)
         src_col.addWidget(self.src_in)
@@ -1100,9 +1083,8 @@ class MaterialDialog(QDialog):
             self.carbon_chk.setEnabled(False)
             self._sor_carbon_available = False
         else:
-            # ticked when carbon data is saved: the flag says only whether the
-            # Emissions page includes it, and its Exclude must not hide the data
-            self.carbon_chk.setChecked(bool(c))
+            # the switch: whether carbon is counted; the data is kept either way
+            self.carbon_chk.setChecked(_carbon_state is True)
         carbon_hdr.addWidget(self.carbon_chk)
         root.addLayout(carbon_hdr)
 
@@ -1153,18 +1135,22 @@ class MaterialDialog(QDialog):
 
         saved_denom = c.get("unit") or ""
         if saved_denom:
-            didx = _resolve_unit_code(saved_denom, self.carbon_denom_cb)
-            if didx >= 0:
-                self.carbon_denom_cb.setCurrentIndex(didx)
+            _select_unit(self.carbon_denom_cb, saved_denom)
         elif self._sor_carbon_available:
-            didx = self.carbon_denom_cb.findData(current_unit)
-            if didx >= 0:
-                self.carbon_denom_cb.setCurrentIndex(didx)
+            _select_unit(self.carbon_denom_cb, current_unit)
 
         _cell(ef_grid, 0, 1, _lbl("Per Unit"), self.carbon_denom_cb)
 
-        self._original_carbon_src = c.get("src") or ""
-        self.carbon_src_in = QLineEdit(self._original_carbon_src)
+        # Per Unit combos the user chose (a saved unit counts as chosen), and
+        # the number each one gives meaning to; see _follow_material_unit.
+        # In memory only, never saved.
+        self._unit_picked = {self.carbon_denom_cb} if saved_denom else set()
+        self._unit_number = {self.carbon_denom_cb: self.carbon_em_in}
+        self._unit_last = {}  # {unit combo: its last real unit}, for a cancelled "Custom…"
+        self.carbon_denom_cb.activated.connect(
+            lambda i, cb=self.carbon_denom_cb: self._mark_unit_picked(cb, i))
+
+        self.carbon_src_in = QLineEdit(c.get("src") or "")
         self.carbon_src_in.setPlaceholderText("e.g. ICE v3.0, IPCC")
         self.carbon_src_in.setMinimumHeight(32)
         _cell(ef_grid, 1, 0, _lbl("Source"), self.carbon_src_in)
@@ -1233,7 +1219,6 @@ class MaterialDialog(QDialog):
 
         self._eol_rate_lbls = []  # (label widget, route label): text set with the currency and unit
         self._eol_unit_cbs = []   # per unit, per route: the unit its rate is quoted per
-        self._eol_unit_last = {}  # {combo: its last real unit}, for a cancelled "Custom…"
         for (key, label), pct_in, rate_in in zip(
             EOL_ROUTES,
             (self.reuse_pct_in, self.scrap_pct_in, self.dumping_pct_in),
@@ -1252,8 +1237,11 @@ class MaterialDialog(QDialog):
             unit_cb.setMinimumHeight(32)
             unit_cb.wheelEvent = lambda event: event.ignore()
             unit_cb.currentIndexChanged.connect(lambda _=0, cb=unit_cb: self._on_eol_unit_changed(cb))
+            unit_cb.activated.connect(lambda i, cb=unit_cb: self._mark_unit_picked(cb, i))
+            if route.get("unit"):
+                self._unit_picked.add(unit_cb)
+            self._unit_number[unit_cb] = rate_in
             self._eol_unit_cbs.append(unit_cb)
-            self._eol_unit_last[unit_cb] = unit_cb.currentData()
             _cell(grid, 0, 1, _lbl("Per Unit"), unit_cb)
             rate_lbl = _lbl("")
             self._eol_rate_lbls.append((rate_lbl, label))
@@ -1268,6 +1256,8 @@ class MaterialDialog(QDialog):
         self.reuse_pct_in.textChanged.connect(self._update_eol_shares)
         self.scrap_pct_in.textChanged.connect(self._update_eol_shares)
         self.unit_in.currentIndexChanged.connect(self._update_eol_rate_header)
+        for cb in self._unit_cbs():
+            self._remember_unit(cb)
         self._update_eol_shares()
         self._update_eol_rate_header()
 
@@ -1339,53 +1329,11 @@ class MaterialDialog(QDialog):
         btn_layout.addWidget(self.save_btn)
         outer.addWidget(btn_bar)
 
-        # ── Disable save/db buttons when project is locked ────────────────
-        # Walk up the parent chain to find the ProjectWindow._frozen flag.
-        # Works regardless of which module opens this dialog.
-        _w, _frozen = parent, False
-        while _w is not None:
-            if hasattr(_w, "_frozen"):
-                _frozen = bool(_w._frozen)
-                break
-            _w = _w.parent() if callable(getattr(_w, "parent", None)) else None
-        if _frozen:
-            # Buttons
-            self.custom_db_btn.setEnabled(False)
-            self.save_btn.setEnabled(False)
-
-            # Text inputs → read-only
-            for _w in (
-                self.name_in,
-                self.qty_in,
-                self.rate_in,
-                self.src_in,
-                self.carbon_em_in,
-                *self._eol_inputs,
-            ):
-                _w.setReadOnly(True)
-            self._is_frozen = True
-
-            # Dropdowns and checkboxes → disabled
-            for _w in (
-                self.unit_in,
-                self.carbon_denom_cb,
-                self._allow_edit_chk,
-                self.carbon_chk,
-                self.eol_chk,
-                *self._eol_unit_cbs,
-            ):
-                _w.setEnabled(False)
-
-            # Optional widgets (may be None)
-            if self.sor_cb:
-                self.sor_cb.setEnabled(False)
-            if self.type_filter_cb:
-                self.type_filter_cb.setEnabled(False)
-
         # ── Freeze fields for emissions_only / end_of_life_only modes ───
         if emissions_only:
             for w in (
                 self.name_in,
+                self.id_in,
                 self.qty_in,
                 self.rate_in,
                 self.src_in,
@@ -1400,6 +1348,7 @@ class MaterialDialog(QDialog):
         elif end_of_life_only:
             for w in (
                 self.name_in,
+                self.id_in,
                 self.qty_in,
                 self.rate_in,
                 self.src_in,
@@ -1413,29 +1362,33 @@ class MaterialDialog(QDialog):
             self.save_btn.setText("Save End-of-life Data")
 
         # ── Wire signals ──────────────────────────────────────────────────
-        self.carbon_chk.toggled.connect(self.carbon_container.setVisible)
-        self.eol_chk.toggled.connect(self.eol_container.setVisible)
-        self.carbon_container.setVisible(self.carbon_chk.isChecked())
-        self.eol_container.setVisible(self.eol_chk.isChecked())
-
         self.carbon_denom_cb.currentIndexChanged.connect(
             self._on_denom_combobox_changed
         )
         self.carbon_em_in.textChanged.connect(self._update_formula_preview)
         self.qty_in.textChanged.connect(self._update_formula_preview)
+        # INTENDED, do not change: Include is only a switch. It shows or hides
+        # the section's fields to keep the form short; it never clears them.
+        # Hidden values are saved (get_values) and come back when ticked
+        # again. Saving an included section that is incomplete is blocked
+        # (validate_and_accept); the dialog never unticks on its own.
+        self.carbon_chk.toggled.connect(self.carbon_container.setVisible)
+        self.eol_chk.toggled.connect(self.eol_container.setVisible)
+        self.carbon_container.setVisible(self.carbon_chk.isChecked())
+        self.eol_container.setVisible(self.eol_chk.isChecked())
         # the Conversion Factor fields follow what is included
         self.carbon_chk.toggled.connect(self._update_cf)
         self.eol_chk.toggled.connect(self._update_cf)
 
         self._update_cf()
         self._ui_ready = True
+        # units as opened, to warn on Update when any of them changed
+        self._units_at_open = self._units_now()
 
         # ── Re-apply DB lock when editing a previously SOR-filled material ──
         if self.is_edit and _origin in ("internal_db", "custom_db", "excel"):
             self._sor_item = self._db_original
             self._sor_filled_name = v.get("material_name", "")  # no re-autofill on open
-            if _origin == "excel":
-                self._allow_edit_chk.setText("Allow editing Excel-imported values")
             self._allow_edit_chk.setEnabled(True)
             # Restore checkbox + lock state directly from what was saved
             saved_allow_edit = s.get("allow_edit_checked", False)
@@ -1446,16 +1399,53 @@ class MaterialDialog(QDialog):
             if saved_allow_edit and not self.end_of_life_only:
                 self._sor_carbon_available = True
                 self.carbon_chk.setEnabled(True)
-            # emissions_only mode must be able to edit carbon fields regardless of lock state
-            if self.emissions_only:
-                self.carbon_em_in.setReadOnly(False)
-                self.carbon_denom_cb.setEnabled(True)
-                self.carbon_src_in.setReadOnly(False)
+
+        self._apply_frozen(parent)
+
+    def _apply_frozen(self, parent):
+        """A frozen project's dialog is read-only. Runs last in __init__, so
+        nothing set up after it (the DB lock re-apply) can unlock a field."""
+        # Walk up the parent chain to find the ProjectWindow._frozen flag.
+        # Works regardless of which module opens this dialog.
+        _w, _frozen = parent, False
+        while _w is not None:
+            if hasattr(_w, "_frozen"):
+                _frozen = bool(_w._frozen)
+                break
+            _w = _w.parent() if callable(getattr(_w, "parent", None)) else None
+        if not _frozen:
+            return
+        self._is_frozen = True
+        self.custom_db_btn.setEnabled(False)
+        self.save_btn.setEnabled(False)
+        for _w in (
+            self.id_in,
+            self.name_in,
+            self.qty_in,
+            self.rate_in,
+            self.src_in,
+            self.carbon_em_in,
+            self.carbon_src_in,
+            *self._eol_inputs,
+        ):
+            _w.setReadOnly(True)
+        for _w in (
+            self.unit_in,
+            self.carbon_denom_cb,
+            self._allow_edit_chk,
+            self.carbon_chk,
+            self.eol_chk,
+            *self._eol_unit_cbs,
+        ):
+            _w.setEnabled(False)
+        if self.type_filter_cb:
+            self.type_filter_cb.setEnabled(False)
+        self._update_cf()  # the factor rows lock too ("The project is locked.")
 
     # ── SOR / suggestion helpers ──────────────────────────────────────────
 
     def _reload_suggestions(self):
-        if not self._sor_db_key or self._sor_db_key == self._NO_SUGGESTIONS_CODE:
+        if not self._sor_db_key:
             self._suggestions = {}
             self.name_in.setCompleter(None)
             self._active_completer = None
@@ -1532,7 +1522,7 @@ class MaterialDialog(QDialog):
 
         # Name no longer matches the autofilled suggestion → clear stale DB values.
         if self._ui_ready and self._sor_item is not None and q != self._sor_filled_name:
-            if not (self.is_edit or self._db_original.get("action") == "excel"):
+            if not self.is_edit:
                 self._reset_sor_state()
         if self._active_completer is None:
             return
@@ -1551,17 +1541,9 @@ class MaterialDialog(QDialog):
             self._active_completer.complete()
 
     def _reset_sor_state(self):
-        """Clear DB-autofilled values when the user edits the name away from a suggestion."""
-        self._sor_filling = True
-        try:
-            self.id_in.clear()
-            self.rate_in.clear()
-            self.src_in.clear()
-            self.carbon_em_in.clear()
-            self._set_carbon_cf(None)  # only carbon's came from the DB
-            self.carbon_chk.setEnabled(True)
-        finally:
-            self._sor_filling = False
+        """Clear DB-autofilled values when the user edits the name away from a
+        suggestion: every field _fill_from_item fills, emptied the same way."""
+        self._fill_from_item({})
         self._sor_item = None
         self._sor_filled_name = None
         self._lock_autofilled_fields(False)  # before _db_original is cleared: it decides the Excel lock
@@ -1575,17 +1557,16 @@ class MaterialDialog(QDialog):
         self.carbon_chk.setEnabled(True)
         self._update_cf()
 
-    def _populate_type_filter(self, search_cat: dict = None, preselect_str: str = None):
+    def _populate_type_filter(self, search_cat: dict):
         """
         Populate the type filter combo.
 
         search_cat  — {"component": ..., "sheet": ...} from the component registry.
                       Exact match on both fields first; falls back to component-only
                       match; falls back to index 0 (All components) if nothing found.
-        preselect_str — plain component name string used when switching databases.
         """
         db_keys = None
-        if self._sor_db_key and self._sor_db_key != self._NO_SUGGESTIONS_CODE:
+        if self._sor_db_key:
             db_keys = [self._sor_db_key]
 
         pairs = _list_sor_sheet_components(db_keys=db_keys)
@@ -1602,8 +1583,6 @@ class MaterialDialog(QDialog):
         if search_cat and isinstance(search_cat, dict):
             want_comp  = (search_cat.get("component") or "").strip().lower()
             want_sheet = (search_cat.get("sheet")     or "").strip().lower()
-        elif preselect_str:
-            want_comp = preselect_str.strip().lower()
 
         best_idx        = 0
         comp_only_match = 0
@@ -1625,42 +1604,15 @@ class MaterialDialog(QDialog):
         self.type_filter_cb.setCurrentIndex(best_idx)
         self.type_filter_cb.blockSignals(False)
 
-    def _on_sor_changed(self):
-        if self.sor_cb and self.sor_cb.currentData() == self._NO_SUGGESTIONS_CODE:
-            if self.type_filter_cb is not None:
-                self.type_filter_cb.setEnabled(False)
-            self._on_skip_suggestion()
-            return
-        if self.type_filter_cb is not None:
-            self.type_filter_cb.setEnabled(True)
-            current_data = self.type_filter_cb.currentData()
-            if isinstance(current_data, dict):
-                preselect_str = current_data.get("component") or self._comp_name
-            else:
-                preselect_str = self._comp_name
-            self._populate_type_filter(preselect_str=preselect_str)
-        self._restore_suggestions()
-
     def _on_type_filter_changed(self):
         if not self.is_edit:
             self._clear_fields()
         self._restore_suggestions()
 
     def _restore_suggestions(self):
-        """Re-enable the suggestion system (called when the user switches database/type filter)."""
+        """Re-enable the suggestion system (called when the user switches the type filter)."""
         self._skip_suggestions = False
         self._reload_suggestions()
-        if self._skip_btn is not None:
-            self._skip_btn.setVisible(True)
-
-    def _on_skip_suggestion(self):
-        """User chose to enter all fields manually - bypass the suggestion system."""
-        self._skip_suggestions = True
-        self._reset_sor_state()
-        self.name_in.setCompleter(None)
-        self._active_completer = None
-        if self._skip_btn is not None:
-            self._skip_btn.setVisible(False)
 
     def _excel_lock_covers_all(self) -> bool:
         """An Excel row's name, quantity and end-of-life also came from the
@@ -1672,12 +1624,19 @@ class MaterialDialog(QDialog):
 
     def _lock_autofilled_fields(self, lock: bool):
         # qty_in is always freely editable; everything else is DB-filled.
-        self.unit_in.setEnabled(not lock)
-        self.id_in.setReadOnly(lock)
-        self.rate_in.setReadOnly(lock)
-        self.src_in.setReadOnly(lock)
-        # the End-of-life dialog never edits carbon (and doesn't check it on save)
-        carbon_lock = lock or self.end_of_life_only
+        # The single-section dialogs edit only their own section, whatever
+        # the lock: the carbon dialog only carbon, the End-of-life dialog
+        # never carbon (and doesn't check it on save).
+        single = self.emissions_only or self.end_of_life_only
+        # named after where the values came from (a pick can replace an Excel source)
+        self._allow_edit_chk.setText(
+            "Allow editing Excel-imported values"
+            if self._db_original.get("action") == "excel" else "Allow editing DB-filled values")
+        self.unit_in.setEnabled(not (lock or single))
+        self.id_in.setReadOnly(lock or single)
+        self.rate_in.setReadOnly(lock or single)
+        self.src_in.setReadOnly(lock or single)
+        carbon_lock = (lock and not self.emissions_only) or self.end_of_life_only
         self.carbon_em_in.setReadOnly(carbon_lock)
         self.carbon_denom_cb.setEnabled(not carbon_lock)
         self.carbon_src_in.setReadOnly(carbon_lock)
@@ -1700,37 +1659,32 @@ class MaterialDialog(QDialog):
         if checked:
             if self._user_edited_snapshot:
                 # Restore previously saved user edits instead of blanking the fields
-                self._sor_filling = True
-                try:
-                    snap = self._user_edited_snapshot
-                    self.id_in.setText(snap.get("src_id", ""))
-                    self.rate_in.setText(snap.get("rate", ""))
-                    if snap.get("unit_idx", -1) >= 0:
-                        self.unit_in.setCurrentIndex(snap["unit_idx"])
-                    self.src_in.setText(snap.get("src", ""))
-                    self.carbon_em_in.setText(snap.get("carbon_em", ""))
-                    if snap.get("carbon_denom_idx", -1) >= 0:
-                        self.carbon_denom_cb.setCurrentIndex(snap["carbon_denom_idx"])
-                    self.carbon_src_in.setText(snap.get("carbon_src", ""))
-                    self._cf_answers = dict(snap.get("cf_answers", {}))
-                    self.carbon_chk.setChecked(snap.get("carbon_chk", False))
-                    if "eol_texts" in snap:
-                        self.eol_chk.setChecked(snap["eol_chk"])
-                        for w, text in zip(self._eol_inputs, snap["eol_texts"]):
-                            w.setText(text)
-                        for cb, idx in zip(self._eol_unit_cbs, snap["eol_unit_idx"]):
-                            cb.setCurrentIndex(idx)
-                finally:
-                    self._sor_filling = False
+                snap = self._user_edited_snapshot
+                self.id_in.setText(snap.get("src_id", ""))
+                self.rate_in.setText(snap.get("rate", ""))
+                _select_unit(self.unit_in, snap.get("unit"))
+                self.src_in.setText(snap.get("src", ""))
+                self.carbon_em_in.setText(snap.get("carbon_em", ""))
+                _select_unit(self.carbon_denom_cb, snap.get("carbon_denom"))
+                self.carbon_src_in.setText(snap.get("carbon_src", ""))
+                self._cf_answers = dict(snap.get("cf_answers", {}))
+                self.carbon_chk.setChecked(snap.get("carbon_chk", False))
+                if "eol_texts" in snap:
+                    self.eol_chk.setChecked(snap["eol_chk"])
+                    for w, text in zip(self._eol_inputs, snap["eol_texts"]):
+                        w.setText(text)
+                    for cb, code in zip(self._eol_unit_cbs, snap["eol_units"]):
+                        _select_unit(cb, code)
             else:
                 # First time allowing edit - only clear source attribution fields.
                 # Intended, not a bug: once the user edits DB/Excel-filled values,
                 # the original source no longer backs them, so they must give
                 # their own rate source and carbon source.
-                self._sor_filling = True
-                self.src_in.clear()
-                self.carbon_src_in.clear()
-                self._sor_filling = False
+                # Each dialog clears only the sources it saves.
+                if not (self.emissions_only or self.end_of_life_only):
+                    self.src_in.clear()
+                if not self.end_of_life_only:
+                    self.carbon_src_in.clear()
             self._sor_carbon_available = True
             self.carbon_chk.setEnabled(True)
             self._update_cf()  # show the restored conversion factors
@@ -1741,10 +1695,11 @@ class MaterialDialog(QDialog):
                 self._user_edited_snapshot = {
                     "src_id": self.id_in.text(),
                     "rate": self.rate_in.text(),
-                    "unit_idx": self.unit_in.currentIndex(),
+                    # units by code: a custom unit added meanwhile shifts indexes
+                    "unit": self.unit_in.currentData(),
                     "src": self.src_in.text(),
                     "carbon_em": self.carbon_em_in.text(),
-                    "carbon_denom_idx": self.carbon_denom_cb.currentIndex(),
+                    "carbon_denom": self.carbon_denom_cb.currentData(),
                     "carbon_src": self.carbon_src_in.text(),
                     "cf_answers": dict(self._cf_answers),
                     "carbon_chk": self.carbon_chk.isChecked(),
@@ -1754,87 +1709,28 @@ class MaterialDialog(QDialog):
                     # else it's never touched, so it's not kept or put back
                     self._user_edited_snapshot["eol_chk"] = self.eol_chk.isChecked()
                     self._user_edited_snapshot["eol_texts"] = [w.text() for w in self._eol_inputs]
-                    self._user_edited_snapshot["eol_unit_idx"] = [cb.currentIndex()
-                                                                 for cb in self._eol_unit_cbs]
+                    self._user_edited_snapshot["eol_units"] = [cb.currentData()
+                                                              for cb in self._eol_unit_cbs]
                 # Restore all values from the DB suggestion that was selected
-                self._sor_filling = True
-                try:
-                    item = _restore_source
-                    self.id_in.setText(str(item.get("src_id", "") or ""))
+                item = _restore_source
+                self._fill_from_item(item)
+                unit = item.get("unit", "")
 
-                    unit = item.get("unit", "")
-                    if unit:
-                        idx = _resolve_unit_code(unit, self.unit_in)
-                        if idx >= 0:
-                            self.unit_in.setCurrentIndex(idx)
-
-                    self.rate_in.setText(_field_text(item.get("rate")))
-
-                    src = item.get("rate_src", "")
-                    self.src_in.setText(
-                        str(src) if src not in ("", None) else ""
-                    )
-
-                    carbon_src = item.get("carbon_emission_src", "")
-                    self.carbon_src_in.setText(
-                        str(carbon_src)
-                        if carbon_src not in ("", None)
-                        else ""
-                    )
-
-                    carbon = item.get("carbon_emission")
-                    denom = item.get("carbon_emission_units_den")
-                    carbon_available = carbon not in ("", None) and denom not in ("", None)
-                    self._sor_carbon_available = carbon_available
-                    if carbon_available:
-                        self.carbon_em_in.setText(_field_text(carbon))
-                        didx = _resolve_unit_code(denom, self.carbon_denom_cb)
-                        if didx >= 0:
-                            self.carbon_denom_cb.setCurrentIndex(didx)
-                    else:
-                        self.carbon_em_in.setText("")
-                        self.carbon_denom_cb.setCurrentIndex(
-                            self.carbon_denom_cb.findData(_PLACEHOLDER)
-                        )
-                    self._sor_carbon_available = carbon_available
-                    self.carbon_chk.setChecked(carbon_available)
-                    self.carbon_chk.setEnabled(carbon_available)
-
-                    self._set_carbon_cf(item.get("conversion_factor"))
-
-                    if item.get("action") == "excel":
-                        # name and quantity came from the file too: put them back
-                        self.name_in.setText(item.get("name") or "")
-                        self.qty_in.setText(item.get("quantity") or "")
-                    if self._excel_lock_covers_all():
-                        # so did end-of-life, but the single-section dialogs leave it alone
-                        eol = [item.get(k) or "" for k in _EXCEL_EOL_KEYS]
-                        for w, text in zip(self._eol_inputs, eol):
-                            w.setText(text)
-                        # the file's rates are per the material unit
-                        for cb in self._eol_unit_cbs:
-                            idx = _resolve_unit_code(unit, cb) if unit else -1
-                            if idx >= 0:
-                                cb.setCurrentIndex(idx)
-                        self.eol_chk.setChecked(any((_num(item.get(f"{k}_rate")) or 0) > 0
-                                                    for k, _ in EOL_ROUTES))
-                finally:
-                    self._sor_filling = False
+                if item.get("action") == "excel":
+                    # name and quantity came from the file too: put them back
+                    self.name_in.setText(item.get("name") or "")
+                    self.qty_in.setText(item.get("quantity") or "")
+                if self._excel_lock_covers_all():
+                    # so did end-of-life, but the single-section dialogs leave it alone
+                    eol = [item.get(k) or "" for k in _EXCEL_EOL_KEYS]
+                    for w, text in zip(self._eol_inputs, eol):
+                        w.setText(text)
+                    # the file's rates are per the material unit
+                    for cb in self._eol_unit_cbs:
+                        _select_unit(cb, unit)
+                    self.eol_chk.setChecked(any((_num(item.get(f"{k}_rate")) or 0) > 0
+                                                for k, _ in EOL_ROUTES))
                 self._update_cf()
-            else:
-                # No DB suggestion - restore the sources saved at check time, or the originals
-                restore_src = getattr(self, "_pre_allow_edit_source", None)
-                if restore_src is None:
-                    restore_src = self._original_source
-                restore_carbon_src = getattr(self, "_pre_allow_edit_carbon_src", None)
-                if restore_carbon_src is None:
-                    restore_carbon_src = self._original_carbon_src
-                self._sor_filling = True
-                if restore_src:
-                    self.src_in.setText(restore_src)
-                if restore_carbon_src:
-                    self.carbon_src_in.setText(restore_carbon_src)
-                self._sor_filling = False
 
         self._lock_autofilled_fields(not checked)
         if self.end_of_life_only:
@@ -1876,6 +1772,49 @@ class MaterialDialog(QDialog):
 
     # ── Suggestion auto-fill ──────────────────────────────────────────────
 
+    def _fill_from_item(self, item: dict):
+        """Put a DB or Excel item's ID, unit, rate, sources, carbon and carbon
+        conversion factor in the fields: on a suggestion pick, and when
+        "Allow edit" is unticked. An empty item clears them.
+        - Values go in full (_field_text), never rounded: the field text is
+          what is saved.
+        - Each dialog fills only what it saves: the single-section dialogs
+          leave the unit, rate and rate source alone, and the End-of-life-only
+          dialog leaves carbon's fields alone.
+        - The item's factor is per the item's unit and carbon Per Unit, so it
+          goes in only while both are shown, in every dialog: the End-of-life
+          routes share it.
+        - Clearing keeps the user's Include tick: the dialog never unticks
+          on its own (see the INTENDED note in __init__)."""
+        unit = item.get("unit", "")
+        denom = item.get("carbon_emission_units_den")
+        if not (self.emissions_only or self.end_of_life_only):
+            self.id_in.setText(_field_text(item.get("src_id")))
+            _select_unit(self.unit_in, unit)
+            self.rate_in.setText(_field_text(item.get("rate")))
+            self.src_in.setText(_field_text(item.get("rate_src")))
+
+        if not self.end_of_life_only:
+            if not item:
+                # clearing: the factor goes with the carbon it belongs to, before
+                # its unit changes. A pick or an untick keeps it unless the
+                # item's own factor replaces it below (the routes may share it).
+                self._set_carbon_cf(None)
+            carbon = item.get("carbon_emission")
+            carbon_available = carbon not in ("", None) and denom not in ("", None)
+            self._sor_carbon_available = carbon_available
+            self.carbon_src_in.setText(_field_text(item.get("carbon_emission_src")))
+            self.carbon_em_in.setText(_field_text(carbon) if carbon_available else "")
+            _select_unit(self.carbon_denom_cb, denom if carbon_available else _PLACEHOLDER)
+            if item:
+                self.carbon_chk.setChecked(carbon_available)
+                self.carbon_chk.setEnabled(carbon_available)
+
+        if (unit and denom
+                and _find_unit(self.unit_in, unit) == self.unit_in.currentIndex()
+                and _find_unit(self.carbon_denom_cb, denom) == self.carbon_denom_cb.currentIndex()):
+            self._set_carbon_cf(item.get("conversion_factor"))
+
     def _on_suggestion_selected(self, display: str):
         # display is item["_searchable_name"] — resolve back to the real name key.
         name, item = next(
@@ -1887,76 +1826,21 @@ class MaterialDialog(QDialog):
             return
 
         # New suggestion - discard any snapshot from a previous suggestion's edit session
-        self.id_in.setText(str(item.get("src_id", "") or ""))
         self._user_edited_snapshot = {}
-        self._sor_filling = True
-        try:
-            # Write the plain name into the field while _sor_filling suppresses
-            # field-change signals — prevents _reset_sor_state firing mid-autofill.
-            self._sor_filled_name = name
-            self.name_in.setText(name)
-            unit = item.get("unit", "")
-            unit_filled = bool(unit)
-            if unit_filled:
-                idx = _resolve_unit_code(unit, self.unit_in)
-                if idx >= 0:
-                    self.unit_in.setCurrentIndex(idx)
+        self._sor_filled_name = name
+        self.name_in.setText(name)
+        self._fill_from_item(item)
+        self._sor_item = item
 
-            rate = item.get("rate", "")
-            rate_filled = rate not in ("", None)
-            if rate_filled:
-                self.rate_in.setText(fmt(rate))
-
-            src = item.get("rate_src", "")
-            src_filled = src not in ("", None)
-            if src_filled:
-                self.src_in.setText(str(src))
-
-            carbon = item.get("carbon_emission")
-            denom = item.get("carbon_emission_units_den")
-            carbon_available = carbon not in ("", None) and denom not in ("", None)
-            self._sor_carbon_available = carbon_available
-
-            if carbon_available:
-                self.carbon_em_in.setText(fmt(carbon))
-                didx = _resolve_unit_code(denom, self.carbon_denom_cb)
-                if didx >= 0:
-                    self.carbon_denom_cb.setCurrentIndex(didx)
-            else:
-                self.carbon_em_in.setText("")
-                self.carbon_denom_cb.setCurrentIndex(
-                    self.carbon_denom_cb.findData(_PLACEHOLDER)
-                )
-            self.carbon_chk.setChecked(carbon_available)
-            self.carbon_chk.setEnabled(carbon_available)
-
-            carbon_src = item.get("carbon_emission_src", "")
-            self.carbon_src_in.setText(
-                str(carbon_src) if carbon_src not in ("", None) else ""
-            )
-
-            self._set_carbon_cf(item.get("conversion_factor"))
-
-            self._sor_item = item
-            self._sor_filled_name = name
-
-            # Snapshot original DB values (written once; never overwritten on re-open).
-            # Store the full item so every field is available for modification detection.
-            if not self._db_original:
-                _db_key = item.get("db_key", "") or self._sor_db_key
-                _action = (
-                    "custom_db" if _db_key.startswith("custom::") else "internal_db"
-                )
-                self._db_original = {
-                    **item,
-                    "action": _action,
-                    "db_key": _db_key,
-                }
-
-        finally:
-            self._sor_filling = False
-
-        self._update_cf()
+        # A pick is a new source: its full item is the snapshot that
+        # modification is checked against (a saved material's snapshot
+        # comes from its meta on open, not from here).
+        _db_key = item.get("db_key", "") or self._sor_db_key
+        self._db_original = {
+            **item,
+            "action": "custom_db" if _db_key.startswith("custom::") else "internal_db",
+            "db_key": _db_key,
+        }
 
         self._allow_edit_chk.blockSignals(True)
         self._allow_edit_chk.setChecked(False)
@@ -2023,107 +1907,37 @@ class MaterialDialog(QDialog):
 
         return model
 
-    def _build_unit_dropdown(self, current_unit: str, _=None) -> QComboBox:
+    def _build_unit_dropdown(self, current_unit: str) -> QComboBox:
         cb = QComboBox()
         cb.setMinimumHeight(30)
         cb.setModel(self._build_full_unit_model())
         # aliases (cum, rmt, MT...) and unknown units resolve like DB units do
-        idx = _resolve_unit_code(current_unit, cb)
-        if idx >= 0:
-            cb.setCurrentIndex(idx)
+        _select_unit(cb, current_unit)
         return cb
-
-    def _get_unit_info(self, code: str):
-        return _get_unit_info_impl(code)
 
     _DB_NA = frozenset({"", None})
 
-    def _compute_modified_fields(self) -> list:
-        """
-        Compare current dialog values against the immutable DB snapshot.
-        Returns a list of field names whose values differ from the DB original.
-        Empty list means either no DB source or no changes made.
-        """
-        orig = self._db_original
-        if not orig:
-            return []
-
-        modified = []
-
-        # Unit
-        orig_unit = orig.get("unit", "")
-        if orig_unit and self.unit_in.currentData() != orig_unit:
-            modified.append("unit")
-
-        # Rate
-        orig_rate = orig.get("rate", "")
-        if orig_rate not in self._DB_NA:
-            try:
-                if abs(float(self.rate_in.text() or 0) - float(orig_rate)) > 1e-9:
-                    modified.append("rate")
-            except (ValueError, TypeError):
-                pass
-
-        # Carbon emission factor
-        orig_em = orig.get("carbon_emission", "")
-        if orig_em not in self._DB_NA:
-            try:
-                if abs(float(self.carbon_em_in.text() or 0) - float(orig_em)) > 1e-9:
-                    modified.append("carbon_emission")
-            except (ValueError, TypeError):
-                pass
-
-        # Carbon denominator unit
-        orig_denom = orig.get("carbon_emission_units_den", "")
-        if orig_denom not in self._DB_NA:
-            if self.carbon_denom_cb.currentData() != orig_denom:
-                modified.append("carbon_emission_units_den")
-
-        # Conversion factor
-        orig_cf = orig.get("conversion_factor", "")
-        if orig_cf not in self._DB_NA and orig_cf not in (0, 0.0):
-            try:
-                if abs((self._carbon_cf() or 0) - float(orig_cf)) > 1e-9:
-                    modified.append("conversion_factor")
-            except (ValueError, TypeError):
-                pass
-
-        return modified
-
-    def _rebuild_unit_models(self, mat_sel: str = None, denom_sel: str = None, eol_sel: dict = None):
-        # rate basis dropdowns keep their unit unless eol_sel names a new one
-        eol_keep = {cb: cb.currentData() for cb in self._eol_unit_cbs}
-        eol_keep.update(eol_sel or {})
-        for cb, code in eol_keep.items():
+    def _rebuild_unit_models(self, new_cb: QComboBox, new_code: str):
+        """Give every unit combo the unit list again, now with a new custom
+        unit: `new_cb` selects `new_code`, every other one keeps its unit."""
+        for cb in self._unit_cbs():
+            code = new_code if cb is new_cb else cb.currentData()
             cb.blockSignals(True)
             cb.setModel(self._build_full_unit_model())
-            idx = cb.findData(code) if code else -1
-            if idx >= 0:
-                cb.setCurrentIndex(idx)
+            _select_unit(cb, code)
             cb.blockSignals(False)
+            self._remember_unit(cb)
 
-        self.unit_in.blockSignals(True)
-        self.carbon_denom_cb.blockSignals(True)
+    def _unit_cbs(self) -> tuple:
+        return (self.unit_in, self.carbon_denom_cb, *self._eol_unit_cbs)
 
-        self.unit_in.setModel(self._build_full_unit_model())
-        self.carbon_denom_cb.setModel(self._build_full_unit_model())
-
-        if mat_sel:
-            idx = self.unit_in.findData(mat_sel)
-            if idx >= 0:
-                self.unit_in.setCurrentIndex(idx)
-        if denom_sel:
-            idx = self.carbon_denom_cb.findData(denom_sel)
-            if idx >= 0:
-                self.carbon_denom_cb.setCurrentIndex(idx)
-
-        self.unit_in.blockSignals(False)
-        self.carbon_denom_cb.blockSignals(False)
+    def _remember_unit(self, cb: QComboBox):
+        """Keep the combo's last real unit: a cancelled "Custom…" goes back
+        to it. Called on every unit change, including the silent ones."""
+        if self._usable(cb.currentData()):
+            self._unit_last[cb] = cb.currentData()
 
     def _add_custom_unit(self, triggering_cb: QComboBox):
-        prev_mat = self.unit_in.currentData()
-        prev_denom = self.carbon_denom_cb.currentData()
-
         existing_syms = list(UNIT_TO_SI.keys()) + [
             c["symbol"] for c in get_custom_units()
         ]
@@ -2138,36 +1952,16 @@ class MaterialDialog(QDialog):
             except Exception as exc:
                 print(f"[MaterialDialog] Could not save custom unit: {exc}")
             new_sym = cu["symbol"]
-            mat_sel = (
-                new_sym
-                if triggering_cb is self.unit_in
-                else (prev_mat if prev_mat != self._CUSTOM_CODE else new_sym)
-            )
-            denom_sel = (
-                new_sym
-                if triggering_cb in (self.carbon_denom_cb, self.unit_in)
-                else (prev_denom if prev_denom != self._CUSTOM_CODE else new_sym)
-            )
+            # the new unit goes to the combo it was made from; the others keep theirs
+            self._rebuild_unit_models(triggering_cb, new_sym)
             if triggering_cb is self.unit_in:
-                # a new material unit is followed by carbon and every rate basis,
-                # as any other material unit change is
-                eol_sel = {cb: new_sym for cb in self._eol_unit_cbs}
-            elif triggering_cb in self._eol_unit_cbs:
-                eol_sel = {triggering_cb: new_sym}
+                self._follow_material_unit(new_sym)  # same as any material unit change
             else:
-                eol_sel = None
-            self._rebuild_unit_models(mat_sel=mat_sel, denom_sel=denom_sel, eol_sel=eol_sel)
+                self._unit_picked.add(triggering_cb)  # the user made this unit for it
         else:
-            if triggering_cb in self._eol_unit_cbs:
-                prev = self._eol_unit_last.get(triggering_cb) or prev_mat  # cancelled: back to its unit
-            else:
-                prev = prev_mat if triggering_cb is self.unit_in else prev_denom
-            restore = prev if (prev and prev != self._CUSTOM_CODE) else None
+            # cancelled: back to its last real unit (the combo already shows "Custom…")
             triggering_cb.blockSignals(True)
-            if restore:
-                idx = triggering_cb.findData(restore)
-                if idx >= 0:
-                    triggering_cb.setCurrentIndex(idx)
+            _select_unit(triggering_cb, self._unit_last.get(triggering_cb, _PLACEHOLDER))
             triggering_cb.blockSignals(False)
 
         self._update_cf()
@@ -2176,6 +1970,7 @@ class MaterialDialog(QDialog):
     # ── Slots ─────────────────────────────────────────────────────────────
 
     def _on_unit_combobox_changed(self):
+        self._remember_unit(self.unit_in)
         code = self.unit_in.currentData()
         if code in (_PLACEHOLDER, None):
             return
@@ -2183,21 +1978,34 @@ class MaterialDialog(QDialog):
             self._add_custom_unit(self.unit_in)
             return
         if code:
-            self.carbon_denom_cb.blockSignals(True)
-            didx = self.carbon_denom_cb.findData(code)
-            if didx >= 0:
-                self.carbon_denom_cb.setCurrentIndex(didx)
-            self.carbon_denom_cb.blockSignals(False)
-            # rate basis follows the material unit, as the carbon unit does
-            for cb in getattr(self, "_eol_unit_cbs", ()):
-                cb.blockSignals(True)
-                idx = cb.findData(code)
-                if idx >= 0:
-                    cb.setCurrentIndex(idx)
-                cb.blockSignals(False)
+            self._follow_material_unit(code)
         self._update_cf()
 
+    def _follow_material_unit(self, code: str):
+        """INTENDED, do not change: a Per Unit (carbon's, each route's) is
+        our suggestion and follows the material unit while it is blank, or
+        while the user hasn't chosen it and its own number (carbon emission,
+        that route's rate) is empty. Once a number is typed against it, moving
+        it would silently change what the number means (2.5 per m becoming
+        2.5 per mm); the conversion factor bridges the units instead. A unit
+        the user chose is never overwritten. Saved units count as chosen."""
+        for cb, number in self._unit_number.items():
+            if self._usable(cb.currentData()) and (
+                    cb in self._unit_picked or number.text().strip()):
+                continue
+            cb.blockSignals(True)
+            _select_unit(cb, code)
+            cb.blockSignals(False)
+            self._remember_unit(cb)
+
+    def _mark_unit_picked(self, cb: QComboBox, index: int):
+        """The user picked a Per Unit (activated fires only on a user pick).
+        Picking "Custom…" counts only once the unit is made (_add_custom_unit)."""
+        if self._usable(cb.itemData(index)):
+            self._unit_picked.add(cb)
+
     def _on_denom_combobox_changed(self):
+        self._remember_unit(self.carbon_denom_cb)
         code = self.carbon_denom_cb.currentData()
         if code in (_PLACEHOLDER, None):
             return
@@ -2219,6 +2027,7 @@ class MaterialDialog(QDialog):
         self.dumping_pct_in.setPlaceholderText("Reuse + scrap over 100%" if over else "")
 
     def _on_eol_unit_changed(self, cb: QComboBox):
+        self._remember_unit(cb)
         if cb.currentData() == self._CUSTOM_CODE:
             self._add_custom_unit(cb)
             return
@@ -2229,9 +2038,7 @@ class MaterialDialog(QDialog):
         """Rate labels in the project currency per each route's rate basis."""
         for (lbl, label), cb in zip(self._eol_rate_lbls, self._eol_unit_cbs):
             code = cb.currentData()
-            if self._usable(code):
-                self._eol_unit_last[cb] = code
-            unit = _unit_sym(code) if code not in (_PLACEHOLDER, None, "", self._CUSTOM_CODE) else "unit"
+            unit = _unit_sym(code) if self._usable(code) else "unit"
             lbl.setText(f"{label} Rate ({get_currency()}/{unit})")
 
     # ── Auto conversion factor ────────────────────────────────────────────
@@ -2241,13 +2048,12 @@ class MaterialDialog(QDialog):
 
     def _cf_needs(self) -> list:
         """(who, unit) for each thing converted from the material unit:
-        carbon's Per Unit when included, and every End-of-life route's Per
-        Unit when End-of-life is included."""
+        carbon's Per Unit and every End-of-life route's Per Unit, included
+        or not (an excluded section keeps its data)."""
         needs = []  # the single-section dialogs use only their own section
-        if (self.carbon_chk.isChecked() and not self.end_of_life_only
-                and self._usable(self.carbon_denom_cb.currentData())):
+        if not self.end_of_life_only and self._usable(self.carbon_denom_cb.currentData()):
             needs.append(("Carbon", self.carbon_denom_cb.currentData()))
-        if self.eol_chk.isChecked() and not self.emissions_only:
+        if not self.emissions_only:
             for (_, label), cb in zip(EOL_ROUTES, self._eol_unit_cbs):
                 if self._usable(cb.currentData()):
                     needs.append((label, cb.currentData()))
@@ -2272,10 +2078,14 @@ class MaterialDialog(QDialog):
                 self._cf_answers.clear()
             self._cf_mat = mat
         mat_ok = self._usable(mat)
-        mat_dim = self._get_unit_info(mat)[1] if mat_ok else None
+        mat_dim = get_unit_info(mat)[1] if mat_ok else None
         in_use = dict(self._cf_needs())
         self._cf_rows, self._cf_owner = {}, {}
-        for who, inp in self._cf_inputs.items():
+        # rows of included (shown) sections first, so a hidden row never
+        # takes a kind's answer that a shown row would only point to
+        rows = sorted(self._cf_inputs.items(), key=lambda kv: not (
+            self.carbon_chk if kv[0] == "Carbon" else self.eol_chk).isChecked())
+        for who, inp in rows:
             unit = self._cf_unit_of(who)
             text, hint = "", ""
             if not mat_ok:
@@ -2295,13 +2105,11 @@ class MaterialDialog(QDialog):
                 # keep the text being typed ("2.", "0.0") while it means the same answer
                 text = (inp.text() if typed == stored or (typed and stored and abs(typed - stored) <= 1e-9 * stored)
                         else (_cf_text(cf) if cf is not None else ""))
-                h = _CF_HINTS.get((mat_dim, self._get_unit_info(ask)[1]))
+                h = _CF_HINTS.get((mat_dim, get_unit_info(ask)[1]))
                 hint = (f"{h[0].format(mat=_unit_sym(mat))}, "
                         f"e.g. {_cf_text(cf_for_unit(mat, unit, {kind: h[1]}))}") if h else ""
                 if who not in in_use:
-                    reason = self._cf_mode_reason(who) or (
-                        "Carbon is not included." if who == "Carbon"
-                        else "End-of-life is not included.")
+                    reason = self._cf_mode_reason(who)
                 elif kind in self._cf_owner:
                     reason = f"Same as {self._cf_owner[kind]}."
                 else:
@@ -2357,13 +2165,9 @@ class MaterialDialog(QDialog):
             self._cf_answers[row[0]] = _cf_text(value)
         self._update_cf()  # the rows below of this kind show it too
 
-    def _cf_row_for(self, who: str):
-        """(kind, ask_unit) of the row *who* uses, or None."""
-        return self._cf_rows.get(who)
-
     def _focus_cf_row(self, who: str):
         """Go to the row that takes *who*'s answer."""
-        row = self._cf_row_for(who)
+        row = self._cf_rows.get(who)
         inp = self._cf_inputs.get(self._cf_owner.get(row[0])) if row else None
         if inp is not None and inp.isEnabled():
             self._scroll.ensureWidgetVisible(inp)
@@ -2479,16 +2283,30 @@ class MaterialDialog(QDialog):
         )
         # each problem may name whose Conversion Factor to go to
         problems = [(*p, None) for p in problems] + self._route_cf_problems()
-        for level, title, message, turns_off, focus in problems:
-            if message == CF_REQUIRED_MSG and self._cf_row_for("Carbon"):
-                message = (f"Enter carbon's Conversion Factor "
-                           f"(1 {_unit_sym(unit)} = ? {_unit_sym(den)}).")
-                focus = "Carbon"
-            if level == "error":
-                QMessageBox.critical(self, title, message)
-                if focus:
-                    self._focus_cf_row(focus)
-                return
+        for i, (level, title, message, incomplete, focus) in enumerate(problems):
+            if message == CF_REQUIRED_MSG and self._cf_rows.get("Carbon"):
+                problems[i] = (level, title, f"Enter carbon's Conversion Factor "
+                               f"(1 {_unit_sym(unit)} = ? {_unit_sym(den)}).",
+                               incomplete, "Carbon")
+
+        # INTENDED, do not change: an included section must be complete;
+        # what leaves it incomplete blocks like an error, all listed in one
+        # message. The user completes it or unticks Include; never untick
+        # it for them. An excluded section saves as it is (a draft).
+        blocks = [p for p in problems if p[0] == "error" or p[3]]
+        if blocks:
+            section = {"carbon": "Carbon", "eol": "End-of-life"}
+            lines = [f"{section[inc]}: {msg}" if inc else msg
+                     for _l, _t, msg, inc, _f in blocks]
+            if any(p[3] for p in blocks):
+                lines.append("Complete it, or untick Include to save it excluded.")
+            QMessageBox.critical(self, blocks[0][1] if len(blocks) == 1 else "Cannot Save",
+                                 "\n\n".join(lines))
+            focus = next((p[4] for p in blocks if p[4]), None)
+            if focus:
+                self._focus_cf_row(focus)
+            return
+        for _level, title, message, _inc, focus in problems:
             reply = QMessageBox.warning(
                 self, title, f"{message}\n\nContinue?",
                 QMessageBox.Yes | QMessageBox.No,
@@ -2497,17 +2315,57 @@ class MaterialDialog(QDialog):
                 if focus:
                     self._focus_cf_row(focus)
                 return
-            if turns_off == "carbon":
-                self.carbon_chk.setChecked(False)
-            elif turns_off == "eol":
-                self.eol_chk.setChecked(False)
 
         if self.is_edit:
+            if not self._confirm_unit_changes():
+                return
             self.accept()
         else:
             self.material_added.emit(self.get_values())
 
-    def _reset_for_next(self, added_name: str = ""):
+    def _units_now(self) -> dict:
+        """{label: unit code} of every unit in the dialog."""
+        units = {"Material": self.unit_in.currentData(),
+                 "Carbon per unit": self.carbon_denom_cb.currentData()}
+        for (_key, label), cb in zip(EOL_ROUTES, self._eol_unit_cbs):
+            units[f"{label} per unit"] = cb.currentData()
+        return {k: ("" if u in (_PLACEHOLDER, None) else u) for k, u in units.items()}
+
+    def _confirm_unit_changes(self) -> bool:
+        """When editing, warn that changed units need their conversion factors
+        checked. True to go on with the update.
+
+        INTENDED, do not change: editing only (never on Add); lists every
+        unit that differs from when the dialog opened; Cancel is the
+        default. "Don't show this message again" lasts for this app session
+        only (a class attribute) and is never saved to the project or db."""
+        if MaterialDialog._skip_unit_warning:
+            return True
+        now = self._units_now()
+        def sym(u):
+            return _unit_sym(u) if u else "(none)"
+        changed = [f"• {label}: {sym(old)} → {sym(now[label])}"
+                   for label, old in self._units_at_open.items() if now[label] != old]
+        if not changed:
+            return True
+        box = QMessageBox(QMessageBox.Warning, "Units Changed",
+                          "It is detected you have changed units of:\n\n"
+                          + "\n".join(changed)
+                          + "\n\nMake sure to update the conversion factors too.",
+                          parent=self)
+        box.addButton(QMessageBox.Cancel)
+        update_btn = box.addButton("Update", QMessageBox.AcceptRole)
+        box.setDefaultButton(QMessageBox.Cancel)
+        skip = QCheckBox("Don't show this message again")
+        box.setCheckBox(skip)
+        box.exec()
+        if box.clickedButton() is not update_btn:
+            return False
+        if skip.isChecked():
+            MaterialDialog._skip_unit_warning = True
+        return True
+
+    def _reset_for_next(self):
         success_color = get_token("success")
         self.save_btn.setText("✓ Added")
         self.save_btn.setEnabled(False)
@@ -2542,10 +2400,13 @@ class MaterialDialog(QDialog):
             cb.setCurrentIndex(cb.findData(_PLACEHOLDER))
             cb.blockSignals(False)
         self._update_eol_rate_header()
+        # the next material starts with no unit history: its Per Units are
+        # suggestions again, and a cancelled "Custom…" has no last unit
+        self._unit_picked.clear()
+        self._unit_last.clear()
         self._reset_sor_state()
         self.name_in.clear()
         self.qty_in.clear()
-        self.carbon_src_in.clear()
         for w in self._eol_inputs:
             w.clear()
         self.carbon_chk.setChecked(False)
@@ -2585,7 +2446,7 @@ class MaterialDialog(QDialog):
         """
         _raw_unit = self.unit_in.currentData() or ""
         actual_unit = "" if _raw_unit == _PLACEHOLDER else _raw_unit
-        unit_to_si, _ = self._get_unit_info(actual_unit)
+        unit_to_si, _ = get_unit_info(actual_unit)
 
         carbon_on = self.carbon_chk.isChecked()
         eol_on = self.eol_chk.isChecked()
@@ -2597,6 +2458,9 @@ class MaterialDialog(QDialog):
         _c_src    = self.carbon_src_in.text().strip() or None
         _em_text  = self.carbon_em_in.text().strip()
         _carbon_denom = self.carbon_denom_cb.currentData()
+        _eol = self._eol_values()
+        _eol_entered = any(r.get("percentage") is not None or r.get("rate") is not None
+                           for r in _eol.values())
 
         return {
             "values": {
@@ -2607,16 +2471,20 @@ class MaterialDialog(QDialog):
                 "unit_to_si": unit_to_si or 1.0,
                 "rate": float(self.rate_in.text()) if self.rate_in.text().strip() else None,
                 "rate_source": _rate_src,
-                # carbon_emissions group: value in kgCO₂e per unit. None when carbon is off.
+                # carbon_emissions group: value in kgCO₂e per unit.
+                # INTENDED, do not change: kept when carbon is excluded (only
+                # state says whether it is counted; unticking must not clear
+                # the user's data). None when nothing was entered (the unit
+                # alone is a default), so an untouched row stays unmodified.
                 "carbon_emissions": {
                     "value": float(_em_text) if _em_text else None,
                     "unit": (_carbon_denom
                              if _carbon_denom not in (_PLACEHOLDER, None, "") else None),
                     "src": _c_src,
-                } if carbon_on else None,
-                # end_of_life group: each route's share (%) and rate per its unit.
-                # None when End-of-life is off.
-                "end_of_life": self._eol_values() if eol_on else None,
+                } if (_em_text or _c_src) else None,
+                # end_of_life group: each route's share (%) and rate per its unit;
+                # kept when End-of-life is excluded; None when nothing was entered
+                "end_of_life": _eol if _eol_entered else None,
                 # conversion factors: {material unit: {SI unit of a kind: how many
                 # in 1 material unit}}; each section's cf is worked out from them
                 # (unit_resolver.cf_for_unit). Kept for a section that is off.

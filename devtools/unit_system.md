@@ -71,7 +71,7 @@ Pure logic module. Imports data from `definitions.py`, adds alias resolution and
 
 ### `UNIT_TO_SI`
 - `three_ps_lcca_gui/gui/components/utils/unit_resolver.py` - core lookup table
-- `three_ps_lcca_gui/gui/components/structure/widgets/material_dialog.py` - `_get_unit_info()`, duplicate symbol check
+- `three_ps_lcca_gui/gui/components/structure/widgets/material_dialog.py` - unit list in `_build_full_unit_model()`, duplicate symbol check
 
 ### `UNIT_DIMENSION`
 - `three_ps_lcca_gui/gui/components/utils/unit_resolver.py` - dimension comparison

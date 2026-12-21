@@ -82,7 +82,7 @@ _UNIT_ALIASES: dict[str, str] = _build_aliases()
 
 
 # ---------------------------------------------------------------------------
-# Core helper - mirrors MaterialDialog._get_unit_info
+# Core helper - (unit_to_si, kind) of a unit code; MaterialDialog uses it directly
 # ---------------------------------------------------------------------------
 
 def get_unit_info(
