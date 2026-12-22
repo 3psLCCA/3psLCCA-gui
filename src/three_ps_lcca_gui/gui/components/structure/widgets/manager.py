@@ -202,11 +202,7 @@ class StructureManagerWidget(QWidget):
                     if active:
                         meta["is_deleted"] = False
                         healed = True
-            # Drop deleted components left with nothing to restore (older projects)
-            data_pruned, reg_pruned = prune_deleted_components(self.chunk_name, data, registry)
-            if data_pruned:
-                self.controller.engine.stage_update(chunk_name=self.chunk_name, data=data)
-            if healed or reg_pruned:
+            if healed:
                 self._save_registry(registry)
 
             info = self.controller.engine.fetch_chunk("general_info") or {}
