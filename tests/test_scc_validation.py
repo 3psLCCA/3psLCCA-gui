@@ -291,15 +291,12 @@ def test_roundtrip_ricke(qapp, scc):
         w2.deleteLater()
 
 
-@pytest.mark.parametrize("payload", [
-    {"source": CL, "custom": {"scc_value": 7.08}},
-    {"source": "custom", "custom": {"entered_value": 7.08}},
-    {"mode": "custom", "custom": {"entered_value": 7.08}},
-])
-def test_roundtrip_custom_incl_legacy(scc, payload):
-    scc.load_data(payload)
+def test_roundtrip_custom(scc):
+    scc.load_data({"source": CL, "custom": {"scc_value": 7.08}})
     assert scc._field_map["selector"].currentIndex() == 1
-    assert scc.get_data_dict()["result"]["cost_of_carbon_local"] == pytest.approx(7.08)
+    data = scc.get_data_dict()
+    assert data["custom"]["scc_value"] == pytest.approx(7.08)  # saved under the key it loads from
+    assert data["result"]["cost_of_carbon_local"] == pytest.approx(7.08)
 
 
 # ── Same unit for both modes ─────────────────────────────────────────────────

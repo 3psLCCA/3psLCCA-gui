@@ -97,7 +97,7 @@ class CustomWidget(ScrollableForm):
         value = self._field_map["scc_value"].value() if "scc_value" in self._field_map else 0.0
         currency = get_currency(self._project_controller)
         return {
-            "entered_value": value,
+            "scc_value": value,
             "currency": currency,
             "unit": f"{currency}/kgCO₂e",
             "source": self._field_map["source"].text() if "source" in self._field_map else "",

@@ -646,7 +646,9 @@ class MachineryEmissions(ScrollableForm):
         self._loading = True
         self._detailed_table.load_defaults()
         self._loading = False
-        self._on_totals_changed()
+        # show the defaults' total only: saving here would write them over the
+        # project's saved data before refresh_from_engine loads it
+        self._on_totals_changed(save=False)
         if self.controller and hasattr(self.controller, "chunk_updated"):
             self.controller.chunk_updated.connect(self._on_chunk_updated)
 
@@ -864,8 +866,7 @@ class MachineryEmissions(ScrollableForm):
             self._loading = False
         # Shrink/expand stack AFTER all rows are loaded so sizeHint is correct
         self._shrink_stack_to_current()
-        # A restore loads {} before the restored data: saving here would overwrite it
-        self._on_totals_changed(save=bool(data))
+        self._on_totals_changed(save=False)  # loading is not an edit
 
     # ── Base overrides ────────────────────────────────────────────────────
 

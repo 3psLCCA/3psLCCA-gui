@@ -124,5 +124,10 @@ class SCCWidget(BaseDataWidget):
         data = get_chunk(self.controller, self.chunk_name)
         if data:
             self.load_data(data)
-        self._sub_a.refresh_from_engine()
-        self._sub_b.refresh_from_engine()
+        # the country lock sets Ricke's iso3: loading, not an edit to save
+        self._loading = True
+        try:
+            self._sub_a.refresh_from_engine()
+            self._sub_b.refresh_from_engine()
+        finally:
+            self._loading = False
