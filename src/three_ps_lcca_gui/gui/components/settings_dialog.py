@@ -302,6 +302,13 @@ class SettingsPanel(QWidget):
         except OSError as e:
             QMessageBox.warning(self, "Folder Error", f"Could not create the folder:\n{path}\n\n{e}")
             return
+        if not SafeChunkEngine.is_writable(path):
+            QMessageBox.warning(
+                self, "Folder Not Writable",
+                f"Projects can't be saved in:\n{path}\n\n"
+                "You don't have permission to write there. Choose a different folder.",
+            )
+            return
         self._set_folder(path)
 
     def _set_folder(self, path: str) -> None:
