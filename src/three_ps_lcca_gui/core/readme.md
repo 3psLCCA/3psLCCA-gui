@@ -16,7 +16,6 @@ A crash-safe, auto-saving chunk storage engine for Python applications. Designed
 - [Closing a Project](#closing-a-project)
 - [Blob Storage - Binary Files](#blob-storage--binary-files)
 - [Checkpoints](#checkpoints)
-- [Rollback - Per-Chunk Undo](#rollback--per-chunk-undo)
 - [Callbacks / Event Hooks](#callbacks--event-hooks)
 - [Project Discovery](#project-discovery)
 - [Project Management](#project-management)
@@ -118,6 +117,7 @@ If `my_project` already exists, the engine auto-increments: `my_project_1`, `my_
 | Status | Meaning |
 |---|---|
 | `"SUCCESS"` | Project created and engine active |
+| `"NO_WRITE_ACCESS"` | The folder can't be written; `on_fault` gets `FaultCode.NO_WRITE_ACCESS` (SCE-E101) |
 | `"FAILED_TO_CREATE: ..."` | Creation failed with reason |
 
 ### `SafeChunkEngine.open()` - Open an existing project
@@ -130,7 +130,7 @@ engine, status = SafeChunkEngine.open(
 ```
 
 On open, the engine automatically:
-- Cleans any stale lock left by a previous crash
+- Takes `.lock`, replacing one that is empty, junk or left by a process that is gone (a crash, or a sync client such as OneDrive putting an old copy back)
 - Replays the WAL to recover unsaved chunk changes
 - Runs SHA256 integrity checks on all chunks and restores damaged ones from backups
 - Runs SHA256 integrity checks on all blobs and fires `on_fault` for any that are missing or corrupt
@@ -141,8 +141,38 @@ On open, the engine automatically:
 |---|---|
 | `"SUCCESS"` | Project opened and engine active |
 | `"PROJECT_NOT_FOUND"` | No folder exists for this project_id |
-| `"PROJECT_ALREADY_OPEN"` | Another process holds the lock |
+| `"PROJECT_ALREADY_OPEN"` | Another window on this computer has it open; `on_fault` gets SCE-E108 |
+| `"OPEN_ON_OTHER_PC: <host>"` | The lock was written on computer `<host>`, which can't be checked from here; `on_fault` gets SCE-E109 |
+| `"LOCK_BUSY"` | Another program (a sync client) kept `.lock` from being read for 3 s; `on_fault` gets SCE-E110 |
+| `"NO_WRITE_ACCESS"` | The project folder can't be written; `on_fault` gets `FaultCode.NO_WRITE_ACCESS` (SCE-E101) |
 | `"OPEN_ERROR: ..."` | Unexpected failure with reason |
+
+### Open anyway: `reset_access`
+
+```python
+engine, status = SafeChunkEngine.reset_access("my_project", base_dir="user_projects")
+```
+
+Opens like `open`, but also takes a lock another window or computer holds, for
+the user's "Open anyway" after `PROJECT_ALREADY_OPEN` or `OPEN_ON_OTHER_PC`.
+
+The old holder checks the lock before every write (stage, save, close,
+delete, checkpoint, blob, rename, meta) and every 5 s. Once it finds the lock
+is not its own it gets SCE-E306 (`PROJECT_TAKEN_OVER`) once and writes nothing
+more to the project: its edits are refused, `force_sync` returns `False`, and
+its close leaves `wal.log`, `version.json` and the new `.lock` alone.
+
+**`.lock`** holds `PID`, `CREATED` (the process start time), `HOST` and a
+random `TOKEN` for each engine, so two windows of one app are told apart. It is
+written whole into a temp file and then moved into place, so a lock is never
+seen half written. A lock missing any of the first three fields is junk.
+
+**Limits.** A lock file in a folder a sync service copies between computers is
+advisory only:
+- a lock synced down late from a computer that crashed can stop saving here (E306);
+- two computers opening during sync lag can both hold the project, each with its own copy of the lock;
+- an old lock a sync client puts back while the project is open is written again within 5 s; a second open in those seconds succeeds;
+- two computers with the same name (cloned virtual machines) look like one.
 
 > **Note:** The `readable` mode is locked to whatever was set when the project was first created. Passing a different value is silently ignored and the stored setting is enforced.
 
@@ -179,7 +209,7 @@ data = engine.read_chunk(chunk_name)  # alias for backward compatibility
 Returns the data for a chunk as a dict. If there are unsaved changes for this chunk in memory, those are returned (most up-to-date version). Otherwise it falls back through the file copies in order:
 
 ```
-staged memory  →  .lcca (current)  →  .lcca.bak (previous)  →  .lcca.ebak (earlier)  →  {}
+staged memory  →  .lcca (last save)  →  .lcca.bak (copy of the last save)  →  .lcca.ebak (the save before)  →  {}
 ```
 
 Returns an empty dict `{}` if no data exists for that chunk anywhere.
@@ -209,7 +239,6 @@ A **chunk** is just a named dict saved as a single file. You decide how to split
 
 - Each chunk is saved independently - a write to `inventory` does not rewrite `user_profile`
 - Each chunk gets its own 3-copy rolling backup
-- Rollback works at the chunk level
 
 **Example chunk design for a game:**
 
@@ -481,41 +510,6 @@ for cp in checkpoints:
 
 ---
 
-## Rollback - Per-Chunk Undo
-
-Every chunk keeps 3 copies on disk. You can roll back any individual chunk independently without affecting the rest of the project or any blobs.
-
-### Step 1 - See what's available
-
-```python
-options = engine.get_rollback_options("inventory")
-for opt in options:
-    print(opt)
-```
-
-Returns a list of available copies:
-
-```python
-[
-    {"label": "Current",       "file": "inventory.lcca",      "saved_at": "2024-03-15 14:30:22", ...},
-    {"label": "Previous save", "file": "inventory.lcca.bak",  "saved_at": "2024-03-15 14:28:05", ...},
-    {"label": "Earlier save",  "file": "inventory.lcca.ebak", "saved_at": "2024-03-15 14:25:11", ...},
-]
-```
-
-### Step 2 - Roll back to a specific copy
-
-```python
-source = options[1]  # "Previous save"
-success = engine.rollback_chunk("inventory", source_path=source["path"])
-```
-
-After rollback, `fetch_chunk("inventory")` immediately returns the rolled-back version. Only that chunk is affected.
-
-> Blob rollback is not supported - blobs have no backup copies. Use a full checkpoint (`include_blobs=True`) if you need point-in-time blob recovery.
-
----
-
 ## Callbacks / Event Hooks
 
 Assign Python callables to these attributes to receive engine events in your UI:
@@ -523,7 +517,7 @@ Assign Python callables to these attributes to receive engine events in your UI:
 ```python
 engine.on_status = lambda msg: status_bar.setText(msg)
 engine.on_sync   = lambda: save_indicator.hide()
-engine.on_fault  = lambda msg: show_error_dialog(msg)
+engine.on_fault  = lambda fault: show_error_dialog(str(fault))   # "SCE-E103: ..."
 engine.on_dirty  = lambda dirty: save_indicator.setVisible(dirty)
 ```
 
@@ -531,10 +525,28 @@ engine.on_dirty  = lambda dirty: save_indicator.setVisible(dirty)
 |---|---|---|
 | `on_status` | `(message: str) → None` | Any log message - status updates, warnings, info |
 | `on_sync` | `() → None` | After a successful flush of chunks to disk |
-| `on_fault` | `(message: str) → None` | Any error - corrupt chunks, missing blobs, blob name conflicts, write failures |
+| `on_fault` | `(fault: Fault) → None` | Any error or warning - corrupt chunks, missing blobs, blob name conflicts, write failures |
 | `on_dirty` | `(dirty: bool) → None` | When dirty state changes - `True` = unsaved changes, `False` = clean |
 
-`on_fault` fires for both chunk and blob problems. The message always describes what happened and what to do. If `on_status` is not set, all log messages are printed to stdout.
+`on_fault` fires for both chunk and blob problems. It receives a `Fault` with three fields:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `level` | `FaultLevel` | `ERROR`: data lost or an action failed. `WARNING`: data comes back, but from a backup, unconfirmed or changed outside the app |
+| `code` | `FaultCode` | Fault number: `SCE-` (SafeChunkEngine), then `E` error or `W` warning; hundreds give the area (1xx open, 2xx read, 3xx save, 4xx checkpoints, 5xx chunk and project management, 6xx blobs). Named in code, e.g. `FaultCode.CHUNK_LOST == "SCE-E103"`; the full list is `FaultCode` in `safechunk_engine.py`. A number is never reused or changed |
+| `message` | `str` | Plain text: what happened and what to do. `str(fault)` is what the user sees, `"SCE-E103: <message>"` |
+
+Each `FaultCode` holds its number and its message template, so all wording is in one place:
+
+```python
+CHUNK_LOST = ("SCE-E103",
+    "Could not restore {count} chunk(s) - no valid backup found: {chunks}. "
+    "Data for these chunks is permanently lost.")
+
+self._handle_error(FaultCode.CHUNK_LOST, count=1, chunks=["alpha"])
+```
+
+A new fault gets a new number; a number is never reused. Check `code` by name in callers and tests, never the message text: the wording may change, the numbers do not. If `on_status` is not set, all log messages are printed to stdout.
 
 ---
 
@@ -682,8 +694,8 @@ user_projects/
     │   ├── inventory.lcca
     │   └── position.lcca
     ├── chunks_bak/
-    │   ├── user_profile.lcca.bak   ← previous save
-    │   ├── user_profile.lcca.ebak  ← one before that
+    │   ├── user_profile.lcca.bak   ← copy of the last save
+    │   ├── user_profile.lcca.ebak  ← the save before
     │   ├── inventory.lcca.bak
     │   └── inventory.lcca.ebak
     ├── blobs/
@@ -703,7 +715,7 @@ user_projects/
     ├── blob_manifest.json          ← SHA256 hashes + metadata of all blobs
     ├── version.json                ← project metadata + clean_close flag
     ├── project_meta.json           ← author / editor history
-    └── .lock                       ← PID lock (deleted on clean close)
+    └── .lock                       ← PID, start time, computer and token of the holder (deleted on clean close)
 ```
 
 `wal.log` appears here only during an active session or after a crash. It is deleted on clean close.
@@ -726,7 +738,7 @@ if status != "SUCCESS":
 Wire up `on_fault` to surface errors in your UI - it covers both chunk and blob problems:
 
 ```python
-engine.on_fault = lambda msg: show_error_dialog(f"Storage error: {msg}")
+engine.on_fault = lambda fault: show_error_dialog(f"Storage error: {fault}")
 ```
 
 For operations on an inactive engine, all `@requires_active` methods return `None` silently:
@@ -746,6 +758,7 @@ if engine and engine.is_active():
 |---|---|---|
 | `SafeChunkEngine.new(project_id, display_name, base_dir, readable, **kwargs)` | `(engine, status)` | Create a new project |
 | `SafeChunkEngine.open(project_id, base_dir, readable, **kwargs)` | `(engine, status)` | Open an existing project |
+| `SafeChunkEngine.reset_access(project_id, base_dir, **kwargs)` | `(engine, status)` | Open, taking the lock from another window or computer ("Open anyway") |
 
 ### Life Cycle
 
@@ -783,13 +796,6 @@ if engine and engine.is_active():
 | `restore_checkpoint(zip_name)` | `bool` | Restore project; warns on blob mismatches when blobs not included |
 | `list_checkpoints()` | `list[dict]` | All checkpoints with metadata, sorted newest-first |
 
-### Rollback (Chunks only)
-
-| Method | Returns | Description |
-|---|---|---|
-| `get_rollback_options(chunk_name)` | `list[dict]` | Available file copies (current / previous / earlier) with timestamps |
-| `rollback_chunk(chunk_name, source_path)` | `bool` | Restore chunk from a specific copy |
-
 ### Project Management
 
 | Method | Returns | Description |
@@ -816,7 +822,7 @@ if engine and engine.is_active():
 | `AUTO_CHECKPOINT_RETENTION` | `5` | Max auto checkpoints kept per project |
 | `MIN_ROTATE_AGE` | `0.0` | Min seconds between backup rotations (0 = always rotate) |
 | `LCCA_EXT` | `".lcca"` | Extension for current chunk files |
-| `BAK_EXT` | `".lcca.bak"` | Extension for previous chunk save |
-| `EBAK_EXT` | `".lcca.ebak"` | Extension for earlier chunk save |
+| `BAK_EXT` | `".lcca.bak"` | Extension for the copy of the last chunk save |
+| `EBAK_EXT` | `".lcca.ebak"` | Extension for the chunk save before the last |
 | `BLOB_EXT` | `".blob"` | Extension for blob files |
 | `MAGIC` | `b"\x4c\x43\x43\x41"` | Binary file header (`LCCA` in ASCII) |
