@@ -3,6 +3,8 @@
 Builds a Foundation tab from in-memory chunks, so a broken table or card
 file fails here instead of only at app start.
 """
+import copy
+
 import pytest
 
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
@@ -10,6 +12,7 @@ from PySide6.QtCore import QObject, Signal  # noqa: E402
 from PySide6.QtWidgets import QStyleOptionViewItem  # noqa: E402
 
 from three_ps_lcca_gui.gui.components.structure.widgets.manager import StructureManagerWidget  # noqa: E402
+from three_ps_lcca_gui.gui.components.structure.widgets.defaults import STRUCTURE_DEFAULTS  # noqa: E402
 
 
 def _item(name, qty, rate):
@@ -22,6 +25,8 @@ def _item(name, qty, rate):
 def widget(qapp):
     chunks = {
         "general_info": {"project_currency": "INR"},
+        # Written at project creation, as the app does
+        "str_component_registry": copy.deepcopy(STRUCTURE_DEFAULTS),
         "str_foundation": {
             "Excavation": [_item("Backfilling", 100, 1000)],
             "Pile Cap": [_item("Reinforcement in pile cap", 2, 100),

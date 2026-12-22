@@ -181,41 +181,13 @@ class StructureManagerWidget(QWidget):
             chunk_name="str_component_registry", data=registry
         )
 
-    def _ensure_page_registry(self, registry: dict) -> dict:
-        """Return page registry, seeding from STRUCTURE_DEFAULTS if absent (migration)."""
-        if self.chunk_name in registry:
-            return registry[self.chunk_name]
-
-        from .defaults import STRUCTURE_DEFAULTS, PAGE_DEFAULT_SHEET
-        import copy
-        page_defaults = STRUCTURE_DEFAULTS.get(self.chunk_name, {})
-        default_sheet = PAGE_DEFAULT_SHEET.get(self.chunk_name, "Miscellaneous")
-        data = self.controller.engine.fetch_chunk(self.chunk_name) or {}
-
-        page_reg: dict = {}
-        # Absorb existing chunk components first (preserves user data)
-        for comp in data:
-            if isinstance(data[comp], list):
-                sc = page_defaults.get(comp, {}).get(
-                    "search_cat", {"component": comp, "sheet": default_sheet}
-                )
-                page_reg[comp] = {"search_cat": sc, "is_deleted": False}
-        # Add any defaults not already in chunk
-        for comp, meta in page_defaults.items():
-            if comp not in page_reg:
-                page_reg[comp] = copy.deepcopy(meta)
-
-        registry[self.chunk_name] = page_reg
-        self._save_registry(registry)
-        return page_reg
-
     def on_refresh(self):
         try:
             if not self.controller or not getattr(self.controller, "engine", None):
                 return
 
             registry = self._get_registry()
-            self._page_registry = self._ensure_page_registry(registry)
+            self._page_registry = registry[self.chunk_name]
             data = self.controller.engine.fetch_chunk(self.chunk_name) or {}
 
             # Auto-heal: if a component has active materials but is still marked
