@@ -1,7 +1,7 @@
 import zipfile
 
 from PySide6.QtCore import QObject, Signal, QTimer
-from three_ps_lcca_gui.core.safechunk_engine import FaultCode, SafeChunkEngine
+from three_ps_lcca_gui.core.safechunk_engine import ChunkStatus, FaultCode, SafeChunkEngine
 from three_ps_lcca_gui.gui import error_handler
 
 
@@ -115,6 +115,16 @@ class ProjectController(QObject):
         if not self.engine or not self.engine.is_active():
             raise RuntimeError(f"get_chunk('{chunk_name}'): no project is open.")
         return self.engine.read_chunk(chunk_name)["data"]
+
+    def lost_chunks(self, chunk_names) -> list:
+        """The chunks among chunk_names that are saved but could not be read
+        (status lost); a page holding one must not open, or its first save
+        would write over the damaged files.
+        Raises RuntimeError when no project is open (a coding mistake)."""
+        if not self.engine or not self.engine.is_active():
+            raise RuntimeError("lost_chunks: no project is open.")
+        return [name for name in chunk_names
+                if self.engine.read_chunk(name)["status"] is ChunkStatus.LOST]
 
     def delete_chunk(self, chunk_name: str) -> dict:
         """Deletes the chunk from the engine, so get_chunk no longer returns it. Returns the engine's {"status", "error"}.

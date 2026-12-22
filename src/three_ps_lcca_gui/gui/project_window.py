@@ -39,7 +39,7 @@ from PySide6.QtWidgets import QToolTip
 from three_ps_lcca_gui.gui.version import VERSION
 from three_ps_lcca_gui.gui.devmode import setup_dev_menu
 from three_ps_lcca_gui.gui.project_controller import ProjectController
-from three_ps_lcca_gui.core.safechunk_engine import RECOVER_WARNING, FaultCode, FaultLevel
+from three_ps_lcca_gui.core.safechunk_engine import RECOVER_WARNING, ChunkStatus, FaultCode, FaultLevel
 from three_ps_lcca_gui.gui.components.snackbar import Snackbar
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
 from three_ps_lcca_gui.gui.components.home_page import HomePage
@@ -78,6 +78,17 @@ if DEV_MODE:
     from three_ps_lcca_gui.gui.sys_tracker import SysTracker
 import shutil
 import logging
+
+# Every chunk the pages save into. The pages read each other's data
+# (currency, units, traffic), so one lost chunk (saved, but no copy can be
+# read) blocks the whole project: a page built on {} could crash, and its
+# first save would write over the damaged files (CORE_UPDATE_TODO §7)
+PROJECT_CHUNKS = (
+    "general_info", "bridge_data", "str_component_registry", "str_foundation",
+    "str_sub_structure", "str_super_structure", "str_misc", "transport_data",
+    "traffic_and_road_data", "financial_data", "machinery_emissions_data",
+    "diversion_emissions", "social_cost_data", "maintenance_data", "demolition_data",
+)
 
 log = logging.getLogger("project_window")
 
@@ -924,10 +935,52 @@ class ProjectWindow(QMainWindow):
                 if items:
                     self.sidebar.setCurrentItem(items[0])
 
+    def _lost_data_resolved(self) -> bool:
+        """True when no chunk is lost. Otherwise a dialog says which data could
+        not be read and why the project can't open: Start empty deletes the
+        damaged chunks (True); Close project goes Home, where a snackbar says
+        why (False)."""
+        lost = self.controller.lost_chunks(PROJECT_CHUNKS)
+        if not lost:
+            return True
+        reason = (f"Saved data of this project could not be read "
+                  f"({FaultCode.CHUNK_LOST}: {', '.join(lost)}). The project can't "
+                  f"open on it: its pages need that data, and saving them would "
+                  f"write over the damaged files.")
+        box = QMessageBox(QMessageBox.Critical, "Project data could not be read",
+                          reason, parent=self)
+        locked_hint = ("If another program (antivirus, a sync client) holds the "
+                       "project files, close that program and open the project again.")
+        start = None
+        if "general_info" in lost:
+            # the project's name, country, currency and units: no page works without them
+            box.setInformativeText(
+                "General Information can't start empty: every page needs its "
+                f"currency and units. {locked_hint}")
+        else:
+            box.setInformativeText(
+                "Start empty deletes only the damaged data, for good; the rest of "
+                f"the project stays. {locked_hint} Close the project first.")
+            start = box.addButton("Start empty", QMessageBox.DestructiveRole)
+        box.addButton("Close project", QMessageBox.RejectRole)
+        box.exec()
+        if start is not None and box.clickedButton() is start and all(
+                self.controller.delete_chunk(name)["status"] is not ChunkStatus.FAILED
+                for name in lost):
+            return True
+        home = self._close_project()  # a failed delete was reported by the engine
+        Snackbar.show_message(home, f"Project closed: {reason}", timeout_ms=0, kind="error")
+        return False
+
     def preload_all(self, on_complete, on_progress=None):
         """Setup project UI if needed, then build every page widget one per
         event-loop tick (non-blocking), then call on_complete.
         on_progress(name, index, total) is called just before each page is built."""
+        if not self._lost_data_resolved():
+            # the project was closed: take the "Opening" spinner off the cards
+            for win in self.manager.windows:
+                win.home_widget.clear_card_loading()
+            return
         if not self._project_ui_ready:
             self._setup_project_ui()
             self._project_ui_ready = True
@@ -1197,6 +1250,8 @@ class ProjectWindow(QMainWindow):
         if not self.controller.active_project_id:
             return
         self.project_id = self.controller.active_project_id
+        if self._project_ui_ready and not self._lost_data_resolved():
+            return  # a restore left data lost (at open, preload_all checks)
         self._needs_initial_landing = True
         display = self.controller.active_display_name or self.project_id
         self.setWindowTitle(f"3psLCCA - {display}")
