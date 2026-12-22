@@ -52,9 +52,9 @@ class _Engine:
         return True
 
     @staticmethod
-    def fetch_chunk(cid):
+    def read_chunk(cid):
         """A fresh dict per read, as the engine gives."""
-        return copy.deepcopy(GENERAL_INFO if cid == "general_info" else CHUNKS.get(cid, {}))
+        return {"status": "ok", "data": copy.deepcopy(GENERAL_INFO if cid == "general_info" else CHUNKS.get(cid, {}))}
 
 
 class _Manager:

@@ -436,7 +436,7 @@ def import_with_app(base, path, monkeypatch):
     [pid] = [p for p in os.listdir(base) if p != "sender_side"]
     eng, status = SafeChunkEngine.open(pid, base_dir=str(base))
     assert status == "SUCCESS"
-    chunk = eng.fetch_chunk(tm.CHUNK)
+    chunk = eng.read_chunk(tm.CHUNK)["data"]
     eng.detach()
     return chunk
 

@@ -27,8 +27,8 @@ class _Engine:
     def __init__(self, data):
         self.data = data
 
-    def fetch_chunk(self, name):
-        return self.data.get(name, {})
+    def read_chunk(self, name):
+        return {"status": "ok", "data": self.data.get(name, {})}
 
     def stage_update(self, **_):
         pass

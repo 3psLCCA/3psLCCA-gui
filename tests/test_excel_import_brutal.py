@@ -222,8 +222,8 @@ class FakeEngine:
     def __init__(self, data):
         self.data = data
 
-    def fetch_chunk(self, chunk):
-        return self.data.get(chunk, {})
+    def read_chunk(self, chunk):
+        return {"status": "ok", "data": self.data.get(chunk, {})}
 
 
 def manager(data):

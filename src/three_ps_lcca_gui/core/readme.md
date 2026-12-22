@@ -78,8 +78,8 @@ print(status)  # "SUCCESS"
 engine.stage_update({"score": 100, "level": 3}, chunk_name="game_state")
 
 # Read it back
-data = engine.fetch_chunk("game_state")
-print(data)  # {"score": 100, "level": 3}
+result = engine.read_chunk("game_state")
+print(result)  # {"status": "ok", "data": {"score": 100, "level": 3}}
 
 # Store a binary file
 name = engine.store_blob("assets/avatar.jpg")
@@ -198,21 +198,19 @@ engine.stage_update({"x": 120, "y": 340, "map": "dungeon_1"}, chunk_name="positi
 - The force-save timer guarantees a write within `force_save_delay` seconds regardless
 - Calling with an empty `chunk_name` is a no-op and logs a warning
 
-### Reading - `fetch_chunk()` / `read_chunk()`
+### Reading - `read_chunk()`
 
 ```python
-data = engine.fetch_chunk(chunk_name)
-# or equivalently:
-data = engine.read_chunk(chunk_name)  # alias for backward compatibility
+result = engine.read_chunk(chunk_name)  # {"status": ChunkStatus, "data": dict}
 ```
 
-Returns the data for a chunk as a dict. If there are unsaved changes for this chunk in memory, those are returned (most up-to-date version). Otherwise it falls back through the file copies in order:
+`status` is `ok`, `recovered` (from a backup), `missing` (never saved, or deleted) or `lost` (saved, but no copy can be read); `data` is a fresh dict, `{}` for `missing` and `lost`. Raises `RuntimeError` when no project is open and `ValueError` for an unsafe chunk name. If there are unsaved changes for this chunk in memory, those are returned (most up-to-date version). Otherwise it falls back through the file copies in order:
 
 ```
 staged memory  →  .lcca (last save)  →  .lcca.bak (copy of the last save)  →  .lcca.ebak (the save before)  →  {}
 ```
 
-Returns an empty dict `{}` if no data exists for that chunk anywhere.
+`data` is `{}` if no data exists for that chunk anywhere.
 
 ### Force flushing - `force_sync()`
 
@@ -774,8 +772,7 @@ if engine and engine.is_active():
 | Method | Returns | Description |
 |---|---|---|
 | `stage_update(data, chunk_name)` | `None` | Buffer dict + WAL write + trigger auto-save |
-| `fetch_chunk(chunk_name)` | `dict` | Read chunk (memory → disk → backup fallback) |
-| `read_chunk(chunk_name)` | `dict` | Alias for `fetch_chunk` |
+| `read_chunk(chunk_name)` | `dict` | `{"status", "data"}`: read chunk (memory → disk → backup fallback) |
 | `force_sync()` | `None` | Immediately flush all staged chunks to disk |
 
 ### Blob Storage (Binary Files)

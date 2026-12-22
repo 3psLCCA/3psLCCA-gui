@@ -389,7 +389,7 @@ class StructureTabView(QWidget):
         ):
             return
 
-        # Refresh all nested managers (this triggers their fetch_chunk calls).
+        # Refresh all nested managers (each reads its chunk again).
         # Slow on big projects - say which part is being built.
         with busy_status(self) as step:
             for name, tab in (("Foundation", self.foundation_tab),

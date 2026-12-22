@@ -114,7 +114,7 @@ class ProjectController(QObject):
         Raises RuntimeError when no project is open (a coding mistake)."""
         if not self.engine or not self.engine.is_active():
             raise RuntimeError(f"get_chunk('{chunk_name}'): no project is open.")
-        return self.engine.fetch_chunk(chunk_name)
+        return self.engine.read_chunk(chunk_name)["data"]
 
     def delete_chunk(self, chunk_name: str) -> dict:
         """Deletes the chunk from the engine, so get_chunk no longer returns it. Returns the engine's {"status", "error"}.

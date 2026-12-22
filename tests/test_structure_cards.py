@@ -34,9 +34,6 @@ def widget(qapp):
     }
 
     class Engine:
-        def fetch_chunk(self, c):
-            return chunks.get(c)
-
         def stage_update(self, chunk_name=None, data=None):
             chunks[chunk_name] = data
 

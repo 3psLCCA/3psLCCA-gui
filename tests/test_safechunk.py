@@ -1578,9 +1578,8 @@ def test_read_right_after_stage_is_newest_before_autosave(readable):
         for k in range(1, 6):
             e.stage_update(ver(k), "alpha")
             seen.append(e.read_chunk("alpha"))
-            seen.append({"status": OK, "data": e.fetch_chunk("alpha")})
         e.detach()
-        assert seen == [{"status": OK, "data": ver(k)} for k in range(1, 6) for _ in (0, 1)]
+        assert seen == [{"status": OK, "data": ver(k)} for k in range(1, 6)]
 
 
 @BOTH

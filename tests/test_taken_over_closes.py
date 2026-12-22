@@ -45,7 +45,7 @@ def test_taken_over_window_closes_its_project(tmp_path, monkeypatch):
         homes = [w for w in manager.windows if not w.has_project_loaded()]
         assert len(homes) == 1
         assert shown == [(homes[0], "error")]
-        assert other.fetch_chunk("bridge_data") == {"project_country": "India"}
+        assert other.read_chunk("bridge_data")["data"] == {"project_country": "India"}
     finally:
         other.detach()
         for w in list(manager.windows):

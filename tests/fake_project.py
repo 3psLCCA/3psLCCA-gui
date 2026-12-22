@@ -6,6 +6,7 @@ does. EmptyProject is an open project with nothing saved yet. general_info
 always holds what the New Project dialog saves, so get_currency,
 get_unit_system and the other common_requested_data helpers find it.
 """
+from three_ps_lcca_gui.core.safechunk_engine import ChunkStatus
 
 GENERAL_INFO = {
     "project_name": "Test project",
@@ -22,8 +23,8 @@ class EmptyProject:
         return True
 
     @staticmethod
-    def fetch_chunk(chunk_name):
-        return {}
+    def read_chunk(chunk_name):
+        return {"status": ChunkStatus.OK, "data": {}}
 
     @staticmethod
     def stage_update(data, chunk_name):
@@ -39,4 +40,4 @@ class FakeController:
             raise RuntimeError(f"get_chunk('{chunk_name}'): no project is open.")
         if chunk_name == "general_info":
             return dict(GENERAL_INFO)
-        return self.engine.fetch_chunk(chunk_name)
+        return self.engine.read_chunk(chunk_name)["data"]

@@ -118,7 +118,7 @@ def test_editing_a_material_changes_only_its_own_project(two_windows, monkeypatc
     pump(1, lambda: False)
 
     def names(win):
-        saved = win.controller.engine.fetch_chunk("str_foundation")
+        saved = win.controller.get_chunk("str_foundation")
         return {comp: [i["values"]["material_name"] for i in items]
                 for comp, items in saved.items()}
 

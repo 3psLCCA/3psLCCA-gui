@@ -1112,8 +1112,8 @@ class _Engine:
         self.data = data
         self.staged = []
 
-    def fetch_chunk(self, chunk):
-        return self.data.get(chunk, {})
+    def read_chunk(self, chunk):
+        return {"status": "ok", "data": self.data.get(chunk, {})}
 
     def stage_update(self, chunk_name, data):
         self.data[chunk_name] = data

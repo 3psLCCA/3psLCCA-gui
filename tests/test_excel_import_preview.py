@@ -80,11 +80,11 @@ def qapp():
 
 
 class _Engine:
-    def fetch_chunk(self, chunk):
+    def read_chunk(self, chunk):
         # "Backfilling" is already in the project
         if chunk == "str_foundation":
-            return {"Excavation": [{"values": {"material_name": "Backfilling"}, "state": {}}]}
-        return {}
+            return {"status": "ok", "data": {"Excavation": [{"values": {"material_name": "Backfilling"}, "state": {}}]}}
+        return {"status": "ok", "data": {}}
 
 
 class _Manager:

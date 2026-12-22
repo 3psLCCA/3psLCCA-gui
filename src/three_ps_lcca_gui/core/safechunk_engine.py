@@ -281,7 +281,7 @@ def requires_active(func=None, *, default_factory=None, writes=False):
 
     default_factory (optional) builds the value returned for a blocked call,
     so methods keep their documented return type even when inactive
-    (e.g. fetch_chunk -> {}, list_blobs -> []).
+    (e.g. list_blobs -> []).
     Without it, a blocked call returns None (original behaviour).
 
     Usable bare (@requires_active) or called (@requires_active(default_factory=dict)).
@@ -1669,12 +1669,6 @@ class SafeChunkEngine:
                     self._handle_error(FaultCode.CHUNK_LOST, count=1, chunks=[chunk_name])
         return {"status": status, "data": data}
 
-    @requires_active(default_factory=dict)
-    def fetch_chunk(self, chunk_name: str) -> dict:
-        """Returns only the data of read_chunk ({} when inactive). Kept while
-        callers move to read_chunk; to be removed (CORE_UPDATE_TODO §7)."""
-        return self.read_chunk(chunk_name)["data"]
-
     @staticmethod
     def _read_from_files(project_path: Path, chunk_name: str):
         """Reads .lcca, then .lcca.bak, then .lcca.ebak; writes nothing.
@@ -1823,14 +1817,14 @@ class SafeChunkEngine:
         """Writes all staged chunks to disk atomically with rotation.
 
         Locking is per chunk, not per batch: the write lock is held only for
-        one chunk's write (and fsync) at a time, so stage_update / fetch_chunk
+        one chunk's write (and fsync) at a time, so stage_update / read_chunk
         on other threads wait at most one chunk write instead of the whole
         commit. Before each write the chunk is re-checked against the staged
         snapshot - if it was re-staged with newer data or deleted mid-commit,
         the stale write is skipped.
 
         Callbacks (on_dirty / on_sync) fire OUTSIDE the lock, so a handler may
-        safely call back into the engine (e.g. fetch_chunk) without deadlock.
+        safely call back into the engine (e.g. read_chunk) without deadlock.
 
         optimize=True  - committed chunks are removed from the WAL in a single
                          rewrite pass (or the WAL is dropped whole if nothing
