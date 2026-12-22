@@ -14,8 +14,6 @@ _SELECTOR_FIELDS = [
     FieldDef("selector", "Mode", "", "combo", options=_SELECTOR_LABELS, combo_placeholder=""),
 ]
 
-_KEYS = ["ricke", "custom"]
-
 
 class SCCWidget(BaseDataWidget):
     def __init__(self, controller=None):
@@ -93,19 +91,12 @@ class SCCWidget(BaseDataWidget):
     def load_data(self, data: dict):
         self._loading = True
         try:
-            source = data.get("source") or data.get("mode", "ricke")
-            if source in _SELECTOR_LABELS:
-                idx = _SELECTOR_LABELS.index(source)
-            elif source in _KEYS:
-                idx = _KEYS.index(source)
-            else:
-                idx = 0
+            source = data.get("source")
+            # A new project has no source yet: Ricke is the first option
+            idx = _SELECTOR_LABELS.index(source) if source in _SELECTOR_LABELS else 0
             self._field_map["selector"].setCurrentIndex(idx)
             self._sub_a.load_data_dict(data.get("ricke", {}))
-            custom_data = data.get("custom", {})
-            if "entered_value" in custom_data and "scc_value" not in custom_data:
-                custom_data = {**custom_data, "scc_value": custom_data["entered_value"]}
-            self._sub_b.load_data_dict(custom_data)
+            self._sub_b.load_data_dict(data.get("custom", {}))
         finally:
             self._loading = False
 

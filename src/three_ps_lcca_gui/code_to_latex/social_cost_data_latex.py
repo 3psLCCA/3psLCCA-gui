@@ -8,7 +8,7 @@ from .common_code import fields_to_latex
 
 _FMT = f"{{:.{DECIMAL_PLACES_FOR_LATEX}f}}"
 
-_RICKE_SOURCES = {"K. Ricke et al. (Country-Level)", "ricke"}
+_RICKE_SOURCE = "K. Ricke et al. (Country-Level)"
 
 _UNICODE_LATEX = [
     ("≈", r"$\approx$"),
@@ -52,7 +52,7 @@ def _result_para(data: dict) -> str:
 def _custom_para(data: dict) -> str:
     custom = data.get("custom", {})
     currency = escape_latex(get_currency())
-    value = custom.get("entered_value") if custom.get("entered_value") is not None else custom.get("scc_value")
+    value = custom.get("scc_value")
     try:
         value_str = _FMT.format(float(value))
     except (TypeError, ValueError):
@@ -70,9 +70,7 @@ def _custom_para(data: dict) -> str:
 
 def social_cost_data_to_latex(controller=None) -> str:
     data = get_social_cost_data()
-    source = data.get("source") or data.get("mode", "")
-
-    if source in _RICKE_SOURCES:
+    if data.get("source") == _RICKE_SOURCE:
         currency = escape_latex(get_currency())
         table = fields_to_latex(
             RICKE_FIELDS,
