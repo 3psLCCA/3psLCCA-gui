@@ -1138,8 +1138,6 @@ class ProjectWindow(QMainWindow):
                 page.freeze(checked)
 
     def _unlock_for_restore(self):
-        if self._taken_over:
-            return  # read only: the engine refuses the restore too
         # a restore replaces the inputs: unlock (clears the results); its confirm already said so
         self.btn_lock.setChecked(False)
         self._on_lock_toggled(False, confirm=False)
@@ -1224,20 +1222,13 @@ class ProjectWindow(QMainWindow):
 
     def _on_taken_over(self, fault):
         """Another window or computer took the project (Open anyway): the
-        engine saves nothing more here, so every page is locked for good (the
-        lock button can't unlock it) and the message stays until the user
-        closes it."""
-        if self._taken_over:
-            return
+        engine saves nothing more here, so this window closes the project and
+        the home screen says why, until the user closes the message."""
+        if self._taken_over or getattr(self, "_flushed", False):
+            return  # once; not while this window is already closing
         self._taken_over = True
-        self.btn_lock.setChecked(True)
-        self._on_lock_toggled(True)
-        self.btn_lock.setEnabled(False)
-        self._lock_tooltip = ("Read only: this project was opened in another window "
-                              "or on another computer. Close this window.")
-        self.btn_lock.setToolTip(self._lock_tooltip)
-        Snackbar.show_message(self, str(fault), action_text="Close project",
-                              on_action=self._close_project, timeout_ms=0, kind="error")
+        home = self._close_project()
+        Snackbar.show_message(home, str(fault), timeout_ms=0, kind="error")
 
     def _show_closing_status(self):
         # Status only - the save itself still happens inside the normal
@@ -1263,6 +1254,7 @@ class ProjectWindow(QMainWindow):
         new_win.show()
         new_win.activateWindow()
         self.close()
+        return new_win
 
     def _save_now(self):
         if self.controller.engine and self.controller.engine.is_active():

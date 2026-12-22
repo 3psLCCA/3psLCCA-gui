@@ -175,8 +175,8 @@ class FaultCode(StrEnum):
         "Could not save {chunks} before closing. wal.log is kept, so the changes it "
         "holds come back when the project is opened again.")
     PROJECT_TAKEN_OVER = ("SCE-E306",
-        "The project was opened in another window or on computer {host}. Saving has "
-        "stopped here: changes made in this window are not saved. Close this window.")
+        "The project was opened in another window or on computer {host}, so it was "
+        "closed here. Changes made here since then are not saved.")
     # 4xx checkpoints
     CHECKPOINT_FAILED = ("SCE-E401", "Checkpoint failed: {error}")
     CHECKPOINT_BLOBS_MISSING = ("SCE-W401",
