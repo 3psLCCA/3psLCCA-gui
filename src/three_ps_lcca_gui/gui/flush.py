@@ -16,6 +16,7 @@ import logging
 import warnings
 from typing import TYPE_CHECKING
 
+from three_ps_lcca_gui.core.safechunk_engine import FaultLevel
 from three_ps_lcca_gui.gui import error_handler
 
 if TYPE_CHECKING:
@@ -25,6 +26,8 @@ log = logging.getLogger("flush")
 
 
 def _record_fault(fault):
+    if fault.level == FaultLevel.WARNING:
+        return  # not a bug; the engine already wrote it to the session log
     error_handler.record(str(fault), source="SafeChunkEngine")
 
 

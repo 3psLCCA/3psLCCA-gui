@@ -39,7 +39,7 @@ from PySide6.QtWidgets import QToolTip
 from three_ps_lcca_gui.gui.version import VERSION
 from three_ps_lcca_gui.gui.devmode import setup_dev_menu
 from three_ps_lcca_gui.gui.project_controller import ProjectController
-from three_ps_lcca_gui.core.safechunk_engine import RECOVER_WARNING, FaultCode
+from three_ps_lcca_gui.core.safechunk_engine import RECOVER_WARNING, FaultCode, FaultLevel
 from three_ps_lcca_gui.gui.components.snackbar import Snackbar
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
 from three_ps_lcca_gui.gui.components.home_page import HomePage
@@ -1222,6 +1222,11 @@ class ProjectWindow(QMainWindow):
     def _on_fault(self, fault):
         if fault.code == FaultCode.PROJECT_TAKEN_OVER:
             self._on_taken_over(fault)  # not a bug: nothing to report
+            return
+        if fault.level == FaultLevel.WARNING:
+            # data came back (a backup, unconfirmed): not a bug, nothing to
+            # report; the engine already wrote it to the session log
+            Snackbar.show_message(self, f"Warning: {fault}", kind="warning")
             return
         # numbered in the session log, red snackbar asking to report it (error_handler)
         error_handler.record(str(fault), source="SafeChunkEngine", parent=self)

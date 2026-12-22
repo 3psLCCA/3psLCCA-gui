@@ -30,7 +30,7 @@ It is glass, like the panel: see-through, solid under the mouse. Colours and cor
 (#snackbar, #snackbarText, #snackbarScroll, #snackbarAction, #snackbarClose,
 #snackbarOverflow); links (Show more, Show less) are the theme's $primary.
 kind="success" gives the card the theme's $success border, kind="error" its $danger
-border (#snackbar[kind=...]).
+border, kind="warning" its $warning (amber) border (#snackbar[kind=...]).
 
 A message from a dialog shows on the window the dialog belongs to (host_window),
 so it is in that window's Notifications panel after the dialog closes.
@@ -472,7 +472,7 @@ class Snackbar(QFrame):
                      kind=None, once=True, on_dialog=False):
         """Show text on parent's window (host_window: past any dialog).
         timeout_ms None: 10 s, with or without an action.
-        kind "success": green border, "error": red border. once: disable and mark "(done)" in the panel
+        kind "success": green border, "error": red border, "warning": amber border. once: disable and mark "(done)" in the panel
         after the button is clicked. on_dialog: show it on parent's own window (a
         dialog that stays open) but keep it in host_window's panel. Returns the
         snackbar, or None if the message is waiting its turn."""

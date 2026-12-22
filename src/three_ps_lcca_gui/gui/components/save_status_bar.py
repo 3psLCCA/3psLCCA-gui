@@ -56,7 +56,7 @@ class SaveStatusBar(QWidget):
             QTimer.singleShot(4000, lambda: self.status_label.setText("All changes saved"))
 
     def _on_fault(self, fault):
-        self.status_label.setText(f"Error: {fault}")
+        self.status_label.setText(f"{fault.level.capitalize()}: {fault}")
 
     def _open_save_dialog(self):
         SaveCheckpointDialog(self.controller, parent=self).exec()
