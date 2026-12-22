@@ -1,3 +1,9 @@
+# 2026-12-21: Demolition and disposal (Demolition page) is taking the bridge down
+# and clearing the site. Dumping here is a separate step, not a double count: the
+# municipal corporation takes the material to the dumping yard.
+# Reuse, scrap and dumping carry no carbon emissions for now: core gets 0 kgCO2e
+# for them, so this page, the final table and the output page show no carbon for
+# them.
 from three_ps_lcca_gui.gui.themes import get_token
 from three_ps_lcca_gui.gui._CONFIG import LOG_DATA_UPDATES
 from three_ps_lcca_gui.gui.theme import SP1, SP2, SP3, SP4, FS_MD, FS_SECTION, FW_BOLD
@@ -682,6 +688,8 @@ class EndOfLife(QWidget):
             "chunk": "end_of_life_data",
             "data": {
                 "total_recovered_value": result["total_recovered_value"],
+                # reuse and scrap as a value, dumping as a cost; sent to core per route
+                "route_totals": result["route_totals"],
                 "included_count": result["included_count"],
                 "total_count": result["total_count"],
                 "cat_totals": result["cat_totals"],

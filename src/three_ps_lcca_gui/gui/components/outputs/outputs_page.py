@@ -765,12 +765,13 @@ class LCCInsightsWidget(QWidget):
             f"contribution to climate change.{carbon_note}",
         ))
 
-        scrap_recon = _get("reconstruction", "economic", "total_scrap_value")
-        scrap_eol = _get("end_of_life", "economic", "total_scrap_value")
-        if scrap_recon == 0 and scrap_eol == 0:
+        recovered = [_get(stage, "economic", key)
+                     for stage in ("reconstruction", "end_of_life")
+                     for key in ("reuse_cost", "scrap_cost")]
+        if all(v == 0 for v in recovered):
             findings.append((
                 "●", "text",
-                "No residual or scrap value is recovered at reconstruction or end-of-life. "
+                "No reuse or scrap value is recovered at reconstruction or end-of-life. "
                 "Designing for material recovery (steel, aggregate) could offset demolition costs.",
             ))
 

@@ -1,10 +1,13 @@
 """
 gui/components/outputs/data_preparer.py
 Map the raw UI data chunks to the input dicts of the core engine
-(three_ps_lcca_core 2.1.1a4).
+(three_ps_lcca_core 2.1.1a5).
 
 Values are passed as saved, with no defaults: a blank value reaches the
 engine as None and the engine rejects it.
+
+Core's sign rule: positive is a cost or an emission, negative is a credit,
+a revenue or a removal of CO2. Core keeps every sign.
 """
 
 import datetime
@@ -47,19 +50,6 @@ class DataPreparer:
         return None if rate is None or qty is None else rate * qty
 
     @staticmethod
-    def prepare_construction_costs(data: dict) -> dict:
-        """The engine's construction_costs block."""
-        return {
-            "initial_construction": {
-                "cost": DataPreparer._construction_cost(data),
-                "emissions_in_kgCO2e": DataPreparer._total_kgco2e(data),
-            },
-            "total_scrap_value_after_demolition": (
-                (data.get("end_of_life_data") or {}).get("total_recovered_value")
-            ),
-        }
-
-    @staticmethod
     def prepare_wpi(data: dict) -> dict:
         """The engine's wpi dict, or None when no WPI is chosen (the engine then says so)."""
         wpi_data = (data.get("traffic_and_road_data") or {}).get("wpi") or {}
@@ -86,6 +76,12 @@ class DataPreparer:
         carbon = data.get("carbon_emission_data") or {}
         maint = data.get("maintenance_data") or {}
         demol = data.get("demolition_data") or {}
+        # End-of-life page totals: reuse and scrap as a value (positive = money
+        # back), dumping as a cost (positive = money paid).
+        eol_totals = data["end_of_life_data"]["route_totals"]
+        reuse_value = eol_totals["reuse"]
+        scrap_value = eol_totals["scrap"]
+        dumping_cost = eol_totals["dumping"]
         mode = traffic.get("mode")
         if mode not in ("INDIA", "GLOBAL"):
             raise ValueError(
@@ -121,49 +117,82 @@ class DataPreparer:
                 "construction_period_months": bridge.get("duration_construction_months"),
                 "use_global_road_user_calculations": is_global,
             },
-            "construction_costs": DataPreparer.prepare_construction_costs(data),
-            "maintenance_and_stage_parameters": {
-                "stage_costs": {
-                    "routine": {
-                        "inspection": {
-                            "cost_per_inspection": amt(maint, "routine_inspection_cost", cost),
-                            "interval_in_years": maint.get("routine_inspection_freq"),
-                        },
-                        "maintenance": {
-                            "cost_per_maintenance": amt(maint, "periodic_maintenance_cost", cost),
-                            "kgCO2e_per_maintenance": amt(maint, "periodic_maintenance_carbon_cost", kg),
-                            "interval_in_years": maint.get("periodic_maintenance_freq"),
-                        },
+            # Construction; core uses the same values for each reconstruction
+            "initial_stage": {
+                "construction": {
+                    "cost": cost,
+                    "emissions_in_kgCO2e": kg,
+                },
+            },
+            "use_stage": {
+                "routine": {
+                    "inspection": {
+                        "cost_per_inspection": amt(maint, "routine_inspection_cost", cost),
+                        "interval_in_years": maint.get("routine_inspection_freq"),
                     },
-                    "major": {
-                        "inspection": {
-                            "cost_per_inspection": amt(maint, "major_inspection_cost", cost),
-                            "interval_in_years": maint.get("major_inspection_freq"),
-                        },
-                        "repair": {
-                            "cost_per_repair": amt(maint, "major_repair_cost", cost),
-                            "kgCO2e_per_repair": amt(maint, "major_repair_carbon_cost", kg),
-                            "interval_in_years": maint.get("major_repair_freq"),
-                            "duration_in_months": maint.get("major_repair_duration"),
-                        },
-                    },
-                    "replacement_of_bearings": {
-                        "cost_per_replacement": DataPreparer._rate_times(maint, "bearing_rate", "number_of_bearings"),
-                        "interval_in_years": maint.get("bearing_replacement_freq"),
-                        "duration_in_days": maint.get("bearing_replacement_duration"),
-                    },
-                    "replacement_of_expansion_joints": {
-                        "cost_per_replacement": DataPreparer._rate_times(maint, "expansion_joint_rate", "expansion_joint_length"),
-                        "interval_in_years": maint.get("expansion_joint_replacement_freq"),
-                        "duration_in_days": maint.get("expansion_joint_replacement_duration"),
+                    "maintenance": {
+                        "cost_per_maintenance": amt(maint, "periodic_maintenance_cost", cost),
+                        "kgCO2e_per_maintenance": amt(maint, "periodic_maintenance_carbon_cost", kg),
+                        "interval_in_years": maint.get("periodic_maintenance_freq"),
                     },
                 },
-                "end_of_life_stage_costs": {
-                    "demolition_and_disposal": {
-                        "cost_per_demolition": amt(demol, "demolition_cost_pct", cost),
-                        "kgCO2e_per_demolition": amt(demol, "demolition_carbon_cost_pct", kg),
-                        "duration_in_months": demol.get("demolition_duration"),
-                    }
+                "major": {
+                    "inspection": {
+                        "cost_per_inspection": amt(maint, "major_inspection_cost", cost),
+                        "interval_in_years": maint.get("major_inspection_freq"),
+                    },
+                    "repair": {
+                        "cost_per_repair": amt(maint, "major_repair_cost", cost),
+                        "kgCO2e_per_repair": amt(maint, "major_repair_carbon_cost", kg),
+                        "interval_in_years": maint.get("major_repair_freq"),
+                        "duration_in_months": maint.get("major_repair_duration"),
+                    },
+                },
+                "replacement_of_bearings": {
+                    "cost_per_replacement": DataPreparer._rate_times(maint, "bearing_rate", "number_of_bearings"),
+                    "interval_in_years": maint.get("bearing_replacement_freq"),
+                    "duration_in_days": maint.get("bearing_replacement_duration"),
+                },
+                "replacement_of_expansion_joints": {
+                    "cost_per_replacement": DataPreparer._rate_times(maint, "expansion_joint_rate", "expansion_joint_length"),
+                    "interval_in_years": maint.get("expansion_joint_replacement_freq"),
+                    "duration_in_days": maint.get("expansion_joint_replacement_duration"),
+                },
+            },
+            # 2026-12-21: Demolition and disposal vs the End-of-life routes.
+            # Demolition is taking the bridge down; disposal here means only
+            # clearing the site. Dumping is a separate step, not a double count:
+            # the municipal corporation takes the material to the dumping yard.
+            # Reuse, scrap and dumping carry no carbon emissions for now, so their
+            # kgCO2e is sent to core as 0, and the final table and the output page
+            # show no carbon for them.
+            # Core applies all four at every demolition: before each reconstruction
+            # and at the final one.
+            # Core takes every route as a cost (positive = paid, negative = credit),
+            # so reuse and scrap are sent with their sign flipped and dumping as is.
+            # A negative rate on the page carries through: a reuse or scrap that
+            # costs money reaches core as a positive cost, a dumping that earns
+            # money as a negative one.
+            # 2026-12-21: total LCC = ... - reuse - scrap + dumping. Core's reuse_cost
+            # and scrap_cost come back negative and dumping_cost positive, so every
+            # output just adds them up; never flip them again.
+            "end_of_life": {
+                "demolition": {
+                    "cost": amt(demol, "demolition_cost_pct", cost),
+                    "emissions_in_kgCO2e": amt(demol, "demolition_carbon_cost_pct", kg),
+                    "duration_in_months": demol.get("demolition_duration"),
+                },
+                "reuse": {
+                    "cost": -reuse_value,
+                    "emissions_in_kgCO2e": 0,  # 2026-12-21: no carbon yet
+                },
+                "scrap": {
+                    "cost": -scrap_value,
+                    "emissions_in_kgCO2e": 0,  # 2026-12-21: no carbon yet
+                },
+                "dumping": {
+                    "cost": dumping_cost,
+                    "emissions_in_kgCO2e": 0,  # 2026-12-21: no carbon yet
                 },
             },
         }
@@ -233,8 +262,8 @@ class DataPreparer:
           "version":     "1.0",
           "exported_at": "<ISO timestamp>",
           "inputs":  { ... },   # raw UI data from all pages
-          "computed": { ... },  # initial_construction_cost, etc.
-          "results": { ... }    # direct output of run_full_lcc_analysis
+          "computed": { ... },  # the initial_stage block sent to core
+          "results": { ... }    # core's "result" (run_full_lcc_analysis)
         }
 
         All values are sanitised to JSON-safe primitives.

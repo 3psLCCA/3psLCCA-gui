@@ -403,14 +403,14 @@ class _ComparisonWorker(QThread):
             wpi = None if is_global else DataPreparer.prepare_wpi(self._all_data)
             if self._cancel:
                 return
-            # debug=False: with True, core dumps JSON files into a "debug"
-            # folder relative to the working directory (the install folder
-            # when started from a shortcut), which is read-only for an
-            # all-users install. report=False: the report pages are not shown.
-            results = run_full_lcc_analysis(
-                input_data, wpi=wpi, debug=False, report=False
+            # Core a5 never raises: it returns {success, errors, result, warnings}.
+            # Same flags as the Outputs page (calc_logic), so both give the same numbers.
+            out = run_full_lcc_analysis(
+                input_data, wpi=wpi, cash_flow=True, detect_clashes=False
             )
-            self.finished.emit(self._project_id, results)
+            if not out["success"]:
+                raise ValueError("\n".join(out["errors"]))
+            self.finished.emit(self._project_id, out["result"])
         except Exception as exc:
             self.errored.emit(self._project_id, str(exc))
 
@@ -1285,10 +1285,10 @@ class _ConsolidatedTable(QWidget):
 
 # Row definitions for detailed breakdown, grouped by stage
 _DETAIL_ROWS = [
-    # (stage_result_key, category, result_key, display_label, is_credit)
+    # (stage_result_key, category, result_key, display_label); values are signed by core
 ]
 for _sk, _cat, _key, _lbl in _MASTER_ROWS:
-    _DETAIL_ROWS.append((_sk, _cat, _key, _lbl, _key == "total_scrap_value"))
+    _DETAIL_ROWS.append((_sk, _cat, _key, _lbl))
 
 # Stage grouping for display headers (reconstruction is folded into End-of-Life, matching outputs_page)
 _DETAIL_STAGE_GROUPS = [
@@ -1492,29 +1492,27 @@ class _DetailedBreakdownSection(QWidget):
 
             # Reconstruction is folded into End-of-Life Stage (matching outputs_page & LCCBreakdownTable)
             if sk == "end_of_life":
-                recon_rows = [(cat, key, f"Reconstruction | {lbl}", is_credit)
-                              for s, cat, key, lbl, is_credit in _DETAIL_ROWS
+                recon_rows = [(cat, key, f"Reconstruction | {lbl}")
+                              for s, cat, key, lbl in _DETAIL_ROWS
                               if s == "reconstruction"]
-                for cat, key, lbl, is_credit in recon_rows:
+                for cat, key, lbl in recon_rows:
                     pid_vals = {}
                     for pid in pids:
-                        raw = _safe_float(_get(results.get(pid, {}), "reconstruction", cat, key)) * rates.get(pid, 1.0)
-                        pid_vals[pid] = -raw if is_credit else raw
+                        pid_vals[pid] = _safe_float(_get(results.get(pid, {}), "reconstruction", cat, key)) * rates.get(pid, 1.0)
                     if all(abs(v) < 0.01 for v in pid_vals.values()):
                         continue
-                    stage_items.append((lbl, pid_vals, is_credit, cat))
+                    stage_items.append((lbl, pid_vals, cat))
 
-            items_for_stage = [(cat, key, lbl, is_credit)
-                               for s, cat, key, lbl, is_credit in _DETAIL_ROWS
+            items_for_stage = [(cat, key, lbl)
+                               for s, cat, key, lbl in _DETAIL_ROWS
                                if s == sk]
-            for cat, key, lbl, is_credit in items_for_stage:
+            for cat, key, lbl in items_for_stage:
                 pid_vals = {}
                 for pid in pids:
-                    raw = _safe_float(_get(results.get(pid, {}), sk, cat, key)) * rates.get(pid, 1.0)
-                    pid_vals[pid] = -raw if is_credit else raw
+                    pid_vals[pid] = _safe_float(_get(results.get(pid, {}), sk, cat, key)) * rates.get(pid, 1.0)
                 if all(abs(v) < 0.01 for v in pid_vals.values()):
                     continue
-                stage_items.append((lbl, pid_vals, is_credit, cat))
+                stage_items.append((lbl, pid_vals, cat))
 
             if stage_items:
                 stage_groups.append((stage_label, stage_color, stage_items))
@@ -1601,7 +1599,7 @@ class _DetailedBreakdownSection(QWidget):
         col_pos_max: dict[int, float] = {}
         col_neg_max: dict[int, float] = {}
         for _, _, stage_items in stage_groups:
-            for lbl, pid_vals, _, _ in stage_items:
+            for lbl, pid_vals, _ in stage_items:
                 for ci, pid in enumerate(pids):
                     v = pid_vals.get(pid, 0.0)
                     col_idx = ci + 2
@@ -1641,7 +1639,7 @@ class _DetailedBreakdownSection(QWidget):
             stage_cell.setTextAlignment(Qt.AlignCenter)
             table.setItem(curr_row, 0, stage_cell)
 
-            for idx, (lbl, pid_vals, is_credit, cat) in enumerate(stage_items):
+            for idx, (lbl, pid_vals, cat) in enumerate(stage_items):
                 r = curr_row + idx
 
                 label_item = QTableWidgetItem(lbl)

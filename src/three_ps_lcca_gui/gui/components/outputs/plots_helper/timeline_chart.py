@@ -5,7 +5,7 @@ Life cycle timeline of the last LCC analysis (Dev menu, separate window):
   Top    - one bar per bridge: construction, in service, demolition & disposal
   Bottom - one lane per use-stage activity, a mark at each year it happens
 
-Everything comes from core's results["cash_flow"] (the conflict-free schedule
+Everything comes from core's results["cash_flow"] (the schedule
 and the cost per event) and the inputs core was given (DataPreparer).
 """
 
@@ -69,11 +69,10 @@ def _timeline_data(results: dict, all_data: dict) -> dict:
     ap = int(bridge.get("analysis_period", 0))
     _, inp = DataPreparer.prepare_input(all_data, ap)
     general = inp["general_parameters"]
-    stage = inp["maintenance_and_stage_parameters"]
-    use = stage["stage_costs"]
+    use = inp["use_stage"]
 
     cons = general["construction_period_months"] / 12
-    dem = stage["end_of_life_stage_costs"]["demolition_and_disposal"]["duration_in_months"] / 12
+    dem = inp["end_of_life"]["demolition"]["duration_in_months"] / 12
     # Years the bridge is closed per event (None: not closed)
     closure = {
         "initial_construction": cons, "reconstruction": cons,
@@ -84,10 +83,9 @@ def _timeline_data(results: dict, all_data: dict) -> dict:
     }
 
     cash_flow = results["cash_flow"]
-    cost = {}  # activity -> cost per event at base-year prices (scrap value is a credit)
-    for a, items in cash_flow["all_components"].items():
-        scrap = items.get("total_scrap_value", 0.0)
-        cost[a] = sum(v for k, v in items.items() if k != "total_scrap_value") - scrap
+    # activity -> cost per event at base-year prices; core gives every value signed
+    # (a credit such as reuse or scrap is negative), so they just add up
+    cost = {a: sum(items.values()) for a, items in cash_flow["all_components"].items()}
 
     events = {}  # activity -> [(year, pwf)]
     for y, e in cash_flow["years"].items():

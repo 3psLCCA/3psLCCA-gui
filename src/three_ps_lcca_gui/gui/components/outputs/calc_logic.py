@@ -36,13 +36,15 @@ class _LCCAWorker(QObject):
             wpi = None if is_global else DataPreparer.prepare_wpi(all_data)
             if self._cancel:
                 return
-            # debug=False: with True, core dumps JSON files into a "debug"
-            # folder relative to the working directory (the install folder
-            # when started from a shortcut), which is read-only for an
-            # all-users install. report=False: the GUI does not show the report pages.
-            results = run_full_lcc_analysis(
-                input_data, wpi=wpi, debug=False, report=False
+            # Core a5 never raises: it returns {success, errors, result, warnings}.
+            # cash_flow=True: the timeline chart reads result["cash_flow"].
+            # detect_clashes=False: every scheduled event is kept, even one that
+            # falls in the same year as another activity.
+            out = run_full_lcc_analysis(
+                input_data, wpi=wpi, cash_flow=True, detect_clashes=False
             )
-            self.finished.emit(results, all_data, input_data["construction_costs"])
+            if not out["success"]:
+                raise ValueError("\n".join(out["errors"]))
+            self.finished.emit(out["result"], all_data, input_data["initial_stage"])
         except Exception as exc:
             self.errored.emit(exc, traceback.format_exc())

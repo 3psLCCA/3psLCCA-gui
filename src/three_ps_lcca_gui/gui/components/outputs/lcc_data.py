@@ -24,8 +24,14 @@ def _get(d, *keys, default=0.0):
     return node if node is not None else default
 
 
-# Keys treated as credits (negated in charts and totals).
-_CREDIT_KEYS = {"total_scrap_value"}
+# Core (three_ps_lcca_core 2.1.1a5) gives every value signed: positive is a cost,
+# negative is a credit. Reuse and scrap come back negative and dumping positive
+# (data_preparer.prepare_input), so total LCC = ... - reuse - scrap + dumping is a
+# plain sum. Never flip a value here.
+#
+# 2026-12-21: reuse, scrap and dumping carry no carbon emissions yet (core gets
+# 0 kgCO2e), so their carbon rows (reuse_carbon_cost, ...) are not shown; they
+# are 0 and still add into the totals.
 
 
 # ---------------------------------------------------------------------------
@@ -77,15 +83,19 @@ _MASTER_ROWS = [
      "Road User Costs during Replacement of Expansion Joints"),
 
     # Reconstruction Stage
-    ("reconstruction", "economic",      "total_demolition_and_disposal_costs",
+    ("reconstruction", "economic",      "demolition_cost",
      "Demolition and Disposal Costs"),
-    ("reconstruction", "economic",      "total_scrap_value",
-     "Recycling Costs"),
+    ("reconstruction", "economic",      "reuse_cost",
+     "Reuse Costs"),
+    ("reconstruction", "economic",      "scrap_cost",
+     "Scrap Costs"),
+    ("reconstruction", "economic",      "dumping_cost",
+     "Dumping Costs"),
     ("reconstruction", "economic",      "cost_of_reconstruction_after_demolition",
      "Reconstruction Costs"),
     ("reconstruction", "economic",      "time_cost_of_loan",
      "Time Costs"),
-    ("reconstruction", "environmental", "carbon_costs_demolition_and_disposal",
+    ("reconstruction", "environmental", "demolition_carbon_cost",
      "Demolition and Disposal related Carbon Emissions"),
     ("reconstruction", "environmental", "demolition_vehicular_emission_cost",
      "Carbon Emissions due to Rerouting during Demolition and Disposal"),
@@ -99,11 +109,15 @@ _MASTER_ROWS = [
      "Road User Costs during Reconstruction"),
 
     # End of Life Stage
-    ("end_of_life",    "economic",      "total_demolition_and_disposal_costs",
+    ("end_of_life",    "economic",      "demolition_cost",
      "Demolition and Disposal Costs"),
-    ("end_of_life",    "economic",      "total_scrap_value",
-     "Recycling Costs"),
-    ("end_of_life",    "environmental", "carbon_costs_demolition_and_disposal",
+    ("end_of_life",    "economic",      "reuse_cost",
+     "Reuse Costs"),
+    ("end_of_life",    "economic",      "scrap_cost",
+     "Scrap Costs"),
+    ("end_of_life",    "economic",      "dumping_cost",
+     "Dumping Costs"),
+    ("end_of_life",    "environmental", "demolition_carbon_cost",
      "Demolition and Disposal related Carbon Emissions"),
     ("end_of_life",    "environmental", "demolition_vehicular_emission_cost",
      "Carbon Emissions due to Rerouting during Demolition and Disposal"),
@@ -153,8 +167,7 @@ def _build_stage_defs():
         for row_sk, cat, key, *_ in _MASTER_ROWS:
             if row_sk != sk:
                 continue
-            entry = f"-{key}" if key in _CREDIT_KEYS else key
-            cats.setdefault(cat.capitalize(), []).append(entry)
+            cats.setdefault(cat.capitalize(), []).append(key)
         out.append((chart_title, sk, cats))
     return out
 
@@ -178,8 +191,7 @@ def build_chart_data(results: dict):
             continue
         start = len(values)
         for cat, key, label in _CHART_ROWS[sk]:
-            val = _get(results, sk, cat, key)
-            values.append(-val if key in _CREDIT_KEYS else val)
+            values.append(_get(results, sk, cat, key))
             labels.append(label)
         stage_info.append({"start": start, "end": len(values) - 1,
                            "color": color, "title": chart_title, "tick_color": tick_color})
@@ -200,11 +212,7 @@ def stage_totals(results: dict, result_key: str, cat_keys: dict) -> dict:
     totals = {}
     for cat in cat_keys:
         cat_data = stage_data.get(cat.lower(), {})
-        total_val = 0.0
-        if isinstance(cat_data, dict):
-            for k, v in cat_data.items():
-                total_val += (-v if k in _CREDIT_KEYS else v)
-        totals[cat] = total_val
+        totals[cat] = float(sum(cat_data.values())) if isinstance(cat_data, dict) else 0.0
 
     return totals
 

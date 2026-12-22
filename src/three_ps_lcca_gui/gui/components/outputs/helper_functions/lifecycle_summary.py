@@ -1,19 +1,14 @@
 # lifecycle_summary.py
 
 def _sum_dict(d):
-    """Sum all numeric values in a dict, treating scrap value as a credit.
+    """Sum all numeric values in a dict. Core gives every value signed (a credit
+    such as reuse or scrap is negative), so the values just add up.
 
     Returns 0 if input is not a dict.
     """
     if not isinstance(d, dict):
         return 0
-    total = 0.0
-    for k, v in d.items():
-        if k == "total_scrap_value":
-            total -= v  # scrap value is a recovery/credit
-        else:
-            total += v
-    return total
+    return float(sum(d.values()))
 
 
 def _stage_totals(stage_data):

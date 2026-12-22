@@ -376,9 +376,7 @@ class LCCBreakdownTable(QWidget):
             for cat, key, label in stage_def["rows"]:
                 val = stage_data.get(cat, {}).get(key)
                 if val is not None:
-                    # Scrap value is stored as a positive cost, so negate it for display/totaling as a credit
-                    if key == "total_scrap_value":
-                        val = -float(val)
+                    # Signed by core: a credit such as reuse or scrap is already negative
                     stage_rows.append((cat, label, float(val)))
             if not stage_rows:
                 continue

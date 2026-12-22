@@ -364,12 +364,12 @@ def _subsubsection_with_intro(
     return ""
 
 
-def _sum_result_numbers(value, key: str = "") -> float:
+def _sum_result_numbers(value) -> float:
+    # Core gives every value signed (a credit such as reuse or scrap is negative)
     if isinstance(value, (int, float)):
-        number = float(value)
-        return -number if key == "total_scrap_value" else number
+        return float(value)
     if isinstance(value, dict):
-        return sum(_sum_result_numbers(v, k) for k, v in value.items())
+        return sum(_sum_result_numbers(v) for v in value.values())
     if isinstance(value, list):
         return sum(_sum_result_numbers(v) for v in value)
     return 0.0

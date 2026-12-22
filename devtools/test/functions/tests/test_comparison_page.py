@@ -90,15 +90,16 @@ def _make_results(
             "social":        {"major_repair_road_user_costs": use_soc},
         },
         "reconstruction": {
-            "economic":      {"total_demolition_and_disposal_costs": recon_eco,
-                              "total_scrap_value": 0},
-            "environmental": {"carbon_costs_demolition_and_disposal": recon_env},
+            "economic":      {"demolition_cost": recon_eco,
+                              "scrap_cost": 0},
+            "environmental": {"demolition_carbon_cost": recon_env},
             "social":        {"ruc_demolition": recon_soc},
         },
         "end_of_life": {
-            "economic":      {"total_demolition_and_disposal_costs": eol_eco,
-                              "total_scrap_value": scrap_value},
-            "environmental": {"carbon_costs_demolition_and_disposal": eol_env},
+            # core a5 gives a credit signed: the scrap value comes back negative
+            "economic":      {"demolition_cost": eol_eco,
+                              "scrap_cost": -scrap_value},
+            "environmental": {"demolition_carbon_cost": eol_env},
             "social":        {"ruc_demolition": eol_soc},
         },
     }
@@ -399,48 +400,37 @@ class TestDetailRows(unittest.TestCase):
     def test_not_empty(self):
         self.assertGreater(len(_DETAIL_ROWS), 0)
 
-    def test_all_have_five_fields(self):
+    def test_all_have_four_fields(self):
         for row in _DETAIL_ROWS:
-            self.assertEqual(len(row), 5,
-                             msg=f"Row {row} does not have 5 fields")
+            self.assertEqual(len(row), 4,
+                             msg=f"Row {row} does not have 4 fields")
 
     def test_all_stage_keys_valid(self):
-        for sk, cat, key, lbl, is_credit in _DETAIL_ROWS:
+        for sk, cat, key, lbl in _DETAIL_ROWS:
             self.assertIn(sk, self._VALID_STAGES,
                           msg=f"Unknown stage key: {sk}")
 
     def test_all_category_keys_valid(self):
-        for sk, cat, key, lbl, is_credit in _DETAIL_ROWS:
+        for sk, cat, key, lbl in _DETAIL_ROWS:
             self.assertIn(cat, self._VALID_CATS,
                           msg=f"Unknown category: {cat}")
 
     def test_labels_are_non_empty_strings(self):
-        for sk, cat, key, lbl, is_credit in _DETAIL_ROWS:
+        for sk, cat, key, lbl in _DETAIL_ROWS:
             self.assertIsInstance(lbl, str)
             self.assertGreater(len(lbl.strip()), 0,
                                msg=f"Empty label for {sk}/{cat}/{key}")
 
-    def test_is_credit_is_boolean(self):
-        for row in _DETAIL_ROWS:
-            self.assertIsInstance(row[4], bool)
-
-    def test_only_scrap_value_is_credit(self):
-        credit_rows = [(sk, key) for sk, cat, key, lbl, is_credit in _DETAIL_ROWS
-                       if is_credit]
-        for sk, key in credit_rows:
-            self.assertEqual(key, "total_scrap_value",
-                             msg=f"Non-scrap credit row found: {sk}/{key}")
-
     def test_no_duplicate_rows(self):
         seen = set()
-        for sk, cat, key, lbl, is_credit in _DETAIL_ROWS:
+        for sk, cat, key, lbl in _DETAIL_ROWS:
             combo = (sk, cat, key)
             self.assertNotIn(combo, seen,
                              msg=f"Duplicate row: {combo}")
             seen.add(combo)
 
     def test_all_result_keys_are_strings(self):
-        for sk, cat, key, lbl, is_credit in _DETAIL_ROWS:
+        for sk, cat, key, lbl in _DETAIL_ROWS:
             self.assertIsInstance(key, str)
             self.assertGreater(len(key), 0)
 

@@ -1,6 +1,6 @@
 from pylatex import LongTable, MultiColumn, NoEscape
 from pylatex.utils import bold, escape_latex
-from ..gui.components.outputs.lcc_data import _MASTER_ROWS, _CREDIT_KEYS, _get, stage_totals
+from ..gui.components.outputs.lcc_data import _MASTER_ROWS, _get, stage_totals
 from ..gui.components.utils.common_requested_data import get_currency, deck_area
 from .SETTINGS import DECIMAL_PLACES_FOR_LATEX
 from .common_code import longtable_head
@@ -161,8 +161,8 @@ def results_to_latex(controller) -> str:
                 table.append(_cat_header(cat))
                 current_cat = cat
 
-            val = _get(results, source_sk, cat, key)
-            display_val = -val if key in _CREDIT_KEYS else val
+            # Signed by core: a credit such as reuse or scrap is already negative
+            display_val = _get(results, source_sk, cat, key)
             stage_total += display_val
             grand_total += display_val
 
