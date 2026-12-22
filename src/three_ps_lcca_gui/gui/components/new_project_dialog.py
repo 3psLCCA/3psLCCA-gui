@@ -23,7 +23,8 @@ from .utils.countries_data import CURRENCIES, COUNTRIES, COUNTRY_TO_CURRENCY
 
 _UNIT_SYSTEMS = [
     ("Metric",          "metric"),
-    ("Imperial",   "imperial"),
+    # Imperial is not offered: it has not been tested yet
+    # ("Imperial",   "imperial"),
 ]
 
 
