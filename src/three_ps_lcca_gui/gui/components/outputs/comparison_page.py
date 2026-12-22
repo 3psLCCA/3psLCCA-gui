@@ -379,11 +379,13 @@ class _ComparisonWorker(QThread):
     finished = Signal(str, object)   # (project_id, results_dict)
     errored  = Signal(str, str)      # (project_id, error_message)
 
-    def __init__(self, project_id: str, all_data: dict, analysis_period: int):
+    def __init__(self, project_id: str, all_data: dict, override_ap):
+        """override_ap: the comparison's own analysis period, or None for each
+        project's Bridge Data one."""
         super().__init__()
         self._project_id    = project_id
         self._all_data      = all_data
-        self._ap            = analysis_period
+        self._ap            = override_ap
         self._cancel        = False
 
     def cancel(self):
@@ -1855,11 +1857,8 @@ class ComparisonResultWindow(QWidget):
         self._pending = set(self._pids)
         for pid in self._pids:
             cache = self._caches[pid]
-            ap    = self._override_ap if self._override_ap > 0 \
-                    else cache.get("analysis_period", 50)
-            worker = _ComparisonWorker(
-                pid, cache.get("all_data", {}), ap
-            )
+            ap    = self._override_ap if self._override_ap > 0 else None
+            worker = _ComparisonWorker(pid, cache["all_data"], ap)
             worker.finished.connect(self._on_finished)
             worker.errored.connect(self._on_errored)
             self._workers[pid] = worker

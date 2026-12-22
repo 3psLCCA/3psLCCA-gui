@@ -65,10 +65,10 @@ LABELS = {
 
 def _timeline_data(results: dict, all_data: dict) -> dict:
     """Event years, cost per event and closure durations, from core's output and inputs."""
-    bridge = all_data.get("bridge_data") or {}
-    ap = int(bridge.get("analysis_period", 0))
-    _, inp = DataPreparer.prepare_input(all_data, ap)
+    bridge = all_data["bridge_data"]
+    _, inp = DataPreparer.prepare_input(all_data)
     general = inp["general_parameters"]
+    ap = general["analysis_period_years"]
     use = inp["use_stage"]
 
     cons = general["construction_period_months"] / 12

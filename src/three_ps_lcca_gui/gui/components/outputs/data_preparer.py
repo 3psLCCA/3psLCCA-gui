@@ -4,7 +4,7 @@ Map the raw UI data chunks to the input dicts of the core engine
 (three_ps_lcca_core 2.1.1a5).
 
 Values are passed as saved, with no defaults: a blank value reaches the
-engine as None and the engine rejects it.
+engine as None and the engine rejects it. Every page's data is read directly.
 
 Core's sign rule: positive is a cost or an emission, negative is a credit,
 a revenue or a removal of CO2. Core keeps every sign.
@@ -19,20 +19,17 @@ from three_ps_lcca_gui.gui.components.utils.form_builder.percent_or_value import
 class DataPreparer:
     @staticmethod
     def _total_kgco2e(data: dict):
-        """Initial construction emissions (material + transport + machinery), or None."""
-        carbon = data.get("carbon_emission_data") or {}
-        try:
-            return sum(
-                float(carbon[k]["total_kgCO2e"])
-                for k in ("material_emissions_data", "transport_emissions_data",
-                          "machinery_emissions_data")
-            )
-        except (KeyError, TypeError, ValueError):
-            return None
+        """Initial construction emissions (material + transport + machinery)."""
+        carbon = data["carbon_emission_data"]
+        return sum(
+            float(carbon[k]["total_kgCO2e"])
+            for k in ("material_emissions_data", "transport_emissions_data",
+                      "machinery_emissions_data")
+        )
 
     @staticmethod
     def _construction_cost(data: dict):
-        return (data.get("construction_work_data") or {}).get("grand_total")
+        return data["construction_work_data"]["grand_total"]
 
     @staticmethod
     def _amount(chunk: dict, key: str, base):
@@ -41,41 +38,36 @@ class DataPreparer:
         per_or_val fields save {"type": "percent"|"value", "value": x}.
         None when it is blank or the base is missing.
         """
-        return resolve_per_or_val((chunk or {}).get(key), base).amount
+        return resolve_per_or_val(chunk.get(key), base).amount
 
     @staticmethod
     def _rate_times(chunk: dict, rate_key: str, qty_key: str):
-        """rate x quantity (e.g. rate per bearing x number of bearings); None when either is not saved."""
-        rate, qty = (chunk or {}).get(rate_key), (chunk or {}).get(qty_key)
+        """rate x quantity (e.g. rate per bearing x number of bearings); None
+        when either is blank, so the engine reports the missing input."""
+        rate, qty = chunk.get(rate_key), chunk.get(qty_key)
         return None if rate is None or qty is None else rate * qty
 
     @staticmethod
-    def prepare_wpi(data: dict) -> dict:
+    def prepare_wpi(data: dict) -> dict | None:
         """The engine's wpi dict, or None when no WPI is chosen (the engine then says so)."""
-        wpi_data = (data.get("traffic_and_road_data") or {}).get("wpi") or {}
-        ratio = (wpi_data.get("data_snapshot") or {}).get("ratio")
+        wpi_data = data["traffic_and_road_data"]["wpi"]
+        ratio = wpi_data["data_snapshot"]["ratio"]
         if not ratio:
             return None
-        wpi = {"WPI": ratio}
-        year = wpi_data.get("selected_profile_year")
-        if year is not None:
-            wpi["year"] = year
-        return wpi
+        return {"WPI": ratio, "year": wpi_data["selected_profile_year"]}
 
     @staticmethod
-    def prepare_input(data: dict, analysis_period_years) -> tuple[bool, dict]:
-        """(is_global, the engine's input dict)."""
-        financial = data.get("financial_data")
-        if financial is None:
-            raise ValueError(
-                "Financial Data is missing from the calculation inputs.\n"
-                "Fill in the Financial Data page and try again."
-            )
-        bridge = data.get("bridge_data") or {}
-        traffic = data.get("traffic_and_road_data") or {}
-        carbon = data.get("carbon_emission_data") or {}
-        maint = data.get("maintenance_data") or {}
-        demol = data.get("demolition_data") or {}
+    def prepare_input(data: dict, override_analysis_period=None) -> tuple[bool, dict]:
+        """(is_global, the engine's input dict). The analysis period is Bridge
+        Data's, unless the comparison gives its own (override_analysis_period)."""
+        financial = data["financial_data"]
+        bridge = data["bridge_data"]
+        traffic = data["traffic_and_road_data"]
+        carbon = data["carbon_emission_data"]
+        maint = data["maintenance_data"]
+        demol = data["demolition_data"]
+        analysis_period_years = (bridge["analysis_period"] if override_analysis_period is None
+                                 else override_analysis_period)
         # End-of-life page totals: reuse and scrap as a value (positive = money
         # back), dumping as a cost (positive = money paid).
         eol_totals = data["end_of_life_data"]["route_totals"]
@@ -89,16 +81,9 @@ class DataPreparer:
                 "Open the Traffic Data page and try again."
             )
         is_global = mode == "GLOBAL"
-        # Projects saved before rate x quantity have none of these keys
-        if any(maint.get(k) is None for k in ("bearing_rate", "number_of_bearings",
-                                               "expansion_joint_rate", "expansion_joint_length")):
-            raise ValueError(
-                "Bearing and expansion joint costs are not entered.\n"
-                "Open the Maintenance page, enter the rates and quantities, and try again."
-            )
 
         # Social cost of carbon only from the SCC tab, saved per kgCO2e; the engine takes it per tCO2e
-        scc_per_kg = ((carbon.get("social_cost_data") or {}).get("result") or {}).get("cost_of_carbon_local")
+        scc_per_kg = carbon["social_cost_data"]["result"]["cost_of_carbon_local"]
         scc_per_t = None if scc_per_kg is None else float(scc_per_kg) * 1000
 
         cost = DataPreparer._construction_cost(data)
@@ -198,7 +183,7 @@ class DataPreparer:
         }
 
         # The diversion tab's mode follows the traffic mode: INDIA calculates, GLOBAL is entered directly
-        diversion = carbon.get("diversion_emissions") or {}
+        diversion = carbon["diversion_emissions"]
         expected = "Enter Directly" if is_global else "Calculate by Vehicle"
         if diversion.get("mode") != expected:
             raise ValueError(
@@ -206,18 +191,18 @@ class DataPreparer:
                 "Open the Carbon Emission page, traffic diversion tab, and try again."
             )
         if is_global:
-            kg_per_day = (diversion.get("direct_entry") or {}).get("total_direct_emissions")
+            kg_per_day = diversion["direct_entry"]["total_direct_emissions"]
             input_data["daily_road_user_cost_with_vehicular_emissions"] = {
-                "total_daily_ruc": (traffic.get("global_entry") or {}).get("road_user_cost_per_day"),
+                "total_daily_ruc": traffic["global_entry"]["road_user_cost_per_day"],
                 "total_carbon_emission": {"total_emission_kgCO2e": kg_per_day},
             }
             return True, input_data
 
         peak = traffic.get("peak_hour_distribution")
-        factors = diversion.get("emission_factors") or {}
+        factors = diversion["emission_factors"]
         vehicle_data = {}
         for key, _ in _VEHICLES:
-            v = (traffic.get("vehicle_data") or {}).get(key) or {}
+            v = traffic["vehicle_data"][key]
             vehicle_data[key] = {
                 "vehicles_per_day": v.get("vehicles_per_day"),
                 "kgCO2e_per_km": factors.get(key),
@@ -266,31 +251,18 @@ class DataPreparer:
           "results": { ... }    # core's "result" (run_full_lcc_analysis)
         }
 
-        All values are sanitised to JSON-safe primitives.
+        All values are JSON-safe; any other type raises TypeError.
         """
         def _sanitize(obj):
-            """Recursively coerce non-JSON-serialisable values to primitives."""
-            if obj is None or isinstance(obj, (bool, str)):
+            """A JSON-safe copy: dict keys as text, tuples as lists. Any other
+            type is a bug in the page that saved it, so it raises."""
+            if obj is None or isinstance(obj, (bool, int, float, str)):
                 return obj
-            if isinstance(obj, float):
-                return float(obj)
-            if isinstance(obj, int):
-                return int(obj)
             if isinstance(obj, dict):
                 return {str(k): _sanitize(v) for k, v in obj.items()}
             if isinstance(obj, (list, tuple)):
                 return [_sanitize(i) for i in obj]
-            try:
-                from dataclasses import asdict, fields
-                fields(obj)
-                return _sanitize(asdict(obj))
-            except TypeError:
-                pass
-            try:
-                return _sanitize(obj._asdict())
-            except AttributeError:
-                pass
-            return str(obj)
+            raise TypeError(f"Can't export a {type(obj).__name__} value: {obj!r}")
 
         return {
             "format": "3psLCCAFile",

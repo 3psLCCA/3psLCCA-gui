@@ -16,10 +16,9 @@ class _LCCAWorker(QObject):
     finished = Signal(object, object, object)
     errored = Signal(object, str)
 
-    def __init__(self, all_data: dict, analysis_period_years: int):
+    def __init__(self, all_data: dict):
         super().__init__()
         self._all_data = all_data
-        self._analysis_period_years = analysis_period_years
         self._cancel = False
 
     def cancel(self):
@@ -30,9 +29,7 @@ class _LCCAWorker(QObject):
             all_data = self._all_data
             if self._cancel:
                 return
-            is_global, input_data = DataPreparer.prepare_input(
-                all_data, self._analysis_period_years
-            )
+            is_global, input_data = DataPreparer.prepare_input(all_data)
             wpi = None if is_global else DataPreparer.prepare_wpi(all_data)
             if self._cancel:
                 return

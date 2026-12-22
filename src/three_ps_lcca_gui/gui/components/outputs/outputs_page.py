@@ -1457,8 +1457,7 @@ class OutputsPage(ScrollableForm):
         self._show_calculating()
 
         self._calc_thread = QThread(self)
-        ap = int(all_data.get("bridge_data", {}).get("analysis_period", 0))
-        self._calc_worker = _LCCAWorker(all_data, ap)
+        self._calc_worker = _LCCAWorker(all_data)
         self._calc_worker.moveToThread(self._calc_thread)
 
         self._calc_thread.started.connect(self._calc_worker.run)
@@ -1559,7 +1558,6 @@ class OutputsPage(ScrollableForm):
         if self.controller:
             self.controller.save_chunk_data(CHUNK_COMPARISON, {
                 "is_valid": True,
-                "analysis_period": int(all_data.get("bridge_data", {}).get("analysis_period", 0)),
                 "currency": self._currency,
                 "all_data": all_data,
                 "lcc_breakdown": lcc_breakdown,
