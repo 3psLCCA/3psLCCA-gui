@@ -406,11 +406,13 @@ def projects(tmp_path, monkeypatch):
 def make_shared_3ps(base, out, custom_profiles, selected_id=None, snapshot=None,
                     name=None):
     """Build a .3ps the way the app exports one: a project with a Traffic
-    chunk, then an export checkpoint copied out."""
-    wpi = {"selected_profile_id": selected_id, "custom_profiles": custom_profiles}
-    if snapshot is not None:
-        wpi["data_snapshot"] = {"base": official_entry()["data"],
-                                "selected": snapshot, "ratio": {}}
+    chunk, then an export checkpoint copied out. The app always saves
+    data_snapshot; without *snapshot* the table holds official 2019."""
+    base_data = official_entry()["data"]
+    wpi = {"selected_profile_id": selected_id, "custom_profiles": custom_profiles,
+           "data_snapshot": {"base": base_data,
+                             "selected": base_data if snapshot is None else snapshot,
+                             "ratio": {}}}
     if name is not None:
         wpi["selected_profile_name"] = name
     eng, status = SafeChunkEngine.new(project_id="sender", display_name="Sender",
