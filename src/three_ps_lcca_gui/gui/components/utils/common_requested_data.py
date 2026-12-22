@@ -40,7 +40,6 @@ _ALL_CHUNKS = [
     "machinery_emissions_data",
     "social_cost_data",
     "diversion_emissions",
-    "str_summary",
 ]
 
 
@@ -453,27 +452,3 @@ def get_diversion_emissions_data() -> dict:
         }
     """
     return get_chunk("diversion_emissions")
-
-
-# ── str_summary ───────────────────────────────────────────────────────────────
-
-def get_str_summary() -> dict:
-    """Return the structural summary chunk.
-
-    Expected schema::
-
-        {
-            "foundation":      {"total": float, "items": int, "components": int},
-            "substructure":    {"total": float, "items": int, "components": int},
-            "super_structure": {"total": float, "items": int, "components": int},
-            "misc":            {"total": float, "items": int, "components": int},
-            "grand_total":     float,
-            "total_items":     int,
-        }
-    """
-    return get_chunk("str_summary")
-
-
-def get_str_summary_grand_total() -> float | None:
-    val = get_str_summary().get("grand_total")
-    return float(val) if val is not None else None

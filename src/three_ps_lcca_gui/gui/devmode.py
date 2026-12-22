@@ -315,9 +315,6 @@ def setup_dev_menu(parent_window, menubar):
                 # diversion_emissions
                 "get_diversion_emissions_data":      crd.get_diversion_emissions_data(),
                 "get_diversion_emissions_cost":      list(crd.get_diversion_emissions_cost()),
-                # str_summary
-                "get_str_summary":                   crd.get_str_summary(),
-                "get_str_summary_grand_total":       crd.get_str_summary_grand_total(),
             }
 
             out = {"chunks": raw, "helpers": helpers}
