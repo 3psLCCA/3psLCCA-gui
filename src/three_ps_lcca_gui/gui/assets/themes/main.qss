@@ -662,6 +662,8 @@ QFrame#snackbar {
 }
 /* a saved file (snackbar.show_saved) */
 QFrame#snackbar[kind="success"] { border-color: $success; }
+/* an error (engine faults, project_window._on_fault) */
+QFrame#snackbar[kind="error"] { border-color: $danger; }
 QFrame#snackbar:hover { background-color: $surface; }
 QLabel#snackbarText { color: $text; background: transparent; }
 /* holds the text; scrolls when expanded text is taller than half the window */
