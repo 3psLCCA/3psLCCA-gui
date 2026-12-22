@@ -568,6 +568,26 @@ class StructureManagerWidget(QWidget):
             print(f"[ERROR] open_edit_dialog crashed: {e}")
             traceback.print_exc()
 
+    @staticmethod
+    def _take_off_deliveries(transport: dict, items: list) -> bool:
+        """Take items (materials going to Trash) off their deliveries in
+        transport, and keep on each item the links taken (state
+        _transport_snapshot), so a restore from Trash puts them back.
+        True when a delivery changed."""
+        changed = False
+        for item in items:
+            mat_uuid = item.get("id")
+            removed_from = []
+            for v in transport.get("vehicles", []):
+                before = v.get("materials", [])
+                removed = [m for m in before if (m.get("uuid") if isinstance(m, dict) else m) == mat_uuid]
+                if removed:
+                    v["materials"] = [m for m in before if m not in removed]
+                    removed_from.append({"vehicle_id": v.get("id"), "entry": removed[0]})
+            item.setdefault("state", {})["_transport_snapshot"] = removed_from
+            changed |= bool(removed_from)
+        return changed
+
     def toggle_trash_status(self, comp_name, data_index, should_trash):
         data = get_chunk(self.controller, self.chunk_name)
         if comp_name not in data or len(data[comp_name]) <= data_index:
@@ -615,18 +635,8 @@ class StructureManagerWidget(QWidget):
                 )
                 if reply == QMessageBox.No:
                     return
-                # Remove from deliveries and snapshot the removed entries for restore
-                removed_from = []
-                for v in transport.get("vehicles", []):
-                    before = v.get("materials", [])
-                    removed = [m for m in before if (m.get("uuid") if isinstance(m, dict) else m) == mat_uuid]
-                    if removed:
-                        v["materials"] = [m for m in before if m not in removed]
-                        removed_from.append({"vehicle_id": v.get("id"), "entry": removed[0]})
-                if removed_from:
+                if self._take_off_deliveries(transport, [item]):
                     self.controller.engine.stage_update(chunk_name="transport_data", data=transport)
-                # Store snapshot so restore can put it back
-                item.setdefault("state", {})["_transport_snapshot"] = removed_from
 
         if "state" not in item:
             item["state"] = {}
@@ -770,6 +780,10 @@ class StructureManagerWidget(QWidget):
             box = _make_msgbox(self, QMessageBox.Warning, "Clear All", msg)
             if box.exec() != QMessageBox.Yes:
                 return
+            transport = get_chunk(self.controller, "transport_data")
+            active = [i for i in items if not i.get("state", {}).get("in_trash", False)]
+            if self._take_off_deliveries(transport, active):
+                self.controller.engine.stage_update(chunk_name="transport_data", data=transport)
             for item in items:
                 item.setdefault("state", {})["in_trash"] = True
             self.controller.engine.stage_update(chunk_name=self.chunk_name, data=current_data)

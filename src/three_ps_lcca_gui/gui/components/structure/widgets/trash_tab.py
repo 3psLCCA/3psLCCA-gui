@@ -56,6 +56,7 @@ class TrashTabWidget(ItemsByTabView):
 
         registry = self._registry()
         registry_changed = False
+        changed_chunks = []
         for chunk_id in self.chunks:
             data = get_chunk(self.controller, chunk_id)
             changed = False
@@ -72,6 +73,7 @@ class TrashTabWidget(ItemsByTabView):
                 _, pruned = prune_deleted_components(chunk_id, data, registry)
                 registry_changed |= pruned
                 self.controller.save_chunk_data(chunk_id, data)
+                changed_chunks.append(chunk_id)
                 _dev_log(f"[Trash] {chunk_id}: deleted all trashed items")  # DEBUG data update log
         if registry_changed:
             self._save_registry(registry)
@@ -79,6 +81,10 @@ class TrashTabWidget(ItemsByTabView):
         self.on_refresh()
         main_view = self.window().findChild(QWidget, "StructureTabView")
         if main_view:
+            # the later items of each component moved up: the tabs' rows
+            # must not keep the old indexes
+            for chunk_id in changed_chunks:
+                main_view.refresh_tab_by_chunk(chunk_id)
             main_view.update_trash_count()
 
     def _registry(self) -> dict:
@@ -86,6 +92,23 @@ class TrashTabWidget(ItemsByTabView):
 
     def _save_registry(self, registry: dict):
         self.controller.engine.stage_update(chunk_name="str_component_registry", data=registry)
+
+    def _restore_deliveries(self, snapshot):
+        """Put the material back on the deliveries it was taken off when
+        trashed (snapshot: [{"vehicle_id", "entry"}]); a delivery deleted since
+        is skipped."""
+        if not snapshot:
+            return
+        transport = get_chunk(self.controller, "transport_data")
+        vehicles = {v.get("id"): v for v in transport.get("vehicles", [])}
+        restored = False
+        for link in snapshot:
+            vehicle = vehicles.get(link["vehicle_id"])
+            if vehicle is not None and link["entry"] not in vehicle.get("materials", []):
+                vehicle.setdefault("materials", []).append(link["entry"])
+                restored = True
+        if restored:
+            self.controller.save_chunk_data("transport_data", transport)
 
     def _refreshed(self, rows_by_chunk):
         self.delete_all_btn.setEnabled(any(rows_by_chunk.values()))
@@ -111,7 +134,7 @@ class TrashTabWidget(ItemsByTabView):
             self.on_refresh()  # row keys shift after a delete, so rebuild
             main_view = self.window().findChild(QWidget, "StructureTabView")
             if main_view:
-                main_view.update_trash_count()
+                main_view.refresh_tab_by_chunk(chunk_id)  # its rows' indexes shifted too
 
         QTimer.singleShot(0, _do)
 
@@ -150,7 +173,7 @@ class TrashTabWidget(ItemsByTabView):
 
         item.setdefault("state", {})["in_trash"] = should_trash
         if not should_trash:
-            item["state"].pop("_transport_snapshot", None)
+            self._restore_deliveries(item["state"].pop("_transport_snapshot", []))
 
         self.controller.save_chunk_data(chunk_id, data)
         _dev_log(f"[Trash] {chunk_id} > {comp_name}: "
