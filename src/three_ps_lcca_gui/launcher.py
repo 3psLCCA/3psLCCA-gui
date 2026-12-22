@@ -43,6 +43,9 @@ KEEP_SESSIONS = 5                   # newest session logs kept
 MAX_LOG_BYTES = 20 * 1024 * 1024    # a longer log keeps its head and tail
 _HEAD_BYTES = 2 * 1024 * 1024
 SESSION_ENV = "THREEPSLCCA_SESSION_LOG"  # tells the app where its log is
+ERROR_PREFIX = "[app error #"  # both markers start with it
+ERROR_MARK = "[app error #{}]"  # gui/error_handler.py writes it before each error; reporter --error N finds it
+ERROR_END = "[app error #{} end]"  # ... and this after it
 REPORTER_READY_SECONDS = 60         # longest wait for the reporter window
 
 # Windows status when the console window is closed or the user signs out or
@@ -120,8 +123,9 @@ _WIN_EXCEPTION = "Windows fatal exception"
 
 
 def count_errors(log_path: Path, code: int | None = None) -> int:
-    """Python tracebacks and native crash dumps in the log, including ones
-    the app survived. A chained exception counts once; read line by line,
+    """Python tracebacks, native crash dumps and errors marked by
+    gui/error_handler.py ("[app error #N]", with or without a traceback)
+    in the log, including ones the app survived. A chained exception counts once; read line by line,
     so a huge log does not have to fit in memory.
 
     With *code* 0 (the app closed by itself), "Windows fatal exception"
@@ -130,15 +134,22 @@ def count_errors(log_path: Path, code: int | None = None) -> int:
     0x8001010d while a window is shown), and a real one would have ended
     the app with another code."""
     handled = code is not None and session_ok(code)
-    count, previous = 0, ""
+    count, previous, marked = 0, "", False   # marked: between "[app error #N]" and its end
     try:
         with open(log_path, encoding="utf-8", errors="replace") as f:
             for line in f:
                 line = line.rstrip("\r\n")
                 if not line.strip():
                     continue
-                if line == TRACEBACK and not previous.startswith(_CHAINED):
-                    count += 1
+                at = line.find(ERROR_PREFIX)
+                if at != -1:
+                    # gui/error_handler.py: counted once here, not by its traceback;
+                    # found anywhere in the line, in case another thread's text
+                    # landed in front of it
+                    marked = not line.endswith(" end]")
+                    count += marked
+                elif line == TRACEBACK and not previous.startswith(_CHAINED):
+                    count += not marked
                 elif line.startswith(_FATAL):
                     if not (handled and line.startswith(_WIN_EXCEPTION)):
                         count += 1
@@ -968,16 +979,19 @@ def _open_reporter(log_path: Path, status: str | None = None, result: str | None
     return False
 
 
-def report_running_session() -> bool:
+def report_running_session(error: int | None = None) -> bool:
     """Open the reporter on the log of the session that is running now, for
     Help > Report a Problem in the app (say a calculation keeps loading). Started
     without a log (the app was not started by the launcher), it shows the
-    latest problem. Does not wait for the window; False when it could not
-    be started."""
+    latest problem. With *error*, the report shows the error marked
+    [app error #error] in the log (gui/error_handler.py). Does not wait for
+    the window; False when it could not be started."""
     log = os.environ.get(SESSION_ENV)
     args = [sys.executable, "-m", REPORTER_MODULE]
     if log:
         args += [log, "--status", "RUNNING", "--result", "is still running"]
+        if error is not None:
+            args += ["--error", str(error)]  # the error marked [app error #N] in the log
     try:
         cwd = str(Path(log).parent) if log else str(log_dir())
         subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,

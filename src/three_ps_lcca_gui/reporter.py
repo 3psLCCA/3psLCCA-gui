@@ -38,7 +38,7 @@ from tkinter import filedialog, font, ttk
 import platformdirs
 
 from three_ps_lcca_gui.gui.version import APP_AUTHOR, APP_DATA_NAME, APP_NAME
-from three_ps_lcca_gui.launcher import app_version, log_dir
+from three_ps_lcca_gui.launcher import ERROR_MARK, ERROR_PREFIX, app_version, log_dir
 from three_ps_lcca_gui.gui.components.utils.system_open import open_path, show_in_folder
 
 # Where problem reports go. Interim email until a 3psLCCA address exists.
@@ -53,6 +53,7 @@ MAX_REPORT_LINE = 300   # longest error line in the report summary
 RULE = "=" * 72
 
 TRACEBACK = "Traceback (most recent call last):"
+ENGINE_LOG = "SafeChunkEngine ["  # a SafeChunkEngine._log line in the session log
 # faulthandler output: a native crash, or a frozen window (the app's watchdog)
 DUMP_START = ("Fatal Python error", "Windows fatal exception", "Timeout (")
 FOOTER_KEYS = ("session end", "duration", "exit code", "result", "status", "errors logged")
@@ -281,6 +282,34 @@ def _dump(lines, start, max_lines):
     return picked
 
 
+def marked_error(text: str, number: int, max_lines: int = 40) -> str:
+    """Everything gui/error_handler.py wrote between "[app error #number]"
+    and "[app error #number end]" (or the next marker, or the end of text),
+    without engine log lines another thread printed in between. So a chained
+    exception, a thread's "Exception in thread" line and a recorded message
+    of several lines are all kept. "" when the marker is not in text.
+    A marker is found at the end of a line, in case another thread's text
+    landed in front of it."""
+    lines = text.splitlines()
+    mark = ERROR_MARK.format(number)
+    for i, line in enumerate(lines):
+        if not line.rstrip().endswith(mark):
+            continue
+        picked = []
+        for line in lines[i + 1:]:
+            if ERROR_PREFIX in line:   # its end marker, or the next error's
+                break
+            if line.startswith(ENGINE_LOG):
+                continue
+            picked.append(line)
+        while picked and not picked[-1].strip():
+            picked.pop()
+        if len(picked) > max_lines:
+            picked = picked[:5] + ["  ..."] + picked[-(max_lines - 6):]
+        return "\n".join(picked)
+    return ""
+
+
 def last_error(body: str, max_lines: int = 40) -> str:
     """The last Python traceback or faulthandler dump (native crash, frozen
     window) in the body; otherwise its last lines."""
@@ -297,6 +326,7 @@ class Session:
     def __init__(self, path: Path):
         self.path = path
         self.doing = ""      # what the user says they were doing, if anything
+        self.error = ""      # the error to report, when Report on a snackbar named one
         try:
             text = read_ends(path)
         except (OSError, MemoryError) as e:
@@ -304,7 +334,7 @@ class Session:
         self.info = parse_log(text)
 
     def override(self, status: str | None = None, result: str | None = None,
-                 code: str | None = None):
+                 code: str | None = None, error: int | None = None):
         """What the launcher saw, which counts over the log's own footer (that
         can be missing on a full disk, or overwritten)."""
         footer = self.info["footer"]
@@ -314,6 +344,12 @@ class Session:
             footer["result"] = result
         if code is not None:
             footer["exit code"] = str(code)
+        if error is not None:
+            # the whole log: the body read for the list may have cut the block
+            try:
+                self.error = marked_error(read_log(self.path), error)
+            except (OSError, MemoryError):
+                self.error = ""
 
     @property
     def status(self) -> str:
@@ -336,7 +372,7 @@ class Session:
         return self.info["footer"].get("result", "ended without a record (launcher stopped)")
 
     def error_lines(self) -> list:
-        lines = last_error(self.info["body"]).splitlines()
+        lines = (self.error or last_error(self.info["body"])).splitlines()
         return [l if len(l) <= MAX_REPORT_LINE else l[:MAX_REPORT_LINE] + " ..." for l in lines]
 
     def details(self) -> str:
@@ -981,13 +1017,15 @@ def main(argv=None) -> int:
     parser.add_argument("--status", help="how the session ended, as the launcher saw it")
     parser.add_argument("--result", help="the launcher's description of the end")
     parser.add_argument("--code", help="the app's exit code")
+    parser.add_argument("--error", type=int, help="report the error marked [app error #N] in the log")
     parser.add_argument("--ask", action="store_true",
                         help="first ask whether to report the session, or just launch the app")
     parser.add_argument("--ready", action="store_true",
                         help="tell the launcher on stdout what was shown (used by the launcher)")
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
     folder = args.log.parent if args.log is not None else log_folder()
-    override = {"status": args.status, "result": args.result, "code": args.code}
+    override = {"status": args.status, "result": args.result, "code": args.code,
+                "error": args.error}
     tell = _tell_launcher if args.ready else (lambda word, last=True: None)
 
     root = tk.Tk()

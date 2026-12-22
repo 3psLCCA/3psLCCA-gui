@@ -53,6 +53,7 @@ from three_ps_lcca_gui.gui.themes import reapply as _reapply
 from three_ps_lcca_gui.gui.theme import FONT_FAMILY, FS_MD
 from three_ps_lcca_gui.launcher import SESSION_ENV
 from three_ps_lcca_gui.gui import zoom
+from three_ps_lcca_gui.gui import error_handler
 
 # Set in main() - used by _TableHeaderWordWrapFilter.
 GroupedHeaderView = WordWrapHeaderView = None
@@ -307,6 +308,7 @@ def main():
 
     app = QApplication(sys.argv)
     _watch_for_hangs(app)
+    error_handler.install(app)  # uncaught errors: session log + red snackbar
     app.setApplicationName("3psLCCA")
     app.setOrganizationName("OSBridge")
 
