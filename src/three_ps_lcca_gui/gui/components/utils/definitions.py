@@ -123,11 +123,8 @@ def set_active_unit_system(system: str) -> None:
 
     UNIT_TO_SI / UNIT_DIMENSION / UNIT_DISPLAY are unchanged (all units kept
     for lookup). Only _CONSTRUCTION_UNITS (the dropdown) is filtered.
-    Defaults to 'metric' for old projects without a unit_system field.
     """
-    valid = [k for k in _raw_data if not k.startswith("_") and k != "dimensions"]
-    active = system if system in valid else "metric"
-    _CONSTRUCTION_UNITS.reload(active)
+    _CONSTRUCTION_UNITS.reload(system)
 
 
 STRUCTURE_CHUNKS = [
