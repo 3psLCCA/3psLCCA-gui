@@ -14,6 +14,7 @@ from three_ps_lcca_gui.gui.components.carbon_emission.widgets.scc_tabs import ri
 from three_ps_lcca_gui.gui.components.carbon_emission.widgets.scc_tabs.custom import CustomWidget  # noqa: E402
 from three_ps_lcca_gui.gui.components.carbon_emission.widgets.scc_widget import SCCWidget  # noqa: E402
 from three_ps_lcca_gui.gui.components.utils.form_builder.form_builder import _PLACEHOLDER  # noqa: E402
+from fake_project import EmptyProject, FakeController  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -23,21 +24,21 @@ def qapp():
 
 @pytest.fixture
 def ricke(qapp):
-    w = R.RickeWidget()
+    w = R.RickeWidget(project_controller=FakeController(EmptyProject()))
     yield w
     w.deleteLater()
 
 
 @pytest.fixture
 def custom(qapp):
-    w = CustomWidget()
+    w = CustomWidget(project_controller=FakeController(EmptyProject()))
     yield w
     w.deleteLater()
 
 
 @pytest.fixture
 def scc(qapp):
-    w = SCCWidget()
+    w = SCCWidget(controller=FakeController(EmptyProject()))
     yield w
     w.deleteLater()
 
@@ -280,7 +281,7 @@ def test_roundtrip_ricke(qapp, scc):
     fill(scc._sub_a, percentile="83.3% (Pessimistic)", cpi=1.3, usd=83.0)
     scc._field_map["selector"].setCurrentIndex(0)
     data = scc.get_data_dict()
-    w2 = SCCWidget()
+    w2 = SCCWidget(controller=FakeController(EmptyProject()))
     try:
         w2.load_data(data)
         assert w2._field_map["selector"].currentIndex() == 0

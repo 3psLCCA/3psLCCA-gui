@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt  # noqa: E402
 from three_ps_lcca_gui.gui import themes  # noqa: E402
 from three_ps_lcca_gui.gui.components.structure import excel_importer as ei  # noqa: E402
 from three_ps_lcca_gui.gui.components.structure.widgets import material_dialog as md  # noqa: E402
+from fake_project import FakeController  # noqa: E402
 
 # Table columns per spec (0 = tick box)
 CB, ISSUES, ID, NAME, QTY, UNIT, RATE = 0, 1, 2, 3, 4, 5, 6
@@ -226,13 +227,8 @@ class FakeEngine:
 
 
 def manager(data):
-    eng = FakeEngine(data)
-
-    class Ctl:
-        engine = eng
-
     class Mgr:
-        controller = Ctl
+        controller = FakeController(FakeEngine(data))
 
     return Mgr()
 
@@ -247,7 +243,7 @@ def make(qapp, tmp_path):
 
     def _make(sheets, existing=None, metadata=None, name="wb.xlsx"):
         parsed = ei.verify_schema(ei.parse_excel(wb(tmp_path, sheets, name=name))["materials"])
-        mgr = manager(existing) if existing is not None else None
+        mgr = manager(existing if existing is not None else {})
         w = ei.ImportPreviewWindow(parsed, existing_components=None,
                                    manager=mgr, metadata=metadata)
         w.show()
@@ -1502,11 +1498,8 @@ class TestDuplicateNameSpaces:
         data = {"str_foundation": {"Excavation": [item(n) for n in existing]}}
         added = []
 
-        class Ctl:
-            engine = FakeEngine(data)
-
         class Mgr:
-            controller = Ctl
+            controller = FakeController(FakeEngine(data))
             chunk_name = "str_foundation"
             on_refresh = staticmethod(lambda: None)
             save_current_state = staticmethod(lambda: None)

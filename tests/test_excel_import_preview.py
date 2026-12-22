@@ -15,6 +15,7 @@ from PySide6.QtCore import Qt  # noqa: E402
 from three_ps_lcca_gui.gui import themes  # noqa: E402
 from three_ps_lcca_gui.gui.components.structure import excel_importer as ei  # noqa: E402
 from three_ps_lcca_gui.gui.components.structure.material_flags import material_flag  # noqa: E402
+from fake_project import FakeController  # noqa: E402
 
 
 def _col(field):
@@ -87,8 +88,7 @@ class _Engine:
 
 
 class _Manager:
-    class controller:  # noqa: N801 - stands in for manager.controller
-        engine = _Engine()
+    controller = FakeController(_Engine())
 
 
 @pytest.fixture
@@ -300,7 +300,8 @@ def test_material_dialog_refuses_what_check_material_refuses(qapp, monkeypatch):
     data = ei.record_to_material_dict(
         {"name": "A", "quantity": "1", "unit": "m3", "rate": "", "component": "Exc"}
     )
-    dlg = md.MaterialDialog("Exc", None, data=data, show_sor_info=False)
+    dlg = md.MaterialDialog("Exc", None, data=data, show_sor_info=False,
+                            currency="INR", unit_system="metric")
     accepted = []
     dlg.accepted.connect(lambda: accepted.append(True))
     dlg.validate_and_accept()

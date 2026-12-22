@@ -5,11 +5,14 @@ per tab, keyed "Page — Tab"; the button opens that tab and highlights it in
 the sidebar. Construction Works Data puts all Trash items in one
 "Construction Works Data — Trash" card, whose button opens the Trash view.
 """
+import copy
+
 import pytest
 
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
 from three_ps_lcca_gui.gui.project_window import ProjectWindow  # noqa: E402
+from fake_project import GENERAL_INFO  # noqa: E402
 
 CWD = "Construction Works Data"
 CED = "Carbon Emissions Data"
@@ -33,13 +36,25 @@ CHUNKS = {
 
 
 class _Engine:
+    """An open project holding CHUNKS; saves are ignored."""
+    log_history = []
+
+    @staticmethod
+    def get_health_report():
+        return {}
+
+    @staticmethod
+    def stage_update(data, chunk_name):
+        pass
+
+    @staticmethod
+    def is_active():
+        return True
+
     @staticmethod
     def fetch_chunk(cid):
-        return CHUNKS.get(cid)
-
-
-class _Controller:
-    engine = _Engine()
+        """A fresh dict per read, as the engine gives."""
+        return copy.deepcopy(GENERAL_INFO if cid == "general_info" else CHUNKS.get(cid, {}))
 
 
 class _Manager:
@@ -52,11 +67,11 @@ class _Manager:
 @pytest.fixture(scope="module")
 def window(qapp):
     w = ProjectWindow(_Manager(), controller=None)
+    w.controller.engine = _Engine()
     w._setup_project_ui()
     w._project_ui_ready = True
     for name in w._page_names:
         w._get_or_create_widget(name)
-    w.widget_map[CWD].controller = _Controller()
     yield w
     w.deleteLater()
 

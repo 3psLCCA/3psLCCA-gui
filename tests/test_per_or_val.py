@@ -230,7 +230,7 @@ def test_typing_letters_rejected(w):
 
 
 def test_typing_more_decimals_than_allowed(app):
-    widget = PercentOrValueInput(decimals=2)
+    widget = PercentOrValueInput(decimals=2, unit="INR", percent_of="cost")
     _set_mode(widget, VALUE)
     _type(widget, "1.23456")
     v = widget.get_value()["value"]
@@ -330,7 +330,7 @@ def test_range_errors(w, data):
 
 
 def test_range_error_value_max(app):
-    widget = PercentOrValueInput(min_val=10, max_val=20)
+    widget = PercentOrValueInput(min_val=10, max_val=20, unit="INR", percent_of="cost")
     widget.set_value({"type": VALUE, "value": 25.0})
     assert widget.range_error("X")
     widget.set_value({"type": VALUE, "value": 5.0})
@@ -342,7 +342,7 @@ def test_range_error_value_max(app):
 
 
 def test_range_error_custom_pct_bounds(app):
-    widget = PercentOrValueInput(min_pct=5, max_pct=10)
+    widget = PercentOrValueInput(min_pct=5, max_pct=10, unit="INR", percent_of="cost")
     widget.set_value({"type": PERCENT, "value": 4.99})
     assert widget.range_error("X")
     widget.set_value({"type": PERCENT, "value": 10.5})
@@ -352,13 +352,13 @@ def test_range_error_custom_pct_bounds(app):
 
 
 def test_percent_bounds_dont_apply_to_value(app):
-    widget = PercentOrValueInput(max_pct=100, max_val=None)
+    widget = PercentOrValueInput(max_pct=100, max_val=None, unit="INR", percent_of="cost")
     widget.set_value({"type": VALUE, "value": 5000.0})
     assert widget.range_error("X") is None
 
 
 def test_value_bounds_dont_apply_to_percent(app):
-    widget = PercentOrValueInput(min_val=1000, max_val=2000)
+    widget = PercentOrValueInput(min_val=1000, max_val=2000, unit="INR", percent_of="cost")
     widget.set_value({"type": PERCENT, "value": 50.0})
     assert widget.range_error("X") is None
 

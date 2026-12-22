@@ -15,6 +15,7 @@ from three_ps_lcca_gui.gui.components.utils.unit_resolver import (  # noqa: E402
     analyze_conversion_sympy,
     answer_for_cf,
 )
+from fake_project import FakeController  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -27,15 +28,14 @@ class _Engine:
         self.data = data
 
     def fetch_chunk(self, name):
-        return self.data.get(name)
+        return self.data.get(name, {})
 
     def stage_update(self, **_):
         pass
 
 
-class _Ctl:
-    def __init__(self, data):
-        self.engine = _Engine(data)
+def _Ctl(data):
+    return FakeController(_Engine(data))
 
 
 def it(name, q=10, unit="m3", ef=100, den="m3", cf=None, inc=True, conf=False):

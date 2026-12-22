@@ -14,7 +14,6 @@ from three_ps_lcca_gui.code_to_latex import boq_latex, structure_work_data_latex
 from three_ps_lcca_gui.gui.components.structure.material_flags import (
     db_label, material_db_key, report_databases,
 )
-from three_ps_lcca_gui.gui.components.utils.common_requested_data import set_controller
 from three_ps_lcca_gui.gui.components.utils.definitions import STRUCTURE_CHUNKS
 
 BIHAR = "INDIA/Bihar/RCD SOR 2025"
@@ -49,15 +48,13 @@ class Ctrl:
         self.chunks = chunks
         self.info = {"project_name": "P", "project_currency": "INR"}
 
-    def get_fresh_chunk(self, name):
+    def get_chunk(self, name):
         return self.info if name == "general_info" else self.chunks.get(name, {})
 
-    get_chunk = get_fresh_chunk
 
 
 def reports(chunks):
     ctrl = Ctrl(chunks)
-    set_controller(ctrl)
     return swd.structure_work_data_to_latex(ctrl), boq_latex.boq_to_latex(ctrl)
 
 

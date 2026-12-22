@@ -70,7 +70,7 @@ def _fill_from_db(d):
 
 @pytest.fixture
 def fresh(qapp):
-    d = MaterialDialog("Excavation")
+    d = MaterialDialog("Excavation", currency="INR", unit_system="metric")
     state = _state(d)
     d.deleteLater()
     return state
@@ -78,7 +78,7 @@ def fresh(qapp):
 
 @pytest.fixture
 def dialog(qapp):
-    d = MaterialDialog("Excavation")
+    d = MaterialDialog("Excavation", currency="INR", unit_system="metric")
     _fill_from_db(d)
     yield d
     d.deleteLater()
@@ -104,7 +104,7 @@ def test_closing_during_added_pause_is_safe(qapp):
     errors, hook = [], sys.excepthook
     sys.excepthook = lambda *exc: errors.append(exc[1])
     try:
-        d = MaterialDialog("Excavation")
+        d = MaterialDialog("Excavation", currency="INR", unit_system="metric")
         d._reset_for_next()
         d.deleteLater()
         QTest.qWait(1200)
@@ -123,7 +123,7 @@ def test_category_change_keeps_fields_when_editing(qapp):
     data = {"values": {"material_name": "Backfilling", "quantity": 100, "unit": "m3",
                        "rate": 1000, "rate_source": "SOR 2023"},
             "meta": {}, "state": {}}
-    d = MaterialDialog("Excavation", data=data)
+    d = MaterialDialog("Excavation", data=data, currency="INR", unit_system="metric")
     d._on_type_filter_changed()
     assert d.name_in.text() == "Backfilling"
     assert d.qty_in.text() == "100"

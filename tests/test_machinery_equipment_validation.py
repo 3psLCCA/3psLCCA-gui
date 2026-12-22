@@ -6,6 +6,7 @@ import pytest
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox, QPushButton
 
 import three_ps_lcca_gui.gui.components.carbon_emission.widgets.machinery_emissions as m
+from fake_project import EmptyProject, FakeController  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
 
@@ -363,7 +364,7 @@ def test_tuple_other_names_and_generator():
 ])
 def test_construction_days(monkeypatch, data, exp):
     monkeypatch.setattr(m, "get_bridge_data", lambda *a, **k: data)
-    got = m._construction_days()
+    got = m._construction_days(FakeController(EmptyProject()))
     assert got == exp
     if exp is not None:
         assert type(got) is int
@@ -411,13 +412,15 @@ def test_clean_row_no_mutation():
 
 # ---------------------------------------------------------------- dialog
 def make_dlg(bridge_data=None, r=None, others=(), monkeypatch=None):
-    d = m._EquipmentDialog(r or row(), "Edit Equipment", "Save", other_names=others)
+    d = m._EquipmentDialog(r or row(), "Edit Equipment", "Save", other_names=others,
+                           max_days=m._construction_days(FakeController(EmptyProject())))
     return d
 
 
 @pytest.fixture
 def dlg(bridge):
-    d = m._EquipmentDialog(row(), "Edit Equipment", "Save", other_names=["Crane"])
+    d = m._EquipmentDialog(row(), "Edit Equipment", "Save", other_names=["Crane"],
+                           max_days=m._construction_days(FakeController(EmptyProject())))
     yield d
     d.hide()
     d.deleteLater()
@@ -485,7 +488,8 @@ def test_dialog_error_focus(dlg, boxes, field, setter):
 
 def test_dialog_days_over_period(bridge, boxes):
     bridge.update({"duration_construction_months": 1, "days_per_month": 20})
-    d = m._EquipmentDialog(row(days=21), "Edit", "Save")
+    d = m._EquipmentDialog(row(days=21), "Edit", "Save", other_names=[],
+                           max_days=m._construction_days(FakeController(EmptyProject())))
     d.show(); APP.processEvents()
     d.validate_and_accept(); APP.processEvents()
     assert len(boxes.critical) == 1 and d.result() != QDialog.Accepted
@@ -556,7 +560,8 @@ def test_dialog_reject_changed_back_no_ask(dlg, boxes):
 
 
 def test_dialog_new_name_injection_rejected(bridge, boxes):
-    d = m._EquipmentDialog(row(name="<b>x</b>"), "Add", "Add")
+    d = m._EquipmentDialog(row(name="<b>x</b>"), "Add", "Add", other_names=[],
+                           max_days=m._construction_days(FakeController(EmptyProject())))
     d.validate_and_accept()
     assert len(boxes.critical) == 1 and d.result() != QDialog.Accepted
 
@@ -569,7 +574,7 @@ def test_dialog_name_max_len_truncates(dlg):
 # ---------------------------------------------------------------- page
 @pytest.fixture
 def page(bridge):
-    p = m.MachineryEmissions(controller=None)
+    p = m.MachineryEmissions(controller=FakeController(EmptyProject()))
     yield p
     p.deleteLater()
 

@@ -26,6 +26,7 @@ from three_ps_lcca_gui.gui.components.structure import excel_importer as ei  # n
 from three_ps_lcca_gui.gui.components.structure.material_flags import material_flag  # noqa: E402
 from three_ps_lcca_gui.gui.components.structure.widgets import material_dialog as md  # noqa: E402
 from three_ps_lcca_gui.gui.components.utils.unit_resolver import carbon_cf  # noqa: E402
+from fake_project import FakeController  # noqa: E402
 
 SHEET = "CAT#Foundation"
 COMP = "Excavation"
@@ -156,7 +157,7 @@ def window(qapp):
     made = []
 
     def _make(parsed, manager=None):
-        w = ei.ImportPreviewWindow(parsed, manager=manager)
+        w = ei.ImportPreviewWindow(parsed, manager=manager or _mgr(_Engine({})))
         w.show()
         qapp.processEvents()
         made.append(w)
@@ -186,7 +187,8 @@ def dialog(qapp):
         data = (mat(record_or_data) if "values" not in record_or_data
                 else record_or_data)
         data["state"]["allow_edit_checked"] = allow_edit
-        d = md.MaterialDialog(COMP, None, data=data, show_sor_info=False, **kw)
+        d = md.MaterialDialog(COMP, None, data=data, show_sor_info=False,
+                              currency="INR", unit_system="metric", **kw)
         made.append(d)
         return d
 
@@ -1119,12 +1121,8 @@ class _Engine:
 
 
 def _mgr(engine):
-    class Ctl:
-        pass
-    Ctl.engine = engine
-
     class Mgr:
-        controller = Ctl
+        controller = FakeController(engine)
         chunk_name = "str_foundation"
         on_refresh = staticmethod(lambda: None)
         save_current_state = staticmethod(lambda: None)
