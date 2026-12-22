@@ -1113,13 +1113,7 @@ class TrafficData(ScrollableForm):
         #    profile the file selects; if not, they are a custom profile
         #    ("<name> (detected as custom)") and that one is selected.
         selected_id = wpi.get("selected_profile_id")
-        snapshot = wpi.get("data_snapshot")
-        # data_snapshot may be the new three-part dict or legacy flat dict
-        selected_snapshot = (
-            snapshot.get("selected", snapshot)
-            if isinstance(snapshot, dict) and "selected" in snapshot
-            else snapshot
-        )
+        selected_snapshot = wpi["data_snapshot"]["selected"]
         detected = self._wpi_manager.resolve_snapshot(
             selected_id, selected_snapshot, wpi.get("selected_profile_name"))
         if detected:
@@ -1130,8 +1124,7 @@ class TrafficData(ScrollableForm):
         self._wpi_selector.refresh(select_id=selected_id)
 
         # 4. Load data snapshot into table
-        if snapshot:
-            self._wpi_table.load_from_data(selected_snapshot)
+        self._wpi_table.load_from_data(selected_snapshot)
 
         # 5. Restore common-to-all checkbox states
         common_state = wpi.get("common_state", {})
