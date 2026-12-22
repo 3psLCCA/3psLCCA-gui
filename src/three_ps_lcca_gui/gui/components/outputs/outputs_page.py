@@ -58,7 +58,7 @@ from three_ps_lcca_gui.gui.components.utils.form_builder.form_definitions import
     ValidationStatus,
 )
 from three_ps_lcca_gui.gui.components.utils.form_builder.form_builder import build_form
-from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_currency, deck_area
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_chunk, get_currency, deck_area
 from three_ps_lcca_gui.gui.components.utils.validation_helpers import (
     clear_field_styles,
     freeze_form,
@@ -1453,7 +1453,7 @@ class OutputsPage(ScrollableForm):
 
 
         self._last_all_data = all_data
-        self._currency = get_currency()
+        self._currency = get_currency(self.controller)
         self._show_calculating()
 
         self._calc_thread = QThread(self)
@@ -1580,7 +1580,7 @@ class OutputsPage(ScrollableForm):
 
     def on_refresh(self):
         if self.controller and self.controller.engine:
-            state = self.controller.engine.fetch_chunk(CHUNK) or {}
+            state = get_chunk(self.controller, CHUNK)
             s = state.get("status", "idle")
             d = state.get("data", {})
             if s == "issues":

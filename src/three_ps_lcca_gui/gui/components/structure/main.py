@@ -41,6 +41,7 @@ from .widgets.substructure import SubStructureWidget
 from .widgets.misc_widget import MiscWidget
 from .widgets.trash_tab import TrashTabWidget
 from .widgets.summary import StructureSummaryWidget
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_chunk, get_project_name
 
 
 _PAGES = [
@@ -466,7 +467,7 @@ class StructureTabView(QWidget):
         ]
 
         for chunk_id in chunks:
-            data = self.controller.engine.fetch_chunk(chunk_id) or {}
+            data = get_chunk(self.controller, chunk_id)
             for group_name, items in data.items():
                 for item in items:
                     if item.get("state", {}).get("in_trash"):
@@ -533,7 +534,7 @@ class StructureTabView(QWidget):
             QMessageBox.warning(self, "No Project", "Open a project before exporting.")
             return
 
-        if count_active_all(self.controller.engine) == 0:
+        if count_active_all(self.controller) == 0:
             QMessageBox.information(
                 self,
                 "Nothing to Export",
@@ -549,8 +550,7 @@ class StructureTabView(QWidget):
             available_fmts = [f for f in available_fmts if f["ext"] == ext] or available_fmts
         file_filter = ";;".join(f["filter"] for f in available_fmts)
 
-        gi = self.controller.engine.fetch_chunk("general_info") or {}
-        _proj = gi.get("project_name", "").strip()
+        _proj = get_project_name(self.controller).strip()
         _safe = re.sub(r'[\\/:*?"<>|]+', "_", _proj) if _proj else "construction_works"
         _default_name = f"{_safe}{'_BOQ' if boq else ''}_{datetime.date.today().isoformat()}"
 
@@ -564,9 +564,9 @@ class StructureTabView(QWidget):
                 if boq and fmt["ext"] == ".pdf":
                     export_boq_pdf(self.controller, path)
                 elif boq:
-                    export_boq(self.controller.engine, path)
+                    export_boq(self.controller, path)
                 else:
-                    export_all_chunks(self.controller.engine, path, fmt)
+                    export_all_chunks(self.controller, path, fmt)
             finally:
                 self._set_exporting(False)
             return path
@@ -616,7 +616,7 @@ class StructureTabView(QWidget):
         trash_by_tab = []
         total = 0
         for page_name, chunk_id in _PAGES:
-            chunk_data = self.controller.engine.fetch_chunk(chunk_id) or {}
+            chunk_data = get_chunk(self.controller, chunk_id)
             page_total = 0.0
             trash_count = 0
             active_count = 0
@@ -674,7 +674,7 @@ class StructureTabView(QWidget):
 
         if self.controller and self.controller.engine:
             for page_name, chunk_id in _PAGES:
-                chunk_data = self.controller.engine.fetch_chunk(chunk_id) or {}
+                chunk_data = get_chunk(self.controller, chunk_id)
                 page_total = 0.0
                 components = {}
 

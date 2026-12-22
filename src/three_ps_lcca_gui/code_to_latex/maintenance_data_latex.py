@@ -3,19 +3,17 @@ from pylatex.utils import escape_latex
 
 from ..gui.components.maintenance.main import MAINTENANCE_FIELDS
 from ..gui.components.outputs.data_preparer import DataPreparer
-from ..gui.components.utils.common_requested_data import get_currency
+from ..gui.components.utils.common_requested_data import get_chunk, get_currency, get_maintenance_data
 from ..gui.components.utils.form_builder.form_definitions import FieldDef
 from ..gui.components.utils.form_builder.percent_or_value import resolve_per_or_val
 from ..gui.project_controller import ProjectController
 from .common_code import fields_to_latex
 
-CHUNK = "maintenance_data"
-
 
 def _bases(controller: ProjectController) -> dict:
     """Base amount for each percent_of key; None when it can't be worked out."""
-    cw = controller.get_chunk("construction_work_data") or {}
-    ce = controller.get_chunk("carbon_emission_data") or {}
+    cw = get_chunk(controller, "construction_work_data")
+    ce = get_chunk(controller, "carbon_emission_data")
 
     def safe(fn):
         try:
@@ -49,14 +47,14 @@ def _per_or_val_text(f: FieldDef, raw, base) -> NoEscape | None:
 
 
 def maintenance_data_to_latex(controller: ProjectController) -> str:
-    data = dict(controller.get_chunk(CHUNK))
+    data = dict(get_maintenance_data(controller))
     bases = _bases(controller)
     overrides = {}
     for f in MAINTENANCE_FIELDS:
         if isinstance(f, FieldDef) and f.field_type == "per_or_val":
             data[f.key] = _per_or_val_text(f, data.get(f.key), bases.get(f.percent_of))
             overrides[f.key] = ""  # unit is already in the text
-    currency = get_currency()
+    currency = get_currency(controller)
     overrides["bearing_rate"] = f"({currency}/bearing)"
     overrides["expansion_joint_rate"] = f"({currency}/m)"
     return fields_to_latex(MAINTENANCE_FIELDS, data, "Maintenance Data Summary",

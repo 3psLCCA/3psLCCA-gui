@@ -1,7 +1,7 @@
 from pylatex import LongTable, MultiColumn, NoEscape
 from pylatex.utils import bold, escape_latex
 from ..gui.components.outputs.lcc_data import _MASTER_ROWS, _get, stage_totals
-from ..gui.components.utils.common_requested_data import get_currency, deck_area
+from ..gui.components.utils.common_requested_data import get_chunk, get_currency, deck_area
 from .SETTINGS import DECIMAL_PLACES_FOR_LATEX
 from .common_code import longtable_head
 
@@ -72,14 +72,14 @@ def _stage_has_data(results: dict, result_key: str) -> bool:
 
 
 def results_to_latex(controller) -> str:
-    cache = (controller.get_chunk("comparison_cache") or {}) if controller else {}
+    cache = get_chunk(controller, "comparison_cache")
     if not cache.get("is_valid"):
         return ""
 
     results  = cache.get("results", {})
     currency_val = cache.get("currency")
     if not currency_val or currency_val == "Currency":
-        currency_val = get_currency()
+        currency_val = get_currency(controller)
     currency = escape_latex(currency_val)
 
     # Mirror lcc_plot: reconstruction only shown when its economic data is a real dict

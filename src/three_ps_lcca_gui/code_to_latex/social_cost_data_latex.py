@@ -34,9 +34,9 @@ def _sanitize_ricke(d: dict) -> dict:
 _EXPLORER_URL = "https://country-level-scc.github.io/explorer/"
 
 
-def _result_para(data: dict) -> str:
+def _result_para(data: dict, controller) -> str:
     result = data.get("result", {})
-    currency = escape_latex(get_currency())
+    currency = escape_latex(get_currency(controller))
     cost = result.get("cost_of_carbon_local")
     try:
         cost_str = _FMT.format(float(cost))
@@ -49,9 +49,9 @@ def _result_para(data: dict) -> str:
     )
 
 
-def _custom_para(data: dict) -> str:
+def _custom_para(data: dict, controller) -> str:
     custom = data.get("custom", {})
-    currency = escape_latex(get_currency())
+    currency = escape_latex(get_currency(controller))
     value = custom.get("scc_value")
     try:
         value_str = _FMT.format(float(value))
@@ -68,10 +68,10 @@ def _custom_para(data: dict) -> str:
     )
 
 
-def social_cost_data_to_latex(controller=None) -> str:
-    data = get_social_cost_data()
+def social_cost_data_to_latex(controller) -> str:
+    data = get_social_cost_data(controller)
     if data.get("source") == _RICKE_SOURCE:
-        currency = escape_latex(get_currency())
+        currency = escape_latex(get_currency(controller))
         table = fields_to_latex(
             RICKE_FIELDS,
             _sanitize_ricke(data.get("ricke", {})),
@@ -79,6 +79,6 @@ def social_cost_data_to_latex(controller=None) -> str:
             "tab:scc_ricke_params",
             unit_overrides={"usd_to_local_rate": f"({currency}/USD)"},
         )
-        return "\n\n".join(p for p in [table, _result_para(data)] if p)
+        return "\n\n".join(p for p in [table, _result_para(data, controller)] if p)
 
-    return _custom_para(data)
+    return _custom_para(data, controller)

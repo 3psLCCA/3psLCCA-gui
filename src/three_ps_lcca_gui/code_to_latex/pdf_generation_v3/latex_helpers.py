@@ -15,17 +15,6 @@ EMDASH = r"\textemdash"
 DEFAULT_LOGO = Path(__file__).resolve().parents[2] / "gui" / "assets" / "logo" / "logo-3psLCCA.png"
 
 
-def controller_chunk(controller, name: str) -> dict:
-    """Chunk *name* from *controller* ({} if there is none or it cannot be read)."""
-    for method_name in ("get_fresh_chunk", "get_chunk", "fetch_chunk"):
-        method = getattr(controller, method_name, None)
-        if callable(method):
-            try:
-                return method(name) or {}
-            except Exception:
-                pass
-    return {}
-
 def cmd(name: str, *arguments, options=None) -> str:
     """One LaTeX command via pylatex. Arguments and options are trusted
     LaTeX (not escaped); "" gives an empty {} argument."""

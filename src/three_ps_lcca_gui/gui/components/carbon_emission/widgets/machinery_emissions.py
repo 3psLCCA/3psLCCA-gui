@@ -63,7 +63,7 @@ from ...utils.table_widgets import (
     fit_to_contents,
 )
 from ...utils.validation_helpers import freeze_widgets, confirm_clear_all
-from ...utils.common_requested_data import get_bridge_data
+from ...utils.common_requested_data import get_bridge_data, get_chunk, get_currency
 
 CHUNK = "machinery_emissions_data"
 
@@ -282,10 +282,10 @@ _NAME_OK = re.compile(r"[\w \-/.()]+")  # plain space only: no tabs or line brea
 _ZERO_EF_OK = {"Electricity (Solar/Renewable)"}
 
 
-def _construction_days() -> int | None:
+def _construction_days(controller) -> int | None:
     """The construction period in days (bridge data months x the engine's
     calendar month), or None when the project does not have it yet."""
-    bridge = get_bridge_data()
+    bridge = get_bridge_data(controller)
     try:
         months = float(bridge["duration_construction_months"])
     except (KeyError, TypeError, ValueError):
@@ -374,10 +374,12 @@ class _ActionDelegate(BaseActionDelegate):
 class _EquipmentDialog(QDialog):
     """Add / Edit one machine."""
 
-    def __init__(self, row: dict, title: str, ok_text: str, other_names=(), parent=None):
+    def __init__(self, row: dict, title: str, ok_text: str, other_names, max_days, parent=None):
+        """max_days: the project's construction period in days (_construction_days)."""
         super().__init__(parent)
         self.setWindowTitle(title)
         self._other_names = list(other_names)
+        self._max_days = max_days
         layout = QFormLayout(self)
         layout.setSpacing(SP2)
         layout.setContentsMargins(SP4, SP4, SP4, SP4)
@@ -429,7 +431,7 @@ class _EquipmentDialog(QDialog):
         The field with the problem gets the focus."""
         fields = {"name": self._name, "source": self._source, "rate": self._rate,
                   "hrs": self._hrs, "days": self._days, "ef": self._ef}
-        problems = check_equipment(self.values(), self._other_names, _construction_days())
+        problems = check_equipment(self.values(), self._other_names, self._max_days)
         for level, field, message in problems:
             fields[field].setFocus()
             if level == "error":
@@ -475,9 +477,10 @@ class _EquipmentTable(TooltipTableMixin, ColumnMinWidthMixin, QTableWidget):
 class _DetailedTable(QWidget):
     """The Equipment card. The rows live in self._rows; the table shows them."""
 
-    def __init__(self, on_change, parent=None):
+    def __init__(self, on_change, controller, parent=None):
         super().__init__(parent)
         self._on_change = on_change
+        self._controller = controller
         self._rows: list[dict] = []
         self._frozen = False
 
@@ -571,7 +574,8 @@ class _DetailedTable(QWidget):
         if self._frozen:
             return
         dlg = _EquipmentDialog(_clean_row({}), "Add Equipment", "Add",
-                               [r["name"] for r in self._rows], self)
+                               [r["name"] for r in self._rows],
+                               _construction_days(self._controller), self)
         if dlg.exec() == QDialog.Accepted:
             self._rows.append(dlg.values())
             self._render()
@@ -580,7 +584,8 @@ class _DetailedTable(QWidget):
         if self._frozen or not (0 <= row < len(self._rows)):
             return
         dlg = _EquipmentDialog(self._rows[row], "Edit Equipment", "Save",
-                               [r["name"] for i, r in enumerate(self._rows) if i != row], self)
+                               [r["name"] for i, r in enumerate(self._rows) if i != row],
+                               _construction_days(self._controller), self)
         if dlg.exec() == QDialog.Accepted and dlg.values() != self._rows[row]:
             self._rows[row] = dlg.values()
             self._render()
@@ -645,12 +650,6 @@ class MachineryEmissions(ScrollableForm):
         if self.controller and hasattr(self.controller, "chunk_updated"):
             self.controller.chunk_updated.connect(self._on_chunk_updated)
 
-    def _get_currency(self) -> str:
-        if self.controller and self.controller.engine:
-            info = self.controller.engine.fetch_chunk("general_info") or {}
-            return str(info.get("currency", ""))
-        return ""
-
     def _build_ui(self):
         f = self.form
 
@@ -686,7 +685,7 @@ class MachineryEmissions(ScrollableForm):
         detailed_vbox.setSpacing(4)
 
         self._detailed_table = _DetailedTable(
-            on_change=self._on_totals_changed,
+            on_change=self._on_totals_changed, controller=self.controller,
         )
         detailed_vbox.addWidget(self._detailed_table)
         self._stack.addWidget(detailed_widget)
@@ -793,7 +792,7 @@ class MachineryEmissions(ScrollableForm):
     # ── Currency ──────────────────────────────────────────────────────────
 
     def _apply_currency(self):
-        currency = self._get_currency()
+        currency = get_currency(self.controller)
         note = f" (Currency: {currency})" if currency else ""
         self._lbl_grand_total.setToolTip(f"Total CO₂e emissions from machinery{note}")
 
@@ -901,17 +900,10 @@ class MachineryEmissions(ScrollableForm):
             return
         if not self.controller.engine.is_active() or not self.chunk_name:
             return
-        data = self.controller.get_chunk(self.chunk_name)
+        data = get_chunk(self.controller, self.chunk_name)
         if not data or data == self._loaded_data:
             return
         self._loaded_data = data
-        self.load_data(data)
-        self._apply_currency()
-
-    def on_refresh(self):
-        if not self.controller or not getattr(self.controller, "engine", None):
-            return
-        data = self.controller.get_chunk(CHUNK) or {}
         self.load_data(data)
         self._apply_currency()
 
@@ -935,7 +927,7 @@ class MachineryEmissions(ScrollableForm):
             # the dialog's checks again, against the project as it is now
             # (the construction period may have changed since a row was added)
             rows = data["detailed"]["rows"]
-            max_days = _construction_days()
+            max_days = _construction_days(self.controller)
             for i, r in enumerate(rows):
                 others = [o["name"] for j, o in enumerate(rows) if j != i]
                 errors = [msg for level, _, msg in check_equipment(r, others, max_days) if level == "error"]

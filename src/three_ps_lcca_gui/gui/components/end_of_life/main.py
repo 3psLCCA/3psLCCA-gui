@@ -45,6 +45,7 @@ from ..structure.widgets.material_dialog import (
     eol_problems,
     eol_shares,
 )
+from ..utils.common_requested_data import get_chunk, get_currency, get_unit_system
 from ..utils.definitions import UNIT_DISPLAY
 from ..utils.display_format import fmt, fmt_comma
 from ..utils.icons import make_icon
@@ -479,13 +480,6 @@ class EndOfLife(QWidget):
         scroll.setWidget(container)
         outer_layout.addWidget(scroll)
 
-    def _get_currency(self) -> str:
-        try:
-            data = self.controller.engine.fetch_chunk("general_info") or {}
-            return data.get("project_currency", "")
-        except Exception:
-            return ""
-
     # ── Data Loading ─────────────────────────────────────────────────────
 
     def on_refresh(self):
@@ -542,7 +536,7 @@ class EndOfLife(QWidget):
     def _toggle_inclusion(
         self, chunk_id: str, comp_name: str, data_index: int, include: bool
     ):
-        data = self.controller.engine.fetch_chunk(chunk_id) or {}
+        data = get_chunk(self.controller, chunk_id)
         if comp_name in data and data_index < len(data[comp_name]):
             target = data[comp_name][data_index]
             target["state"]["included_in_end_of_life"] = include
@@ -555,12 +549,14 @@ class EndOfLife(QWidget):
         self, chunk_id: str, comp_name: str, data_index: int, item: dict
     ):
         dialog = MaterialDialog(
-            comp_name, parent=self, data=item, end_of_life_only=True
+            comp_name, parent=self, data=item, end_of_life_only=True,
+            currency=get_currency(self.controller),
+            unit_system=get_unit_system(self.controller),
         )
         if dialog.exec():
             vals = dialog.get_values()
             v_vals = vals.get("values", {})
-            data = self.controller.engine.fetch_chunk(chunk_id) or {}
+            data = get_chunk(self.controller, chunk_id)
             if comp_name in data and data_index < len(data[comp_name]):
                 target = data[comp_name][data_index]
                 target["values"]["end_of_life"] = v_vals.get("end_of_life")
@@ -607,10 +603,10 @@ class EndOfLife(QWidget):
                 "currency": "",
             }
 
-        currency = self._get_currency()
+        currency = get_currency(self.controller)
 
         for chunk_id, category in CHUNKS:
-            data = self.controller.engine.fetch_chunk(chunk_id) or {}
+            data = get_chunk(self.controller, chunk_id)
             for comp_name, items in data.items():
                 for idx, item in enumerate(items):
                     state = item.get("state", {})
@@ -701,7 +697,7 @@ class EndOfLife(QWidget):
         """Everything this page shows, as one string, to tell whether it changed while hidden."""
         if not self.controller or not getattr(self.controller, "engine", None):
             return ""
-        return json.dumps([[self.controller.engine.fetch_chunk(c) for c, _ in CHUNKS], self._get_currency()], default=str)
+        return json.dumps([[get_chunk(self.controller, c) for c, _ in CHUNKS], get_currency(self.controller)], default=str)
 
     def _on_structure_changed(self, name):
         # Hidden: skip; showEvent rebuilds if the data differs from what the table was built from

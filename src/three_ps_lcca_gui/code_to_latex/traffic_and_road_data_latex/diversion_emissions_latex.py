@@ -8,11 +8,11 @@ from ..html_to_latex import format_remarks_latex
 from ..common_code import entered_value_block
 
 
-def _diversion_emissions(data: dict) -> str:
+def _diversion_emissions(data: dict, controller) -> str:
 
     """Generates the Traffic Diversion Emissions LaTeX section."""
     vehicle_data = data.get("vehicle_data", {})
-    em_data = get_diversion_emissions_data()
+    em_data = get_diversion_emissions_data(controller)
     mode = em_data.get("mode")
 
     diversion_latex = ""

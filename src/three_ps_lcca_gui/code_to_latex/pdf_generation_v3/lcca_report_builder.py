@@ -9,14 +9,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Callable
 
-try:
-    from three_ps_lcca_gui.gui.components.utils.common_requested_data import (
-        get_traffic_and_road_data as _get_traffic_and_road_data,
-        set_controller as _set_controller,
-    )
-except Exception:
-    _get_traffic_and_road_data = None
-    _set_controller = None
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import (
+    get_chunk,
+    get_currency,
+    get_traffic_and_road_data as _get_traffic_and_road_data,
+)
 
 try:
     from osdag_latex_env import OsdagLatexEnv as _OsdagLatexEnv
@@ -87,7 +84,6 @@ from .latex_helpers import (
     subsection,
     subsubsection,
     wide_block,
-    controller_chunk as _chunk,
     appendix_counter,
     appendix_heading,
 )
@@ -156,7 +152,7 @@ REPORT_SCHEMA = [
                                 r"\noindent Table~\ref{tab:traffic_and_road_data} presents the traffic and road parameters recorded for this project, "
                                 r"including road classification, speed limits, and associated data used in the life cycle cost assessment.",
                                 ctrl, "Traffic and Road Data", traffic_fields_to_latex,
-                            ) if _traffic_mode() != "GLOBAL" else (
+                            ) if _traffic_mode(ctrl) != "GLOBAL" else (
                                 subsubsection("Traffic and Road Data") + "\n"
                                 + _part(ctrl, "Traffic and Road Data", global_traffic_fields_to_latex)
                             )
@@ -167,7 +163,7 @@ REPORT_SCHEMA = [
                         "key": KEY_SHOW_AVG_TRAFFIC,
                         "india_only": True,
                         "render": lambda ctrl, config, paths, logo: (
-                            "" if _traffic_mode() == "GLOBAL"
+                            "" if _traffic_mode(ctrl) == "GLOBAL"
                             else _subsubsection_with_intro(
                                 subsubsection("Average Daily Traffic"),
                                 r"\noindent Table~\ref{tab:vehicle_data} presents the average daily traffic composition across different vehicle categories, "
@@ -181,7 +177,7 @@ REPORT_SCHEMA = [
                         "key": KEY_SHOW_VEHICLE_EMISSION,
                         "india_only": True,
                         "render": lambda ctrl, config, paths, logo: (
-                            "" if _traffic_mode() == "GLOBAL"
+                            "" if _traffic_mode(ctrl) == "GLOBAL"
                             else _subsubsection_with_intro(
                                 subsubsection("Traffic Diversion Emissions"),
                                 r"\noindent Table~\ref{tab:diversion_emissions} summarises the carbon emissions attributable to traffic diversion "
@@ -195,7 +191,7 @@ REPORT_SCHEMA = [
                         "key": KEY_SHOW_PEAK_HOUR,
                         "india_only": True,
                         "render": lambda ctrl, config, paths, logo: (
-                            "" if _traffic_mode() == "GLOBAL"
+                            "" if _traffic_mode(ctrl) == "GLOBAL"
                             else _subsubsection_with_intro(
                                 subsubsection("Peak Hour Distribution"),
                                 r"\noindent Table~\ref{tab:peak_hour_distribution} presents the peak hour traffic distribution used to assess "
@@ -290,7 +286,7 @@ REPORT_SCHEMA = [
                 "key": KEY_SHOW_APPENDIX_C,
                 "india_only": True,
                 "render": lambda ctrl, config, paths, logo: (
-                    "" if _traffic_mode() == "GLOBAL" else _appendix_c_wpi(ctrl)
+                    "" if _traffic_mode(ctrl) == "GLOBAL" else _appendix_c_wpi(ctrl)
                 )
             },
         ]
@@ -298,9 +294,9 @@ REPORT_SCHEMA = [
 ]
 
 
-def _traffic_mode() -> str:
+def _traffic_mode(controller) -> str:
     try:
-        return _get_traffic_and_road_data().get("mode", "")
+        return _get_traffic_and_road_data(controller).get("mode", "")
     except Exception:
         return ""
 
@@ -416,7 +412,7 @@ def _summary_replacements(controller) -> tuple[str, str, str, str]:
     )
 
 
-def _summary_from_v3_content(controller=None) -> str:
+def _summary_from_v3_content(controller) -> str:
     marker = "Appendix A: Assumptions"
     marker_pos = APPENDIX_A_LATEX.find(marker)
     if marker_pos == -1:
@@ -487,11 +483,11 @@ class _ResultCacheController:
     def get_chunk(self, name: str):
         if name == "comparison_cache":
             return self._cache
-        return _chunk(self._controller, name)
+        return get_chunk(self._controller, name)
 
 
 def _valid_result_cache(controller) -> dict:
-    cache = _chunk(controller, "comparison_cache")
+    cache = get_chunk(controller, "comparison_cache")
     if isinstance(cache, dict) and cache.get("is_valid") and cache.get("results"):
         return cache
     return {}
@@ -641,7 +637,7 @@ def _render_schema_item(item, controller, config, plot_paths, logo_path):
     return ""
 
 
-def lcca_report_body(controller=None, plot_paths: dict | None = None, config: dict | None = None, logo_path: str = "") -> str:
+def lcca_report_body(controller, plot_paths: dict | None = None, config: dict | None = None, logo_path: str = "") -> str:
     config = config or {}
     
     parts = []
@@ -651,7 +647,7 @@ def lcca_report_body(controller=None, plot_paths: dict | None = None, config: di
     return "\n\n".join(part for part in parts if part and part.strip())
 
 
-def build_structured_code_to_latex_report_document(controller=None,plot_paths: dict | None = None,config: dict | None = None,logo_path: str = "",) -> str:
+def build_structured_code_to_latex_report_document(controller,plot_paths: dict | None = None,config: dict | None = None,logo_path: str = "",) -> str:
     return build_report_v3_document(
         lcca_report_body(controller, plot_paths, config=config, logo_path=logo_path),
         logo_path=logo_path,
@@ -779,12 +775,6 @@ def compile_report_pdf(
     *build_tex(work_dir)* returns the full LaTeX document; files it needs (plots)
     go in *work_dir*. Two pdflatex passes, up to 2 attempts.
     """
-    if _set_controller is not None:
-        try:
-            _set_controller(controller)
-        except Exception:
-            pass
-
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     final_tex_path = output_dir / f"{filename}.tex"
@@ -837,7 +827,7 @@ def compile_report_pdf(
 
 
 def compile_lcca_report_pdf(
-    controller=None,
+    controller,
     output_dir: str | Path | None = None,
     filename: str = "structured_code_to_latex_report",
     keep_artifacts: bool = False,
@@ -854,8 +844,7 @@ def compile_lcca_report_pdf(
             if cache.get("results"):
                 currency = (
                     cache.get("currency")
-                    or _chunk(controller, "general_info").get("project_currency")
-                    or "INR"
+                    or get_currency(controller)
                 )
                 plot_paths = generate_plots(cache["results"], str(work_dir), str(currency))
         except Exception as exc:

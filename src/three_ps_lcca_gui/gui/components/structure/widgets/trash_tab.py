@@ -11,6 +11,7 @@ from .items_by_tab import ItemsByTabView, TAB_NAMES
 from .material_dialog import name_key
 from .defaults import prune_deleted_components
 from three_ps_lcca_gui.gui._CONFIG import LOG_DATA_UPDATES
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_chunk
 
 # data update log: prints only with LOG_DATA_UPDATES on (_CONFIG.py)
 _dev_log = print if LOG_DATA_UPDATES else (lambda *a, **k: None)
@@ -56,7 +57,7 @@ class TrashTabWidget(ItemsByTabView):
         registry = self._registry()
         registry_changed = False
         for chunk_id in self.chunks:
-            data = self.controller.get_fresh_chunk(chunk_id) or {}
+            data = get_chunk(self.controller, chunk_id)
             changed = False
             for comp_name in list(data.keys()):
                 before = len(data[comp_name])
@@ -81,7 +82,7 @@ class TrashTabWidget(ItemsByTabView):
             main_view.update_trash_count()
 
     def _registry(self) -> dict:
-        return self.controller.engine.fetch_chunk("str_component_registry") or {}
+        return get_chunk(self.controller, "str_component_registry")
 
     def _save_registry(self, registry: dict):
         self.controller.engine.stage_update(chunk_name="str_component_registry", data=registry)
@@ -91,7 +92,7 @@ class TrashTabWidget(ItemsByTabView):
 
     def permanent_delete(self, chunk_id, comp_name, data_index):
         """Permanently remove a trashed item of comp_name in chunk_id."""
-        data = self.controller.get_fresh_chunk(chunk_id) or {}
+        data = get_chunk(self.controller, chunk_id)
         items = data.get(comp_name, [])
         if data_index >= len(items) or not items[data_index].get("state", {}).get("in_trash", False):
             return
@@ -119,7 +120,7 @@ class TrashTabWidget(ItemsByTabView):
         Restores (should_trash=False) or re-trashes (should_trash=True) the
         item of comp_name in chunk_id.
         """
-        data = self.controller.get_fresh_chunk(chunk_id) or {}
+        data = get_chunk(self.controller, chunk_id)
         items = data.get(comp_name, [])
         if data_index >= len(items):
             return

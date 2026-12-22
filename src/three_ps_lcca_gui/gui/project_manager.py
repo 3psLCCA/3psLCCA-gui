@@ -6,39 +6,9 @@ from three_ps_lcca_gui.gui.project_window import ProjectWindow
 from three_ps_lcca_gui.gui.project_controller import ProjectController
 from three_ps_lcca_gui.gui.components.snackbar import Snackbar
 from three_ps_lcca_gui.core.safechunk_engine import FaultCode
-from three_ps_lcca_gui.gui.components.utils.common_requested_data import set_controller
 from three_ps_lcca_gui.gui.components.new_project_dialog import NewProjectDialog
 
 import three_ps_lcca_gui.core.start_manager as sm
-
-# All chunk names used by page widgets and their sub-widgets.
-# Reading them once populates the controller cache so every subsequent
-# get_chunk() call during preloading (and after window opens) is instant.
-_CHUNKS_TO_WARM = [
-    "general_info",
-    "bridge_data",
-    "financial_data",
-    "maintenance_data",
-    "demolition_data",
-    "traffic_and_road_data",
-    "str_foundation",
-    "str_sub_structure",
-    "str_super_structure",
-    "str_misc",
-    "str_component_registry",
-    "transport_data",
-    "machinery_emissions_data",
-    "social_cost_data",
-    "diversion_emissions",
-]
-
-
-def _warm_cache(target):
-    """Read all known chunks into the controller cache (disk I/O happens here,
-    during the loading phase, before any widget is built)."""
-    for chunk in _CHUNKS_TO_WARM:
-        target.controller.get_chunk(chunk)
-
 
 class ProjectManager:
     def __init__(self):
@@ -50,7 +20,6 @@ class ProjectManager:
 
     def _create_window(self):
         new_controller = ProjectController()
-        set_controller(new_controller)
         win = ProjectWindow(manager=self, controller=new_controller)
         self.windows.append(win)
         return win
@@ -124,11 +93,6 @@ class ProjectManager:
                         target.project_id = target.controller.active_project_id
                         sm.record_open(target.project_id)
 
-                        # Pre-warm controller chunk cache so all widget
-                        # refresh_from_engine calls during preload are
-                        # cache hits - no disk I/O after this point.
-                        _warm_cache(target)
-
                         def _on_complete():
                             dialog.finish_loading()
                             target.show_project_view()
@@ -165,9 +129,6 @@ class ProjectManager:
                 if success:
                     target.project_id = target.controller.active_project_id
                     sm.record_open(target.project_id)
-
-                    # Pre-warm controller chunk cache before any widget is built
-                    _warm_cache(target)
 
                     # The status bar belongs to the window (it shows "Project:
                     # <name>", save state, ...). Borrow it while loading and

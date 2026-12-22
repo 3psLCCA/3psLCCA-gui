@@ -1,10 +1,11 @@
 import pandas as pd
-from ..gui.components.traffic_data.main import _VEHICLES, _HAS_PWR, CHUNK
+from ..gui.components.traffic_data.main import _VEHICLES, _HAS_PWR
+from ..gui.components.utils.common_requested_data import get_traffic_and_road_data
 from ..gui.project_controller import ProjectController
 
 
 def vehicle_traffic_data_to_latex(controller: ProjectController) -> str:
-    vehicle_data = controller.get_chunk(CHUNK).get("vehicle_data", {})
+    vehicle_data = get_traffic_and_road_data(controller).get("vehicle_data", {})
 
     rows = []
     for key, label in _VEHICLES:

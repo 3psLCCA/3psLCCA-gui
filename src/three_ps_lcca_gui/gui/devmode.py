@@ -2,6 +2,7 @@ import os
 from PySide6.QtWidgets import QMenu, QMessageBox
 from PySide6.QtGui import QAction
 from three_ps_lcca_gui.gui._CONFIG import DEV_MODE
+from three_ps_lcca_gui.gui.components.utils import common_requested_data as crd
 
 def setup_dev_menu(parent_window, menubar):
     """
@@ -204,10 +205,6 @@ def setup_dev_menu(parent_window, menubar):
             try:
                 from pathlib import Path
                 import importlib
-                import three_ps_lcca_gui.gui.components.utils.common_requested_data as crd
-                # Force engine save + clear cache (the same way "Save All Chunks" does)
-                crd.get_all_data()
-                
                 mod = importlib.import_module(module_path)
                 fn = getattr(mod, fn_name)
                 tests_dir = Path(__file__).parent.parent / "code_to_latex" / "tests"
@@ -226,10 +223,6 @@ def setup_dev_menu(parent_window, menubar):
             try:
                 from pathlib import Path
                 import importlib
-                import three_ps_lcca_gui.gui.components.utils.common_requested_data as crd
-
-                crd.get_all_data()
-
                 mod = importlib.import_module(module_path)
                 fn = getattr(mod, fn_name)
 
@@ -268,56 +261,9 @@ def setup_dev_menu(parent_window, menubar):
         try:
             import json
             from pathlib import Path
-            import three_ps_lcca_gui.gui.components.utils.common_requested_data as crd
+            raw = crd.get_all_data(parent_window.controller)
 
-            raw = crd.get_all_data()
-
-            helpers = {
-                # general_info
-                "get_general_info":                  crd.get_general_info(),
-                "get_currency":                      crd.get_currency(),
-                "get_project_country":               crd.get_project_country(),
-                "get_project_name":                  crd.get_project_name(),
-                # bridge_data
-                "get_bridge_data":                   crd.get_bridge_data(),
-                "get_design_life":                   crd.get_design_life(),
-                "get_analysis_period":               crd.get_analysis_period(),
-                "get_construction_duration_months":  crd.get_construction_duration_months(),
-                # financial_data
-                "get_financial_data":                crd.get_financial_data(),
-                "get_discount_rate":                 crd.get_discount_rate(),
-                # maintenance_data
-                "get_maintenance_data":              crd.get_maintenance_data(),
-                # demolition_data
-                "get_demolition_data":               crd.get_demolition_data(),
-                # traffic_and_road_data
-                "get_traffic_and_road_data":         crd.get_traffic_and_road_data(),
-                # str_foundation
-                "get_str_foundation":                crd.get_str_foundation(),
-                # str_sub_structure
-                "get_str_sub_structure":             crd.get_str_sub_structure(),
-                # str_super_structure
-                "get_str_super_structure":           crd.get_str_super_structure(),
-                # str_misc
-                "get_str_misc":                      crd.get_str_misc(),
-                # transport_data
-                "get_transport_data":                crd.get_transport_data(),
-                # machinery_emissions_data
-                "get_machinery_emissions_data":      crd.get_machinery_emissions_data(),
-                # social_cost_data
-                "get_social_cost_data":              crd.get_social_cost_data(),
-                "get_social_cost_mode":              crd.get_social_cost_mode(),
-                "get_social_cost":                   crd.get_social_cost(),
-                "get_social_cost_ricke":             crd.get_social_cost_ricke(),
-                "get_social_cost_usd_to_local_rate": crd.get_social_cost_usd_to_local_rate(),
-                "get_social_cost_cpi_ratio":         crd.get_social_cost_cpi_ratio(),
-                "get_social_cost_custom_scc_value":  crd.get_social_cost_custom_scc_value(),
-                # diversion_emissions
-                "get_diversion_emissions_data":      crd.get_diversion_emissions_data(),
-                "get_diversion_emissions_cost":      list(crd.get_diversion_emissions_cost()),
-            }
-
-            out = {"chunks": raw, "helpers": helpers}
+            out = {"chunks": raw}
 
             tests_dir = Path(__file__).parent.parent / "code_to_latex" / "tests" / "chunks"
             tests_dir.mkdir(parents=True, exist_ok=True)

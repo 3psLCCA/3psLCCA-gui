@@ -53,15 +53,15 @@ def _summary_table(totals: list, grand: float, currency: str, captioned: bool = 
     return table.dumps()
 
 
-def boq_parts(controller=None) -> dict | None:
+def boq_parts(controller) -> dict | None:
     """
     Bill of Quantities pieces: one longtable per category (component blocks with
     Sr. No., item, unit, quantity, rate, amount, component subtotals and a category
     total), a legend, and a summary table with the grand total. Reads only the saved
     structure data, so no calculated results are needed. None if there are no items.
     """
-    currency = get_currency()
-    all_chunks = get_all_structure_chunks()
+    currency = get_currency(controller)
+    all_chunks = get_all_structure_chunks(controller)
     databases = report_databases_of(all_chunks)
     headers = ["Sr. No.", "Description of Item", "Unit", "Quantity",
                f"Rate ({currency})", f"Amount ({currency})"]
@@ -119,7 +119,7 @@ def boq_parts(controller=None) -> dict | None:
     }
 
 
-def boq_to_latex(controller=None) -> str:
+def boq_to_latex(controller) -> str:
     """The detailed BOQ tables, legend and summary table as one block ("" if empty)."""
     parts = boq_parts(controller)
     if not parts:
@@ -130,7 +130,7 @@ def boq_to_latex(controller=None) -> str:
     ])
 
 
-def boq_document(controller=None) -> str:
+def boq_document(controller) -> str:
     """Complete LaTeX document. A subset of the LCCA report: the same cover, front
     matter, bridge data section, header and footer, plus the detailed BOQ."""
     parts = boq_parts(controller)

@@ -1,38 +1,45 @@
 # `common_requested_data` — Function Reference
 
+> Every helper takes the window's controller first: `get_currency(self.controller)`.
 > Schemas shown for chunks where docstrings are available.
 
 ---
 
 ## Generic
 
-### `get_chunk(chunk_name) -> dict`
-Return a chunk dict via the controller cache. Uses `controller.get_chunk()` — not `engine.fetch_chunk()` — so staged-but-not-yet-flushed saves are included.
+### `get_chunk(controller, chunk_name) -> dict`
+The chunk as last saved: the engine returns staged data first, so a save not yet written to disk is included. A fresh dict on every call; `{}` for a chunk never saved. Raises RuntimeError when no project is open.
 
-### `get_all_data() -> dict`
+### `get_all_data(controller) -> dict`
 Return all known chunks as a flat dict keyed by chunk name.
 
 ---
 
 ## general_info
 
-### `get_general_info() -> dict`
+### `get_general_info(controller) -> dict`
 Return the general info chunk.
 
-### `get_currency() -> str`
-Return the project currency string, or `'Currency'` if unavailable.
+### `get_currency(controller) -> str`
+Return the project currency (`general_info["project_currency"]`).
 
-### `get_project_country() -> str`
+### `get_project_country(controller) -> str`
 Return the project country string.
 
-### `get_project_name() -> str`
+### `get_project_iso3(controller) -> str`
+ISO3 code of the project country.
+
+### `get_unit_system(controller) -> str`
+`"metric"` or `"imperial"` (`general_info["unit_system"]`).
+
+### `get_project_name(controller) -> str`
 Return the project name string.
 
 ---
 
 ## bridge_data
 
-### `get_bridge_data() -> dict`
+### `get_bridge_data(controller) -> dict`
 
 ```
 {
@@ -50,28 +57,20 @@ Return the project name string.
     "analysis_period":              int,    # e.g. 100
     "year_of_construction":         int,    # e.g. 2026
     "duration_construction_months": float,  # e.g. 5.2
-    "working_days_per_month":       int,    # e.g. 22
-    "days_per_month":               int,    # e.g. 30
 }
 ```
 
 ### `deck_area(bridge: dict | None) -> float`
 Span × overall width (`carriageway_width`) in m² from a bridge data dict; 0 when either is not entered. Used for the cost per m² of bridge (Results card, Comparison cards, PDF results table).
 
-### `get_design_life() -> int | None`
-Returns `bridge_data["design_life"]`.
-
-### `get_analysis_period() -> int | None`
+### `get_analysis_period(controller) -> int | None`
 Returns `analysis_period["analysis_period"]`.
-
-### `get_construction_duration_months() -> float | None`
-Returns `bridge_data["duration_construction_months"]`.
 
 ---
 
 ## financial_data
 
-### `get_financial_data() -> dict`
+### `get_financial_data(controller) -> dict`
 
 ```
 {
@@ -86,14 +85,11 @@ Returns `bridge_data["duration_construction_months"]`.
 }
 ```
 
-### `get_discount_rate() -> float | None`
-Returns `financial_data["discount_rate"]`.
-
 ---
 
 ## maintenance_data
 
-### `get_maintenance_data() -> dict`
+### `get_maintenance_data(controller) -> dict`
 
 ```
 {
@@ -121,42 +117,16 @@ Returns `financial_data["discount_rate"]`.
 
 ---
 
-## demolition_data
-
-### `get_demolition_data() -> dict`
-
-```
-{
-    "demolition_cost_pct":        float,  # e.g. 10.0
-    "demolition_carbon_cost_pct": float,  # e.g. 10.0
-    "demolition_duration":        int,    # months, e.g. 1
-}
-```
-
----
-
 ## traffic_and_road_data
 
-### `get_traffic_and_road_data() -> dict`
+### `get_traffic_and_road_data(controller) -> dict`
 Schema not yet documented.
 
 ---
 
 ## Structural (foundation / sub-structure / super-structure / misc)
 
-All four return the same shape — component names as keys, each value a list of work items.
-
-### `get_str_foundation() -> dict`
-Component names e.g. `"Excavation"`, `"Pile"`, `"Pile Cap"`.
-
-### `get_str_sub_structure() -> dict`
-Component names e.g. `"Abutment"`, `"Pier"`.
-
-### `get_str_super_structure() -> dict`
-Component names e.g. `"Girder"`, `"Deck Slab"`.
-
-### `get_str_misc() -> dict`
-Component names e.g. `"Railing"`, `"Wearing Coat"`.
+Read with `get_chunk(controller, "str_foundation")` (also `str_sub_structure`, `str_super_structure`, `str_misc`). All four have the same shape — component names as keys, each value a list of work items.
 
 **Shared work item schema:**
 
@@ -208,14 +178,14 @@ Component names e.g. `"Railing"`, `"Wearing Coat"`.
 
 ## transport_data
 
-### `get_transport_data() -> dict`
+### `get_transport_data(controller) -> dict`
 Schema not yet documented.
 
 ---
 
 ## machinery_emissions_data
 
-### `get_machinery_emissions_data() -> dict`
+### `get_machinery_emissions_data(controller) -> dict`
 
 **Mode: `"detailed"`**
 ```
@@ -263,7 +233,7 @@ Schema not yet documented.
 
 ## social_cost_data
 
-### `get_social_cost_data() -> dict`
+### `get_social_cost_data(controller) -> dict`
 
 ```
 {
@@ -294,29 +264,11 @@ Schema not yet documented.
 }
 ```
 
-### `get_social_cost_mode() -> str`
-Returns `social_cost_data["mode"]`.
-
-### `get_social_cost() -> float | None`
-Returns `social_cost_data["cost"]`.
-
-### `get_social_cost_ricke() -> dict`
-Returns `social_cost_data["ricke"]`.
-
-### `get_social_cost_usd_to_local_rate() -> float | None`
-Returns `social_cost_data["ricke"]["usd_to_local_rate"]`.
-
-### `get_social_cost_cpi_ratio() -> float | None`
-Returns `social_cost_data["ricke"]["cpi_ratio"]`.
-
-### `get_social_cost_custom_scc_value() -> float | None`
-Returns `social_cost_data["custom"]["scc_value"]`.
-
 ---
 
 ## diversion_emissions
 
-### `get_diversion_emissions_data() -> dict`
+### `get_diversion_emissions_data(controller) -> dict`
 
 **Mode: `"Calculate by Vehicle"`**
 ```
@@ -345,10 +297,3 @@ Returns `social_cost_data["custom"]["scc_value"]`.
     "remarks":                str,    # HTML-formatted rich text
 }
 ```
-
-### `get_diversion_emissions_cost() -> tuple[str, float | None]`
-Returns `(mode, cost)` resolved from the active mode:
-- `"Calculate by Vehicle"` → `total_calculated_emissions`
-- `"Enter Directly"` → `total_direct_emissions`
-- Unrecognised mode → `("", None)`
-

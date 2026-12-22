@@ -1,25 +1,17 @@
 """
 Shared helpers for fetching commonly needed values from project chunks.
 
-Usage:
-    # Once, when the controller is created (e.g. in ProjectManager):
-    from ...components.utils.common_requested_data import set_controller
-    set_controller(controller)
+Every helper takes the controller of the project it reads: a page passes its
+own self.controller, so each window reads only its own project.
 
-    # Anywhere in the UI — no argument needed:
     from ...components.utils.common_requested_data import get_currency, get_bridge_data
-    currency   = get_currency()
-    bridge     = get_bridge_data()
+    currency = get_currency(self.controller)
+    bridge   = get_bridge_data(self.controller)
 """
 
 from __future__ import annotations
 
-_controller = None
-
-
-def set_controller(controller) -> None:
-    global _controller
-    _controller = controller
+from .countries_data import COUNTRY_TO_CODE
 
 
 # ── Known chunks ─────────────────────────────────────────────────────────────
@@ -27,7 +19,6 @@ def set_controller(controller) -> None:
 _ALL_CHUNKS = [
     "general_info",
     "bridge_data",
-    "analysis_period",
     "financial_data",
     "maintenance_data",
     "demolition_data",
@@ -45,64 +36,48 @@ _ALL_CHUNKS = [
 
 # ── Generic ───────────────────────────────────────────────────────────────────
 
-def get_chunk(chunk_name: str) -> dict:
-    """Return a chunk dict via the controller cache (always reflects latest save).
-
-    Uses controller.get_chunk() — not engine.fetch_chunk() — so staged-but-not-yet-
-    flushed saves are included. Always call this after save_chunk_data to get fresh data.
-    """
-    try:
-        if _controller:
-            return _controller.get_fresh_chunk(chunk_name) or {}
-    except Exception:
-        pass
-    return {}
+def get_chunk(controller, chunk_name: str) -> dict:
+    """Return a chunk as last saved, including saves not yet written to disk."""
+    return controller.get_chunk(chunk_name)
 
 
-def get_all_data() -> dict:
+def get_all_data(controller) -> dict:
     """Return all known chunks as a flat dict keyed by chunk name."""
-    return {name: get_chunk(name) for name in _ALL_CHUNKS}
-
-
-# def get_all_fresh_data() -> dict:
-#     """Return all known chunks as a flat dict, bypassing controller cache."""
-#     try:
-#         if _controller:
-#             return {name: _controller.get_fresh_chunk(name) for name in _ALL_CHUNKS}
-#     except Exception:
-#         pass
-#     return {}
+    return {name: get_chunk(controller, name) for name in _ALL_CHUNKS}
 
 
 # ── general_info ──────────────────────────────────────────────────────────────
 
-def get_general_info() -> dict:
-    return get_chunk("general_info")
+def get_general_info(controller) -> dict:
+    return get_chunk(controller, "general_info")
 
 
-def get_currency() -> str:
-    """Return the project currency string, or 'Currency' if unavailable."""
-    return get_general_info().get("project_currency", "") or "Currency"
+def get_currency(controller) -> str:
+    return get_general_info(controller)["project_currency"]
 
 
-def get_project_country() -> str:
-    return get_general_info().get("project_country", "")
+def get_project_country(controller) -> str:
+    return get_general_info(controller)["project_country"]
 
 
-def get_project_iso3() -> str:
+def get_project_iso3(controller) -> str:
     """Return the ISO3 code for the project country, or '' if not found."""
-    from .countries_data import COUNTRY_TO_CODE
-    country = get_project_country()
+    country = get_project_country(controller)
     return COUNTRY_TO_CODE.get(country.upper(), "")
 
 
-def get_project_name() -> str:
-    return get_general_info().get("project_name", "")
+def get_unit_system(controller) -> str:
+    """"metric" or "imperial", chosen when the project was created."""
+    return get_general_info(controller)["unit_system"]
+
+
+def get_project_name(controller) -> str:
+    return get_general_info(controller)["project_name"]
 
 
 # ── bridge_data ───────────────────────────────────────────────────────────────
 
-def get_bridge_data() -> dict:
+def get_bridge_data(controller) -> dict:
     """Return the bridge data chunk.
 
     Expected schema::
@@ -124,7 +99,7 @@ def get_bridge_data() -> dict:
             "duration_construction_months": float,  # e.g. 5.2
         }
     """
-    return get_chunk("bridge_data")
+    return get_chunk(controller, "bridge_data")
 
 
 def deck_area(bridge: dict | None) -> float:
@@ -134,24 +109,15 @@ def deck_area(bridge: dict | None) -> float:
     return float(bridge.get("span") or 0) * float(bridge.get("carriageway_width") or 0)
 
 
-def get_design_life() -> int | None:
-    val = get_bridge_data().get("design_life")
+def get_analysis_period(controller) -> int | None:
+    # Saved on the Bridge Data page
+    val = get_bridge_data(controller).get("analysis_period")
     return int(val) if val is not None else None
-
-
-def get_analysis_period() -> int | None:
-    val = get_chunk("analysis_period").get("analysis_period")
-    return int(val) if val is not None else None
-
-
-def get_construction_duration_months() -> float | None:
-    val = get_bridge_data().get("duration_construction_months")
-    return float(val) if val is not None else None
 
 
 # ── financial_data ────────────────────────────────────────────────────────────
 
-def get_financial_data() -> dict:
+def get_financial_data(controller) -> dict:
     """Return the financial data chunk.
 
     Expected schema::
@@ -167,17 +133,12 @@ def get_financial_data() -> dict:
             "investment_ratio_source": str,
         }
     """
-    return get_chunk("financial_data")
-
-
-def get_discount_rate() -> float | None:
-    val = get_financial_data().get("discount_rate")
-    return float(val) if val is not None else None
+    return get_chunk(controller, "financial_data")
 
 
 # ── maintenance_data ──────────────────────────────────────────────────────────
 
-def get_maintenance_data() -> dict:
+def get_maintenance_data(controller) -> dict:
     """Return the maintenance data chunk.
 
     Expected schema::
@@ -204,28 +165,12 @@ def get_maintenance_data() -> dict:
             "expansion_joint_replacement_duration": int,    # days, e.g. 2
         }
     """
-    return get_chunk("maintenance_data")
-
-
-# ── demolition_data ───────────────────────────────────────────────────────────
-
-def get_demolition_data() -> dict:
-    """Return the demolition data chunk.
-
-    Expected schema::
-
-        {
-            "demolition_cost_pct":        float,  # e.g. 10.0
-            "demolition_carbon_cost_pct": float,  # e.g. 10.0
-            "demolition_duration":        int,    # in months, e.g. 1
-        }
-    """
-    return get_chunk("demolition_data")
+    return get_chunk(controller, "maintenance_data")
 
 
 # ── traffic_and_road_data ─────────────────────────────────────────────────────
 
-def get_traffic_and_road_data() -> dict:
+def get_traffic_and_road_data(controller) -> dict:
     """Return the traffic and road data chunk.
 
     Expected schema::
@@ -258,42 +203,18 @@ def get_traffic_and_road_data() -> dict:
             }
         }
     """
-    return get_chunk("traffic_and_road_data")
-
-
-# ── str_foundation ────────────────────────────────────────────────────────────
-
-def get_str_foundation() -> dict:
-    return get_chunk("str_foundation")
-
-
-# ── str_sub_structure ─────────────────────────────────────────────────────────
-
-def get_str_sub_structure() -> dict:
-    return get_chunk("str_sub_structure")
-
-
-# ── str_super_structure ───────────────────────────────────────────────────────
-
-def get_str_super_structure() -> dict:
-    return get_chunk("str_super_structure")
-
-
-# ── str_misc ──────────────────────────────────────────────────────────────────
-
-def get_str_misc() -> dict:
-    return get_chunk("str_misc")
+    return get_chunk(controller, "traffic_and_road_data")
 
 
 # ── transport_data ────────────────────────────────────────────────────────────
 
-def get_transport_data() -> dict:
-    return get_chunk("transport_data")
+def get_transport_data(controller) -> dict:
+    return get_chunk(controller, "transport_data")
 
 
 # ── machinery_emissions_data ──────────────────────────────────────────────────
 
-def get_machinery_emissions_data() -> dict:
+def get_machinery_emissions_data(controller) -> dict:
     """Return the machinery emissions data chunk.
 
     The schema varies by ``mode``.
@@ -338,12 +259,12 @@ def get_machinery_emissions_data() -> dict:
             "total_kgCO2e": float,
         }
     """
-    return get_chunk("machinery_emissions_data")
+    return get_chunk(controller, "machinery_emissions_data")
 
 
 # ── social_cost_data ──────────────────────────────────────────────────────────
 
-def get_social_cost_data() -> dict:
+def get_social_cost_data(controller) -> dict:
     """Return the social cost data chunk.
 
     Expected schema::
@@ -368,59 +289,12 @@ def get_social_cost_data() -> dict:
             },
         }
     """
-    return get_chunk("social_cost_data")
-
-
-def get_social_cost_mode() -> str:
-    return get_social_cost_data().get("mode", "")
-
-
-def get_social_cost() -> float | None:
-    val = get_social_cost_data().get("cost")
-    return float(val) if val is not None else None
-
-
-def get_social_cost_ricke() -> dict:
-    return get_social_cost_data().get("ricke", {})
-
-
-def get_social_cost_usd_to_local_rate() -> float | None:
-    val = get_social_cost_ricke().get("usd_to_local_rate")
-    return float(val) if val is not None else None
-
-
-def get_social_cost_cpi_ratio() -> float | None:
-    val = get_social_cost_ricke().get("cpi_ratio")
-    return float(val) if val is not None else None
-
-
-def get_social_cost_custom_scc_value() -> float | None:
-    val = get_social_cost_data().get("custom", {}).get("scc_value")
-    return float(val) if val is not None else None
+    return get_chunk(controller, "social_cost_data")
 
 
 # ── diversion_emissions ───────────────────────────────────────────────────────
 
-def get_diversion_emissions_cost() -> tuple[str, float | None]:
-    """Return ``(mode, cost)`` for the active diversion emissions mode.
-
-    - ``"Calculate by Vehicle"`` → ``total_calculated_emissions``
-    - ``"Enter Directly"``       → ``total_direct_emissions``
-
-    Returns ``("", None)`` if the mode is unrecognised or the value is missing.
-    """
-    data = get_diversion_emissions_data()
-    mode = data.get("mode", "")
-    if mode == "Calculate by Vehicle":
-        val = data.get("total_calculated_emissions")
-    elif mode == "Enter Directly":
-        val = data.get("total_direct_emissions")
-    else:
-        return "", None
-    return mode, (float(val) if val is not None else None)
-
-
-def get_diversion_emissions_data() -> dict:
+def get_diversion_emissions_data(controller) -> dict:
     """Return the diversion emissions data chunk.
 
     The schema varies by ``mode``.
@@ -451,4 +325,4 @@ def get_diversion_emissions_data() -> dict:
             "remarks":               str,    # HTML-formatted rich text
         }
     """
-    return get_chunk("diversion_emissions")
+    return get_chunk(controller, "diversion_emissions")

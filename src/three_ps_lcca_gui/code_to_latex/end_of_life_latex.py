@@ -28,11 +28,11 @@ def _fmt(val) -> str:
         return _EMDASH
 
 
-def _get_included_table(included: dict) -> str:
+def _get_included_table(included: dict, controller) -> str:
     if not included:
         return ""
 
-    currency = escape_latex(get_currency())
+    currency = escape_latex(get_currency(controller))
     headers = [
         "Material",
         NoEscape(r"Recyclability \%"),
@@ -85,14 +85,14 @@ def _get_excluded_table(excluded: dict) -> str:
     )
 
 
-def end_of_life_to_latex(controller=None) -> str:
-    all_chunks = get_all_structure_chunks()
+def end_of_life_to_latex(controller) -> str:
+    all_chunks = get_all_structure_chunks(controller)
     included, excluded = collect_for_end_of_life(all_chunks)
 
-    parts = [_get_included_table(included), _get_excluded_table(excluded)]
+    parts = [_get_included_table(included, controller), _get_excluded_table(excluded)]
     out = "\n\n".join(t for t in parts if t)
 
-    data = get_chunk("end_of_life_data")
+    data = get_chunk(controller, "end_of_life_data")
     remarks = format_remarks_latex(data)
     if remarks:
         out += "\n\n" + remarks

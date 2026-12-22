@@ -30,7 +30,9 @@ from three_ps_lcca_core.core.road_user_cost.vehicle_operation_cost.utils.vocOutp
     SpeedError,
 )
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
-from ..utils.common_requested_data import get_currency
+from ..utils.common_requested_data import (
+    get_chunk, get_currency, get_project_country, get_traffic_and_road_data,
+)
 
 from ..base_widget import ScrollableForm
 from ..utils.form_builder.form_definitions import FieldDef, Section, ValidationStatus
@@ -633,11 +635,10 @@ class TrafficData(ScrollableForm):
         """
         if self._frozen or not self.controller or not self.controller.engine:
             return
-        engine = self.controller.engine
-        saved = engine.fetch_chunk(CHUNK) or {}
+        saved = get_traffic_and_road_data(self.controller)
         if saved.get("mode"):
             return
-        country = (engine.fetch_chunk(GEN_CHUNK) or {}).get("project_country") or ""
+        country = get_project_country(self.controller)
         if country.strip().upper() != "INDIA":
             return
         self.mode.blockSignals(True)
@@ -648,7 +649,7 @@ class TrafficData(ScrollableForm):
 
     def _sync_currency_suffix(self):
         if hasattr(self, "road_user_cost_per_day"):
-            currency = get_currency()
+            currency = get_currency(self.controller)
             self.road_user_cost_per_day.setSuffix(f" ({currency} / day)")
 
     # ── Severity auto-adjust ──────────────────────────────────────────────────
@@ -920,9 +921,7 @@ class TrafficData(ScrollableForm):
     def _sync_mode_from_country(self):
         if not self.controller or not self.controller.engine:
             return
-        bridge = self.controller.engine.fetch_chunk(GEN_CHUNK) or {}
-        # print(bridge)
-        country = bridge.get("project_country", "GLOBAL")
+        country = get_project_country(self.controller)
         is_india = country.strip().upper() == "INDIA"
 
         self.mode.setEnabled(is_india)
@@ -988,7 +987,7 @@ class TrafficData(ScrollableForm):
         # Vehicle table - merge to preserve extra keys
         existing_veh = {}
         if self.controller and self.controller.engine:
-            existing_veh = (self.controller.engine.fetch_chunk(CHUNK) or {}).get(
+            existing_veh = get_chunk(self.controller, CHUNK).get(
                 "vehicle_data", {}
             )
         veh_table_dict = self._vehicle_table.collect_to_dict()
@@ -1392,7 +1391,7 @@ class TrafficData(ScrollableForm):
             return
         if not self.controller.engine.is_active() or not self.chunk_name:
             return
-        data = self.controller.engine.fetch_chunk(self.chunk_name)
+        data = get_chunk(self.controller, self.chunk_name)
         if data:
             self.load_data(data)
 

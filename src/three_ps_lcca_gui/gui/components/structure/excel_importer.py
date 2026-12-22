@@ -75,7 +75,6 @@ from .widgets.material_dialog import (
     EOL_ROUTES, _EXCEL_EOL_KEYS, MaterialDialog, build_excel_snapshot, check_material, _field_text, _num,
     name_key,
 )
-import sys
 from ..utils.unit_resolver import (
     get_unit_info as _gui,
     get_known_units as _gku,
@@ -85,11 +84,11 @@ from ..utils.unit_resolver import (
     get_unit_info, has_co2_label, split_carbon_unit, suggest_cf, answer_for_cf,
     carbon_cf, eol_fields,
 )
+from ..utils.common_requested_data import get_chunk, get_currency, get_unit_system
 from ..utils.table_widgets import TableCard, fit_to_contents
 from three_ps_lcca_gui.gui.assets.themes.column_style import apply_column_style
 from PySide6.QtWidgets import QPlainTextEdit
 import traceback
-import json
 import re
 import textwrap
 import datetime as _dt
@@ -715,7 +714,7 @@ def _validate_for_engine(
     # Skipped when force_overwrite=True (user explicitly checked a duplicate row)
     if name and manager is not None and not force_overwrite:
         try:
-            existing_data = manager.controller.engine.fetch_chunk(chunk_key) or {}
+            existing_data = get_chunk(manager.controller, chunk_key)
             taken = {
                 name_key(item.get("values", {}).get("material_name"))
                 for item in existing_data.get(comp_name, [])
@@ -930,6 +929,9 @@ class ImportComponentTable(QTableWidget):
         self._rows = rows
         # set by ImportPreviewWindow: record -> name already in the project?
         self.name_exists = None
+        # set by ImportPreviewWindow: the project currency and unit system, for the material dialog
+        self.currency = None
+        self.unit_system = None
 
         # Col 0 = checkbox; cols 1..N = IMPORT_COLUMNS
         self.setColumnCount(len(IMPORT_COLUMNS) + _DATA_START)
@@ -1046,6 +1048,8 @@ class ImportComponentTable(QTableWidget):
         # of every QLineEdit inside a QTableView (in-cell editors)
         dialog = MaterialDialog(
             self.component_name, self.window(), data=data, show_sor_info=False,
+            currency=self.currency,
+            unit_system=self.unit_system,
         )
         if not dialog.exec():
             return
@@ -1551,7 +1555,8 @@ class ImportPreviewWindow(QDialog):
         self,
         parsed: dict[str, list[dict]],
         existing_components: dict[str, set[str]] | None = None,
-        manager=None,
+        *,
+        manager,
         metadata: list[dict] | None = None,
         parent=None,
     ):
@@ -1629,6 +1634,8 @@ class ImportPreviewWindow(QDialog):
             widget.selection_changed.connect(self._on_selection_changed)
             for block in widget._component_blocks.values():
                 block._tbl.name_exists = self._name_exists  # re-checked on edit
+                block._tbl.currency = get_currency(manager.controller)
+                block._tbl.unit_system = get_unit_system(manager.controller)
             self._sheet_tables[sheet_name] = widget
 
             tab_label = self._tab_label(sheet_name, rows)
@@ -1663,17 +1670,13 @@ class ImportPreviewWindow(QDialog):
     def _name_exists(self, rec: dict) -> bool:
         """True when the project already has this name in the row's component
         (case-insensitive, trashed items ignored)."""
-        engine = getattr(getattr(self._manager, "controller", None), "engine", None)
         chunk_key = rec.get("_chunk_key", FALLBACK_CHUNK)
         comp = rec.get("component", "").strip()
         name = name_key(rec.get("name"))
-        if engine is None or not name or not comp:
+        if not name or not comp:
             return False
         if chunk_key not in self._chunk_cache:
-            try:
-                self._chunk_cache[chunk_key] = engine.fetch_chunk(chunk_key) or {}
-            except Exception:
-                self._chunk_cache[chunk_key] = {}
+            self._chunk_cache[chunk_key] = get_chunk(self._manager.controller, chunk_key)
         return any(
             name_key(item.get("values", {}).get("material_name")) == name
             for item in self._chunk_cache[chunk_key].get(comp, [])
@@ -1878,47 +1881,21 @@ class ImportPreviewWindow(QDialog):
 
 
 # ---------------------------------------------------------------------------
-# Output - replace print() with your controller / engine write call
+# Output - writes the imported rows into the project
 # ---------------------------------------------------------------------------
 
 
 def _emit_result(
     data: dict[str, dict[str, list[dict]]],
-    manager=None,
+    manager,
 ) -> tuple[int, int, list[str]]:
     """
     Write imported rows into the engine via StructureManagerWidget.add_material().
     Returns (imported_count, skipped_count, failure_messages).
-
-    If *manager* is None (standalone / test mode), falls back to printing.
     """
-    if manager is None:
-        print("\n===== IMPORT RESULT =====")
-        for chunk_key, components in data.items():
-            print(f"\n[chunk: {chunk_key}]")
-            for comp_name, rows in components.items():
-                print(f"  [component: {comp_name}]  ({len(rows)} rows)")
-                for row in rows:
-                    try:
-                        print("   ", json.dumps(row, ensure_ascii=False))
-                    except (UnicodeEncodeError, UnicodeDecodeError):
-                        print("   ", json.dumps(row, ensure_ascii=True))
-        print("=========================\n")
-        return (
-            len([r for c in data.values() for rows in c.values() for r in rows]),
-            0,
-            [],
-        )
-
     imported = 0
     skipped = 0
     failures: list[str] = []
-
-    # Validate controller and engine are alive before touching anything
-    if not manager or not getattr(manager, "controller", None):
-        return 0, 0, ["Import aborted: manager has no controller."]
-    if not getattr(manager.controller, "engine", None):
-        return 0, 0, ["Import aborted: controller has no engine."]
 
     # Track names added during this import batch to catch within-sheet duplicates
     # Key: (chunk_key, comp_name) → set of lowercased material_names written so far
@@ -1929,7 +1906,7 @@ def _emit_result(
 
             # Ensure component bucket exists before writing any rows
             try:
-                current = manager.controller.engine.fetch_chunk(chunk_key) or {}
+                current = get_chunk(manager.controller, chunk_key)
                 if comp_name not in current:
                     current[comp_name] = []
                     manager.controller.engine.stage_update(
@@ -1984,7 +1961,7 @@ def _emit_result(
                         _ref_id = values_dict.get("values", {}).get("src_id")
 
                         _engine = manager.controller.engine
-                        _chunk_data = _engine.fetch_chunk(chunk_key) or {}
+                        _chunk_data = get_chunk(manager.controller, chunk_key)
                         _items = _chunk_data.get(comp_name, [])
                         _name_lower = name_key(mat_name)
                         _found = False
@@ -2022,7 +1999,7 @@ def _emit_result(
                                 self._del_comp_btn_map = {}
 
                             def _get_registry(self):
-                                return self.controller.engine.fetch_chunk("str_component_registry") or {}
+                                return get_chunk(self.controller, "str_component_registry")
 
                             def _save_registry(self, registry):
                                 self.controller.engine.stage_update(
@@ -2066,18 +2043,3 @@ def _emit_result(
 # ---------------------------------------------------------------------------
 # Standalone test runner
 # ---------------------------------------------------------------------------
-
-if __name__ == "__main__":
-
-    app = QApplication.instance() or QApplication(sys.argv)
-    path, _ = QFileDialog.getOpenFileName(
-        None, "Select Excel File", "", "Excel Files (*.xlsx *.xls)"
-    )
-    if path:
-        result = parse_excel(path)
-        materials = verify_schema(result["materials"])
-        preview = ImportPreviewWindow(materials, metadata=result["metadata"])
-        preview.showMaximized()
-        preview.exec()
-
-

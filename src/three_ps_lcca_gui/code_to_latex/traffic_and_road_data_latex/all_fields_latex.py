@@ -20,8 +20,8 @@ def _traffic_fields(data: dict) -> str:
     )
 
 
-def _global_traffic_fields(data: dict) -> str:
-    currency = escape_latex(get_currency())
+def _global_traffic_fields(data: dict, controller) -> str:
+    currency = escape_latex(get_currency(controller))
     global_entry = data.get("global_entry", {})
     cost = global_entry.get("road_user_cost_per_day")
     source = (global_entry.get("source") or "").strip()

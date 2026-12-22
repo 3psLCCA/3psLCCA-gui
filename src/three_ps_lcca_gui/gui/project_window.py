@@ -57,7 +57,6 @@ from three_ps_lcca_gui.gui.components.maintenance.main import Maintenance
 from three_ps_lcca_gui.gui.components.end_of_life.main import EndOfLife
 from three_ps_lcca_gui.gui.components.demolition.main import Demolition
 from three_ps_lcca_gui.gui.components.utils.validation_helpers import set_lock_tooltip_target
-from three_ps_lcca_gui.gui.components.utils.definitions import set_active_unit_system
 from three_ps_lcca_gui.gui.components.utils.doc_handler import open_glossary
 from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
 from PySide6.QtWidgets import QDialog, QFormLayout, QVBoxLayout, QLabel, QPushButton
@@ -1204,14 +1203,6 @@ class ProjectWindow(QMainWindow):
         display = self.controller.active_display_name or self.project_id
         self.setWindowTitle(f"3psLCCA - {display}")
         self._on_saved()
-
-        # Apply project's unit system to the unit dropdowns
-        try:
-            info = self.controller.engine.fetch_chunk("general_info") or {}
-            unit_system = info.get("unit_system", "metric")
-            set_active_unit_system(unit_system)
-        except Exception:
-            pass
 
     def _on_saved(self):
         self.save_lbl.setText("All changes saved")

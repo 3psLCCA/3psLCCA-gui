@@ -41,6 +41,7 @@ from three_ps_lcca_gui.gui.theme import (
 )
 from three_ps_lcca_gui.gui.styles import font as _f
 from three_ps_lcca_gui.gui._CONFIG import ALLOW_TEX
+from three_ps_lcca_gui.gui.components.utils import common_requested_data as crd
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Config keys & Schema
@@ -181,8 +182,9 @@ class SectionTreeWidget(QTreeWidget):
         option.state &= ~(QStyle.State_Selected | QStyle.State_MouseOver | QStyle.State_HasFocus)
         super().drawRow(painter, option, index)
 
-    def build_from_sections(self):
-        """Populate tree widget directly from the data-driven REPORT_SCHEMA."""
+    def build_from_sections(self, controller):
+        """Populate tree widget directly from the data-driven REPORT_SCHEMA;
+        India-only sections are greyed out for *controller*'s GLOBAL project."""
         self.clear()
 
         from PySide6.QtGui import QFont as _QFont, QColor as _QColor
@@ -195,8 +197,7 @@ class SectionTreeWidget(QTreeWidget):
         col_disabled = _QColor(get_token("text_secondary"))
 
         try:
-            from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_traffic_and_road_data
-            _is_global = get_traffic_and_road_data().get("mode") == "GLOBAL"
+            _is_global = crd.get_traffic_and_road_data(controller).get("mode") == "GLOBAL"
         except Exception:
             _is_global = False
 
@@ -459,7 +460,7 @@ class ReportSectionDialog(QDialog):
 
         # Tree widget
         self.tree_sections = SectionTreeWidget()
-        self.tree_sections.build_from_sections()
+        self.tree_sections.build_from_sections(self._controller)
         self.tree_sections.selectionChanged.connect(self.on_selection_changed)
         tree_layout.addWidget(self.tree_sections)
 
@@ -561,9 +562,6 @@ class ReportSectionDialog(QDialog):
 
     def _generate_pdf(self, output_dir, filename):
         """Launch background PDF generation."""
-        import three_ps_lcca_gui.gui.components.utils.common_requested_data as crd
-        crd.get_all_data()
-
         config = self.tree_sections.get_config()
         export = self._export_dict
 

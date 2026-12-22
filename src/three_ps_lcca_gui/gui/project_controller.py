@@ -30,7 +30,6 @@ class ProjectController(QObject):
         self.engine = None
         self.active_project_id = None
         self.active_display_name = None
-        self._chunk_cache: dict = {}
         self.open_fault = None  # the OPEN_LOCK_FAULTS fault of the last refused open
 
     # --------------------------------------------------------------------------
@@ -97,7 +96,6 @@ class ProjectController(QObject):
                 self.engine = None
                 self.active_project_id = None
                 self.active_display_name = None
-                self._chunk_cache.clear()
                 self.dirty_changed.emit(False)
 
     # --------------------------------------------------------------------------
@@ -107,39 +105,23 @@ class ProjectController(QObject):
     def save_chunk_data(self, chunk_name: str, data: dict):
         """Passes data to the engine's staging area (debounced write)."""
         if self.engine and self.engine.is_active():
-            self._chunk_cache[chunk_name] = data
             self.engine.stage_update(data, chunk_name)
             self.chunk_updated.emit(chunk_name)
 
     def get_chunk(self, chunk_name: str) -> dict:
-        """Returns chunk data - from cache if available, otherwise reads engine."""
+        """The chunk as last saved: the engine returns staged data first, so a
+        save not yet written to disk is included. A fresh dict on every call.
+        Raises RuntimeError when no project is open (a coding mistake)."""
         if not self.engine or not self.engine.is_active():
-            return {}
-        if chunk_name not in self._chunk_cache:
-            self._chunk_cache[chunk_name] = self.engine.fetch_chunk(chunk_name)
-        return self._chunk_cache[chunk_name]
+            raise RuntimeError(f"get_chunk('{chunk_name}'): no project is open.")
+        return self.engine.fetch_chunk(chunk_name)
 
     def delete_chunk(self, chunk_name: str) -> dict:
-        """Deletes the chunk from the engine and from the cache, so get_chunk
-        no longer returns it. Returns the engine's {"status", "error"}.
+        """Deletes the chunk from the engine, so get_chunk no longer returns it. Returns the engine's {"status", "error"}.
         Raises RuntimeError when no project is open (a coding mistake)."""
         if not self.engine or not self.engine.is_active():
             raise RuntimeError(f"delete_chunk('{chunk_name}'): no project is open.")
-        self._chunk_cache.pop(chunk_name, None)
         return self.engine.delete_chunk(chunk_name)
-
-    def get_fresh_chunk(self, chunk_name: str) -> dict:
-        """Force-flushes staged data to disk then reads the chunk from file.
-
-        Ensures any engine.stage_update() calls made outside save_chunk_data()
-        are committed before reading, so the returned data is always current.
-        Also invalidates the controller cache entry for chunk_name.
-        """
-        if not self.engine or not self.engine.is_active():
-            return {}
-        self.engine.force_sync()
-        self._chunk_cache.pop(chunk_name, None)
-        return self.engine.fetch_chunk(chunk_name)
 
     def is_dirty(self) -> bool:
         return self.engine.is_dirty() if self.engine else False
@@ -178,7 +160,6 @@ class ProjectController(QObject):
                 return False
             success = self.engine.restore_checkpoint(zip_name)
             if success:
-                self._chunk_cache.clear()
                 self.sync_completed.emit()
                 self.project_loaded.emit()
             return success
@@ -199,7 +180,6 @@ class ProjectController(QObject):
             return {"ok": False, "error": "no project is open"}
         report = self.engine.recover_manifest()
         if report.get("restored"):
-            self._chunk_cache.clear()
             self.project_loaded.emit()
         return report
 

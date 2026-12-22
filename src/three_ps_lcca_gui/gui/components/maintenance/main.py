@@ -352,7 +352,7 @@ class Maintenance(ScrollableForm):
         self._sync_currency_suffix()
 
     def _sync_currency_suffix(self):
-        currency = get_currency()
+        currency = get_currency(self.controller)
         self.bearing_rate.setSuffix(f" ({currency}/bearing)")
         self.expansion_joint_rate.setSuffix(f" ({currency}/m)")
 

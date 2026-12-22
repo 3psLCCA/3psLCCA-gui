@@ -7,6 +7,7 @@ from ...utils.form_builder.form_builder import build_form
 from ...utils.validation_helpers import freeze_form, clear_field_styles
 from .scc_tabs.ricke import RickeWidget
 from .scc_tabs.custom import CustomWidget
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_chunk
 
 _SELECTOR_LABELS = ["K. Ricke et al. (Country-Level)", "Custom / Manual Override"]
 
@@ -30,8 +31,10 @@ class SCCWidget(BaseDataWidget):
 
         # ── stacked content ────────────────────────────────────────────────────
         self._stack = QStackedWidget()
-        self._sub_a = RickeWidget(controller=None)
-        self._sub_b = CustomWidget(controller=None)
+        # project_controller only to read the project (currency, country): with
+        # controller set they would load and save a chunk of their own
+        self._sub_a = RickeWidget(project_controller=controller)
+        self._sub_b = CustomWidget(project_controller=controller)
         self._stack.addWidget(self._sub_a)  # index 0
         self._stack.addWidget(self._sub_b)  # index 1
 
@@ -75,7 +78,7 @@ class SCCWidget(BaseDataWidget):
 
     def get_data_dict(self) -> dict:
         if self.controller and self.controller.engine and self.controller.engine.is_active():
-            chunk = dict(self.controller.get_chunk(self.chunk_name) or {})
+            chunk = get_chunk(self.controller, self.chunk_name)
         else:
             chunk = {}
 
@@ -118,7 +121,7 @@ class SCCWidget(BaseDataWidget):
             return
         if not self.controller.engine.is_active() or not self.chunk_name:
             return
-        data = self.controller.engine.fetch_chunk(self.chunk_name)
+        data = get_chunk(self.controller, self.chunk_name)
         if data:
             self.load_data(data)
         self._sub_a.refresh_from_engine()

@@ -92,6 +92,7 @@ from ...utils.unit_resolver import get_unit_info, cf_for_unit, cf_answers
 from ...structure.widgets.material_dialog import _cf_text
 from ...utils.display_format import fmt, fmt_comma, DECIMAL_PLACES
 from ...utils.doc_link import doc_inline, doc_label
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_chunk
 
 
 class _TransportTable(TooltipTableMixin, QTableWidget):
@@ -577,7 +578,7 @@ class TransportDialog(QDialog):
                        for m in self.existing_data.get("materials", [])}
 
         for chunk_id, category in STRUCTURE_CHUNKS:
-            chunk_data = self.controller.engine.fetch_chunk(chunk_id) or {}
+            chunk_data = get_chunk(self.controller, chunk_id)
             for _comp, items in chunk_data.items():
                 for item in items:
                     if item.get("state", {}).get("in_trash", False): continue

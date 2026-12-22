@@ -254,8 +254,10 @@ RICKE_FIELDS: list[FieldDef | Section] = [
 
 
 class RickeWidget(ScrollableForm):
-    def __init__(self, controller=None):
-        super().__init__(controller=controller, chunk_name=None)
+    def __init__(self, project_controller):
+        """project_controller: the project's, to read its currency (and country)."""
+        super().__init__(controller=None, chunk_name=None)
+        self._project_controller = project_controller
         build_form(self, RICKE_FIELDS)
         self._update_currency_suffix()
 
@@ -309,9 +311,7 @@ class RickeWidget(ScrollableForm):
         self._connect_combo_logging()
 
     def _update_currency_suffix(self):
-        currency = get_currency()
-        if currency == "Currency":
-            print("[RickeWidget] project currency not found - usd_to_local_rate suffix not updated")
+        currency = get_currency(self._project_controller)
         widget = self._field_map.get("usd_to_local_rate")
         if isinstance(widget, QDoubleSpinBox):
             widget.setSuffix(f" {currency}/USD")
@@ -341,7 +341,7 @@ class RickeWidget(ScrollableForm):
         combo = self._field_map.get("iso3")
         if combo is None:
             return
-        iso3_code = get_project_iso3()
+        iso3_code = get_project_iso3(self._project_controller)
         idx = combo.findText(iso3_code) if iso3_code else -1
         if idx >= 0:
             combo.setCurrentIndex(idx)
@@ -462,7 +462,7 @@ class RickeWidget(ScrollableForm):
             final        = after_cpi * usd_to_local
             adj_lo, adj_hi = lo * cpi_ratio * usd_to_local, hi * cpi_ratio * usd_to_local
             cpi_applied  = abs(cpi_ratio - 1.0) > 1e-6
-            currency     = get_currency()
+            currency     = get_currency(self._project_controller)
 
             if cpi_applied:
                 scc_text = f"{final:,.{DECIMAL_PLACES}f} {currency} / tCO₂   (CPI-adjusted from {displayed:,.{DECIMAL_PLACES}f} in 2018 USD)"
@@ -590,7 +590,7 @@ class RickeWidget(ScrollableForm):
 
     def get_result_data(self, selected_mode: str) -> dict:
         cost = self.get_cost()
-        currency = get_currency()
+        currency = get_currency(self._project_controller)
         return {
             "selected_mode": selected_mode,
             "cost_of_carbon_local": cost if cost is not None else 0.0,

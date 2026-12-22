@@ -36,6 +36,7 @@ from three_ps_lcca_gui.gui.theme import SP1, SP2, SP3, SP4, FS_MD, FS_SECTION, F
 from ...utils.display_format import fmt, fmt_comma
 from ...utils.icons import make_icon, make_icon_btn
 from ...utils.validation_helpers import freeze_widgets
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_chunk
 
 
 class _TransportEmissionsTable(TooltipTableMixin, QTableWidget):
@@ -90,14 +91,14 @@ def _stat_grid(pairs: list) -> tuple:
 # ---------------------------------------------------------------------------
 
 
-def _build_material_index(engine) -> dict:
+def _build_material_index(controller) -> dict:
     """
     Returns dict: {uuid: (item, category, chunk_id, comp_name)}
     Scans all structure chunks once per refresh.
     """
     index = {}
     for chunk_id, category in STRUCTURE_CHUNKS:
-        data = engine.fetch_chunk(chunk_id) or {}
+        data = get_chunk(controller, chunk_id)
         for comp_name, items in data.items():
             for item in items:
                 mat_id = item.get("id")
@@ -459,10 +460,10 @@ class TransportEmissions(QWidget):
             if w:
                 w.setParent(None)
 
-        data = self.controller.engine.fetch_chunk("transport_data") or {}
+        data = get_chunk(self.controller, "transport_data")
         vehicles = data.get("vehicles", [])
 
-        mat_index = _build_material_index(self.controller.engine)
+        mat_index = _build_material_index(self.controller)
 
         # Auto-clean stale material references (trashed or permanently deleted)
         dirty = False
@@ -530,7 +531,7 @@ class TransportEmissions(QWidget):
     # ── Actions ──────────────────────────────────────────────────────────
 
     def _get_assigned_uuids(self, exclude_entry_id: str = None) -> set:
-        data = self.controller.engine.fetch_chunk("transport_data") or {}
+        data = get_chunk(self.controller, "transport_data")
         vehicles = data.get("vehicles", [])
         assigned = set()
         for entry in vehicles:
@@ -553,7 +554,7 @@ class TransportEmissions(QWidget):
         if not changes:
             return
         for chunk_id, _ in STRUCTURE_CHUNKS:
-            chunk_data = self.controller.engine.fetch_chunk(chunk_id) or {}
+            chunk_data = get_chunk(self.controller, chunk_id)
             changed = False
             for comp_items in chunk_data.values():
                 for item in comp_items:
@@ -576,14 +577,14 @@ class TransportEmissions(QWidget):
         if dialog.exec():
             entry = dialog.get_vehicle_entry()
             self._write_back_kg(dialog.kg_changes())
-            data = self.controller.engine.fetch_chunk("transport_data") or {}
+            data = get_chunk(self.controller, "transport_data")
             data.setdefault("vehicles", []).append(entry)
             self.controller.engine.stage_update(chunk_name="transport_data", data=data)
             self._mark_dirty()
             QTimer.singleShot(0, self.on_refresh)
 
     def _open_edit_dialog(self, entry_id: str):
-        data = self.controller.engine.fetch_chunk("transport_data") or {}
+        data = get_chunk(self.controller, "transport_data")
         vehicles = data.get("vehicles", [])
         entry = next((v for v in vehicles if v.get("id") == entry_id), None)
         if not entry:
@@ -610,7 +611,7 @@ class TransportEmissions(QWidget):
         if confirm != QMessageBox.Yes:
             return
 
-        data = self.controller.engine.fetch_chunk("transport_data") or {}
+        data = get_chunk(self.controller, "transport_data")
         vehicles = data.get("vehicles", [])
         for v in vehicles:
             if v.get("id") == entry_id:
@@ -653,9 +654,9 @@ class TransportEmissions(QWidget):
                 "all_warnings": [],
             }
 
-        data = self.controller.engine.fetch_chunk("transport_data") or {}
+        data = get_chunk(self.controller, "transport_data")
         vehicles = data.get("vehicles", [])
-        mat_index = _build_material_index(self.controller.engine)
+        mat_index = _build_material_index(self.controller)
 
         for entry in vehicles:
             if entry.get("state", {}).get("in_trash", False):

@@ -30,7 +30,7 @@ from ...utils.validation_helpers import freeze_widgets
 from ...utils.display_format import fmt, fmt_comma
 from three_ps_lcca_gui.gui.styles import font
 from ...utils.icons import make_icon
-from ...utils.common_requested_data import get_chunk
+from ...utils.common_requested_data import get_chunk, get_currency, get_unit_system
 from three_ps_lcca_gui.gui._CONFIG import LOG_DATA_UPDATES
 
 # data update log: prints only with LOG_DATA_UPDATES on (_CONFIG.py)
@@ -174,7 +174,7 @@ class StructureManagerWidget(QWidget):
         self._reposition_fab()
 
     def _get_registry(self) -> dict:
-        return self.controller.engine.fetch_chunk("str_component_registry") or {}
+        return get_chunk(self.controller, "str_component_registry")
 
     def _save_registry(self, registry: dict):
         self.controller.engine.stage_update(
@@ -188,7 +188,7 @@ class StructureManagerWidget(QWidget):
 
             registry = self._get_registry()
             self._page_registry = registry[self.chunk_name]
-            data = self.controller.engine.fetch_chunk(self.chunk_name) or {}
+            data = get_chunk(self.controller, self.chunk_name)
 
             # Auto-heal: if a component has active materials but is still marked
             # is_deleted (e.g. restored from trash outside the normal path), clear it.
@@ -205,8 +205,7 @@ class StructureManagerWidget(QWidget):
             if healed:
                 self._save_registry(registry)
 
-            info = self.controller.engine.fetch_chunk("general_info") or {}
-            self._currency = str(info.get("project_currency", ""))
+            self._currency = get_currency(self.controller)
             self.data = data
             self.refresh_ui()
         except Exception as e:
@@ -383,7 +382,7 @@ class StructureManagerWidget(QWidget):
             },
         }
 
-        current_data = self.controller.engine.fetch_chunk(self.chunk_name) or {}
+        current_data = get_chunk(self.controller, self.chunk_name)
         if comp_name not in current_data:
             current_data[comp_name] = []
 
@@ -423,14 +422,14 @@ class StructureManagerWidget(QWidget):
     def _get_project_sor_db(self) -> str:
         try:
             return (
-                self.controller.get_chunk("general_info").get("sor_database", "") or ""
+                get_chunk(self.controller, "general_info").get("sor_database", "") or ""
             )
         except Exception:
             return ""
 
     def _existing_names(self, comp_name) -> set:
         """Return lowercased active material names for comp_name."""
-        data = self.controller.engine.fetch_chunk(self.chunk_name) or {}
+        data = get_chunk(self.controller, self.chunk_name)
         return {
             name_key(item.get("values", {}).get("material_name"))
             for item in data.get(comp_name, [])
@@ -443,6 +442,8 @@ class StructureManagerWidget(QWidget):
             self,
             sor_db_key=self._get_project_sor_db(),
             search_cat=self._section_search_cats.get(comp_name),
+            currency=get_currency(self.controller),
+            unit_system=get_unit_system(self.controller),
         )
 
         def _on_material_added(values):
@@ -469,7 +470,7 @@ class StructureManagerWidget(QWidget):
         try:
             # Always fetch fresh so the dialog reflects changes made by other pages
             # (e.g. end-of-life toggling included_in_end_of_life) since last load.
-            current_data = get_chunk(self.chunk_name)
+            current_data = get_chunk(self.controller, self.chunk_name)
             self.data = current_data
             items = current_data.get(comp_name, [])
 
@@ -481,6 +482,8 @@ class StructureManagerWidget(QWidget):
                     self,
                     data=item_to_edit,
                     sor_db_key=self._get_project_sor_db(),
+                    currency=get_currency(self.controller),
+                    unit_system=get_unit_system(self.controller),
                 )
                 if dialog.exec():
                     new_data = dialog.get_values()
@@ -566,7 +569,7 @@ class StructureManagerWidget(QWidget):
             traceback.print_exc()
 
     def toggle_trash_status(self, comp_name, data_index, should_trash):
-        data = self.controller.engine.fetch_chunk(self.chunk_name) or {}
+        data = get_chunk(self.controller, self.chunk_name)
         if comp_name not in data or len(data[comp_name]) <= data_index:
             return
 
@@ -585,7 +588,7 @@ class StructureManagerWidget(QWidget):
             if state.get("included_in_end_of_life") is True:
                 impacts.append("• End-of-life — this material is included in end-of-life calculations")
 
-            transport = self.controller.engine.fetch_chunk("transport_data") or {}
+            transport = get_chunk(self.controller, "transport_data")
             affected_deliveries = [
                 v.get("vehicle", {}).get("name", "Unnamed")
                 for v in transport.get("vehicles", [])
@@ -702,7 +705,7 @@ class StructureManagerWidget(QWidget):
             self._page_registry = page_reg
             self._save_registry(registry)
             # Update chunk: keep its items still in the trash
-            current_data = self.controller.engine.fetch_chunk(self.chunk_name) or {}
+            current_data = get_chunk(self.controller, self.chunk_name)
             current_data.setdefault(clean_name, [])
             self.controller.engine.stage_update(chunk_name=self.chunk_name, data=current_data)
             _dev_log(f"[Construction Works] {self.chunk_name}: added component {clean_name!r} (no chunk_updated)")  # DEBUG data update log
@@ -736,7 +739,7 @@ class StructureManagerWidget(QWidget):
             return
         # Update chunk: rename key, preserve items. A deleted component of the
         # new name may still have items in the trash: keep them, after ours.
-        current_data = self.controller.engine.fetch_chunk(self.chunk_name) or {}
+        current_data = get_chunk(self.controller, self.chunk_name)
         moved = current_data.pop(old_name, [])
         current_data[new_name] = moved + current_data.get(new_name, [])
         self.controller.engine.stage_update(chunk_name=self.chunk_name, data=current_data)
@@ -755,7 +758,7 @@ class StructureManagerWidget(QWidget):
         self.on_refresh()
 
     def delete_component(self, name):
-        current_data = self.controller.engine.fetch_chunk(self.chunk_name) or {}
+        current_data = get_chunk(self.controller, self.chunk_name)
         items = current_data.get(name, [])
         active_count = sum(
             1 for i in items if not i.get("state", {}).get("in_trash", False)

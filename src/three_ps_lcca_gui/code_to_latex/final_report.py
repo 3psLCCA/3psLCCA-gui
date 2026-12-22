@@ -133,11 +133,11 @@ def _build_section(key: str, fns: list, controller, subsections: list | None = N
 
 # ── Public entry point ────────────────────────────────────────────────────────
 
-def final_report_to_latex(controller=None) -> str:
-    project_name   = get_project_name()     or "Unnamed Project"
-    currency       = get_currency()         or "Currency"
-    analysis_period = get_analysis_period()
-    bridge         = get_bridge_data()
+def final_report_to_latex(controller) -> str:
+    project_name   = get_project_name(controller)
+    currency       = get_currency(controller)
+    analysis_period = get_analysis_period(controller)
+    bridge         = get_bridge_data(controller)
     design_life    = bridge.get("design_life", "—")
 
     intro_lines = [
@@ -156,7 +156,7 @@ def final_report_to_latex(controller=None) -> str:
 
     parts = [
         r"\par\medskip\noindent " + "".join(intro_lines) + r"\par\medskip",
-        format_remarks_latex(get_general_info(), label="Project Remarks"),
+        format_remarks_latex(get_general_info(controller), label="Project Remarks"),
         _clearpage(),
     ]
 
@@ -179,7 +179,7 @@ def final_report_to_latex(controller=None) -> str:
     parts.append(_clearpage())
 
     # ── Section 3: Traffic and Road Data ─────────────────────────────────────
-    _traffic_mode = get_traffic_and_road_data().get("mode", "")
+    _traffic_mode = get_traffic_and_road_data(controller).get("mode", "")
     if _traffic_mode == "GLOBAL":
         parts += _build_section("traffic", [
             global_traffic_fields_to_latex,

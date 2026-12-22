@@ -34,9 +34,9 @@ _SOURCE_MARK = {
 
 # ── Shared utilities (used by emissions + end-of-life latex modules) ───────────
 
-def get_all_structure_chunks() -> dict:
+def get_all_structure_chunks(controller) -> dict:
     """Fetch all four structure chunks once; returns {chunk_id: data_dict}."""
-    return {chunk_id: get_chunk(chunk_id) for chunk_id, _ in STRUCTURE_CHUNKS}
+    return {chunk_id: get_chunk(controller, chunk_id) for chunk_id, _ in STRUCTURE_CHUNKS}
 
 
 def longtable_sections(col_spec: str, n_cols: int, caption: str, label: str,
@@ -312,9 +312,9 @@ def _structure_table(chunk: dict, caption: str, label: str, currency: str,
 
 # ── Entry point ───────────────────────────────────────────────────────────────
 
-def structure_work_data_to_latex(controller=None) -> str:
-    currency   = get_currency()
-    all_chunks = get_all_structure_chunks()
+def structure_work_data_to_latex(controller) -> str:
+    currency   = get_currency(controller)
+    all_chunks = get_all_structure_chunks(controller)
     databases  = report_databases_of(all_chunks)
 
     tables = []

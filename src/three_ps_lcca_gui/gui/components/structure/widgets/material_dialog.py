@@ -31,7 +31,7 @@ from PySide6.QtGui import (
 )
 
 from ...utils.definitions import (
-    _CONSTRUCTION_UNITS,
+    construction_units,
     UNIT_TO_SI,
     SI_BASE_UNITS,
     UNIT_DISPLAY,
@@ -47,7 +47,6 @@ from ...utils.unit_resolver import (
     get_unit_info, suggest_cf, kinds_to_ask, cf_for_unit, answer_for_cf,
     cf_answers,
 )
-from ...utils.common_requested_data import get_currency
 from ..registry.material_catalog import list_databases
 from ..registry.search_engine import MaterialSearchEngine, AdvancedSearchEngine, _component_matches
 
@@ -851,8 +850,13 @@ class MaterialDialog(QDialog):
         sor_db_key: str = None,
         search_cat: dict = None,
         show_sor_info: bool = True,  # False: no "Suggestions from" row (Excel import)
+        *,
+        currency: str,  # the project's (get_currency(controller)), for the rate labels
+        unit_system: str,  # the project's (get_unit_system(controller)), for the unit dropdowns
     ):
         super().__init__(parent)
+        self._currency = currency
+        self._unit_system = unit_system
         self.is_edit = data is not None
         self.emissions_only = emissions_only
         self.end_of_life_only = end_of_life_only
@@ -1875,7 +1879,7 @@ class MaterialDialog(QDialog):
         placeholder.setData(_PLACEHOLDER, Qt.UserRole)
         model.appendRow(placeholder)
 
-        for dim, units in _CONSTRUCTION_UNITS.units.items():
+        for dim, units in construction_units(self._unit_system).items():
             sep = QStandardItem(f"── {dim} ──")
             sep.setFlags(Qt.ItemFlag(0))
             model.appendRow(sep)
@@ -2057,7 +2061,7 @@ class MaterialDialog(QDialog):
         for (lbl, label), cb in zip(self._eol_rate_lbls, self._eol_unit_cbs):
             code = cb.currentData()
             unit = _unit_sym(code) if self._usable(code) else "unit"
-            lbl.setText(f"{label} Rate ({get_currency()}/{unit})")
+            lbl.setText(f"{label} Rate ({self._currency}/{unit})")
 
     # ── Auto conversion factor ────────────────────────────────────────────
 

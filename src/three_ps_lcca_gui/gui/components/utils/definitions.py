@@ -75,56 +75,25 @@ UNIT_TO_KG: dict[str, float] = {
 
 
 # ---------------------------------------------------------------------------
-# ConstructionUnits - grouped dropdown data, built from units.json
+# construction_units - grouped dropdown data, built from units.json
 # ---------------------------------------------------------------------------
 
 # Dimension display order for dropdowns
 _DIM_ORDER = ["Length", "Area", "Volume", "Mass", "Count"]
 
 
-class ConstructionUnits:
-    def __init__(self):
-        self.units: dict[str, dict] = {dim: {} for dim in _DIM_ORDER}
-        self._populate("metric")   # default
-
-    def _populate(self, system: str) -> None:
-        """Rebuild self.units from _common + the given system block only."""
-        for dim in _DIM_ORDER:
-            self.units[dim] = {}
-        for block_key in ("_common", system):
-            for code, u in _raw_data.get(block_key, {}).items():
-                dim = u.get("dimension")
-                if dim not in self.units:
-                    self.units[dim] = {}
-                self.units[dim][code] = {
-                    "name":    f"{u.get('display', code)} , {u.get('name', code)}",
-                    "example": u.get("example", ""),
-                }
-
-    def reload(self, system: str) -> None:
-        """Switch active unit system and repopulate dropdown data in-place."""
-        self._populate(system)
-
-    def get_dropdown_data(self) -> list[tuple]:
-        """Returns a list of tuples: (Code, Name, Example)"""
-        data = []
-        for cat in _DIM_ORDER:
-            for code, info in self.units.get(cat, {}).items():
-                data.append((code, info["name"], info["example"]))
-        return data
-
-
-_CONSTRUCTION_UNITS = ConstructionUnits()
-UNIT_DROPDOWN_DATA = _CONSTRUCTION_UNITS.get_dropdown_data()
-
-
-def set_active_unit_system(system: str) -> None:
-    """Call this when a project loads to filter unit dropdowns by system.
-
-    UNIT_TO_SI / UNIT_DIMENSION / UNIT_DISPLAY are unchanged (all units kept
-    for lookup). Only _CONSTRUCTION_UNITS (the dropdown) is filtered.
-    """
-    _CONSTRUCTION_UNITS.reload(system)
+def construction_units(system: str) -> dict[str, dict]:
+    """Dropdown units per dimension for a project's unit system ("metric" or
+    "imperial"): units.json's _common block plus that system's block.
+    UNIT_TO_SI / UNIT_DIMENSION / UNIT_DISPLAY keep every unit, for lookup."""
+    units = {dim: {} for dim in _DIM_ORDER}
+    for block_key in ("_common", system):
+        for code, u in _raw_data[block_key].items():
+            units.setdefault(u["dimension"], {})[code] = {
+                "name":    f"{u.get('display', code)} , {u.get('name', code)}",
+                "example": u.get("example", ""),
+            }
+    return units
 
 
 STRUCTURE_CHUNKS = [

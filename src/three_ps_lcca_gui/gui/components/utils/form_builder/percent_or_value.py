@@ -11,6 +11,8 @@ from PySide6.QtCore import QRegularExpression, Qt, Signal
 from PySide6.QtGui import QRegularExpressionValidator
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QLineEdit, QPushButton, QWidget
 
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_currency
+
 PERCENT, VALUE = "percent", "value"
 
 
@@ -209,8 +211,7 @@ class PercentOrValueInput(QWidget):
 
 def sync_currency(form, fields):
     """Put the project currency on the per_or_val fields whose unit is "Currency"."""
-    from ..common_requested_data import get_currency
-    currency = get_currency()
+    currency = get_currency(form.controller)
     for f in fields:
         if getattr(f, "field_type", None) == "per_or_val" and f.unit == "Currency":
             form._field_map[f.key].set_unit(currency)

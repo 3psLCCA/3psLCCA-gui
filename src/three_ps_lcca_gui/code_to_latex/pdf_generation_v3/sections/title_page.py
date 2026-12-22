@@ -14,7 +14,8 @@ from pylatex import (
 from pylatex.base_classes import Environment
 from pylatex.utils import bold, escape_latex
 
-from ..latex_helpers import DEFAULT_LOGO, cmd as _c, controller_chunk as _chunk
+from ....gui.components.utils.common_requested_data import get_general_info
+from ..latex_helpers import DEFAULT_LOGO, cmd as _c
 
 
 
@@ -302,7 +303,7 @@ def _cover_art(logo: Path, agency: str, kicker: str, title: str, title_size: int
     return _c("noindent") + art.dumps() + "%"
 
 
-def title_page(controller=None, heading: str = "Bill of Quantities", *,
+def title_page(controller, heading: str = "Bill of Quantities", *,
                kicker: str = "", disclaimer: str = DISCLAIMER_REPORT,
                app_logo_path: str = "", general: dict | None = None) -> str:
     """LaTeX for the cover page (title page v2).
@@ -312,7 +313,7 @@ def title_page(controller=None, heading: str = "Bill of Quantities", *,
     small line above it (none by default).
     """
     title, title_size = _heading_tex(heading_lines(heading))
-    g = general if general is not None else _chunk(controller, "general_info")
+    g = general if general is not None else get_general_info(controller)
     name = _first(g, "project_name", default="Unnamed Project")
     agency = _image_value_to_path(_first(g, "agency_logo", "logo_path", "agency_logo_path"), "agency_logo")
     logo = Path(app_logo_path) if app_logo_path and Path(app_logo_path).is_file() else DEFAULT_LOGO

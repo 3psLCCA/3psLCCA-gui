@@ -56,10 +56,10 @@ def _summary_table_to_latex(entries: list) -> str:
     )
 
 
-def _build_material_index() -> dict:
+def _build_material_index(controller) -> dict:
     index = {}
     for chunk_id, category in STRUCTURE_CHUNKS:
-        for component, items in get_chunk(chunk_id).items():
+        for component, items in get_chunk(controller, chunk_id).items():
             for item in items:
                 mat_id = item.get("id")
                 if mat_id:
@@ -161,9 +161,9 @@ def _vehicle_table_to_latex(entry: dict, mat_index: dict, table_no: int) -> str:
     )
 
 
-def transport_emissions_to_latex(controller=None) -> str:
-    data      = get_transport_data()
-    mat_index = _build_material_index()
+def transport_emissions_to_latex(controller) -> str:
+    data      = get_transport_data(controller)
+    mat_index = _build_material_index(controller)
 
     active_entries = []   # (entry, total_emission)
     detail_tables  = []

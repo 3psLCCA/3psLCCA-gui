@@ -38,8 +38,10 @@ CUSTOM_FIELDS: list[FieldDef | Section] = [
 
 
 class CustomWidget(ScrollableForm):
-    def __init__(self, controller=None):
-        super().__init__(controller=controller, chunk_name=None)
+    def __init__(self, project_controller):
+        """project_controller: the project's, to read its currency (and country)."""
+        super().__init__(controller=None, chunk_name=None)
+        self._project_controller = project_controller
         build_form(self, CUSTOM_FIELDS)
         self._update_currency_suffix()
 
@@ -57,7 +59,7 @@ class CustomWidget(ScrollableForm):
     def _update_currency_suffix(self):
         widget = self._field_map.get("scc_value")
         if isinstance(widget, QDoubleSpinBox):
-            currency = get_currency()
+            currency = get_currency(self._project_controller)
             widget.setSuffix(f" {currency}/kgCO₂e")
 
     def _clear_all(self):
@@ -93,7 +95,7 @@ class CustomWidget(ScrollableForm):
 
     def get_custom_data(self) -> dict:
         value = self._field_map["scc_value"].value() if "scc_value" in self._field_map else 0.0
-        currency = get_currency()
+        currency = get_currency(self._project_controller)
         return {
             "entered_value": value,
             "currency": currency,
@@ -104,7 +106,7 @@ class CustomWidget(ScrollableForm):
 
     def get_result_data(self, selected_mode: str) -> dict:
         cost = self.get_cost()
-        currency = get_currency()
+        currency = get_currency(self._project_controller)
         return {
             "selected_mode": selected_mode,
             "cost_of_carbon_local": cost if cost is not None else 0.0,

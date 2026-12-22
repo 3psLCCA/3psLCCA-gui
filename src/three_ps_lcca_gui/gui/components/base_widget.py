@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Signal, Qt, QTimer
 
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_chunk
+
 
 class BaseDataWidget(QWidget):
     """
@@ -117,7 +119,7 @@ class BaseDataWidget(QWidget):
         if not self.controller.engine.is_active() or not self.chunk_name:
             return
 
-        data = self.controller.get_chunk(self.chunk_name) or {}
+        data = get_chunk(self.controller, self.chunk_name)
         if data == self._loaded_data:
             return
 

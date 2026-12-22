@@ -22,6 +22,7 @@ from ...utils.display_format import fmt_comma, fmt_pct
 from ...utils.icons import make_icon
 from .items_by_tab import ItemsByTabView, TAB_NAMES
 from three_ps_lcca_gui.core import start_manager as sm
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_currency
 
 
 # BOQ export formats: extension, badge, badge colour, title, hint
@@ -329,8 +330,7 @@ class StructureSummaryWidget(ItemsByTabView):
         self.on_refresh()
 
     def _currency(self):
-        info = self.controller.engine.fetch_chunk("general_info") or {}
-        return str(info.get("project_currency", ""))
+        return get_currency(self.controller)
 
     def _signature(self):
         sig = super()._signature()

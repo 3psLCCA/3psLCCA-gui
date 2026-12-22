@@ -30,6 +30,7 @@ from ...utils.table_widgets import (
 
 from ...utils.validation_helpers import confirm_clear_all
 from PySide6.QtWidgets import QStyledItemDelegate
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_chunk
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -436,7 +437,7 @@ class TrafficEmissions(ScrollableForm):
             return
 
         # ── Load data ─────────────────────────────────────────────────────
-        traffic = self.controller.engine.fetch_chunk(TRAFFIC_CHUNK) or {}
+        traffic = get_chunk(self.controller, TRAFFIC_CHUNK)
 
         # ── Extract + normalize values ─────────────────────────────────────
         raw_mode = traffic.get("mode")
@@ -526,7 +527,7 @@ class TrafficEmissions(ScrollableForm):
             return
         if not self.controller.engine.is_active() or not self.chunk_name:
             return
-        data = self.controller.get_chunk(self.chunk_name)
+        data = get_chunk(self.controller, self.chunk_name)
         if not data or data == self._loaded_data:
             self._load_traffic_context()
             return

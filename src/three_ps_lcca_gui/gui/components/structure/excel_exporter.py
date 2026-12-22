@@ -26,6 +26,7 @@ import pandas as pd
 
 from ..utils.display_format import to_number
 from ..utils.unit_resolver import carbon_cf, eol_fields
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_chunk, get_currency, get_general_info
 
 CHUNKS = [
     ("CAT#Foundation",      "str_foundation"),
@@ -109,8 +110,8 @@ def _blank_if_zero(val) -> object:
         return val if val is not None else ""
 
 
-def _chunk_to_rows(engine, chunk_key: str) -> list[dict]:
-    data = engine.fetch_chunk(chunk_key) or {}
+def _chunk_to_rows(controller, chunk_key: str) -> list[dict]:
+    data = get_chunk(controller, chunk_key)
     rows = []
     for comp_name, items in data.items():
         for item in items:
@@ -147,18 +148,18 @@ def _chunk_to_rows(engine, chunk_key: str) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
-def count_active_all(engine) -> int:
+def count_active_all(controller) -> int:
     """Return total number of non-trashed materials across all 4 chunks."""
     return sum(
         1
         for _, chunk_key in CHUNKS
-        for items in (engine.fetch_chunk(chunk_key) or {}).values()
+        for items in get_chunk(controller, chunk_key).values()
         for item in items
         if not item.get("state", {}).get("in_trash", False)
     )
 
 
-def export_all_chunks(engine, path: str, fmt: dict) -> tuple[int, list[str]]:
+def export_all_chunks(controller, path: str, fmt: dict) -> tuple[int, list[str]]:
     """
     Export all chunks to *path* as a multi-sheet spreadsheet.
     Sheet names use the CAT# prefix (e.g. CAT#Foundation) to match the import format.
@@ -170,12 +171,12 @@ def export_all_chunks(engine, path: str, fmt: dict) -> tuple[int, list[str]]:
 
     # Pre-fetch all chunk rows so counts are available for the Metadata sheet
     chunk_rows: list[tuple[str, list[dict]]] = [
-        (sheet_name, _chunk_to_rows(engine, chunk_key))
+        (sheet_name, _chunk_to_rows(controller, chunk_key))
         for sheet_name, chunk_key in CHUNKS
     ]
 
     # Pull project identity fields from general_info
-    gi = engine.fetch_chunk("general_info") or {}
+    gi = get_general_info(controller)
 
     # Build metadata: project info + date + per-sheet material counts
     meta_rows = [
@@ -244,15 +245,15 @@ _CAT_FILL = "EDEDED"
 _HEAD_FILL = "D9D9D9"
 
 
-def _build_boq(engine):
+def _build_boq(controller):
     """
     Build the BOQ as a format-neutral grid.
     Returns (cells, bold_rows, fills, widths, count):
       cells[(row, col)] = value | ("=FORMULA", cached_value)   (1-based)
       fills[row] = hex colour; widths = column widths in characters.
     """
-    gi = engine.fetch_chunk("general_info") or {}
-    cur = gi.get("project_currency", "")
+    gi = get_general_info(controller)
+    cur = get_currency(controller)
     cells: dict = {}
     bold: set = set()
     fills: dict = {}
@@ -278,7 +279,7 @@ def _build_boq(engine):
         cat = sheet_name.split("#", 1)[-1]
         comps = {
             n: [i for i in items if not i.get("state", {}).get("in_trash", False)]
-            for n, items in (engine.fetch_chunk(chunk_key) or {}).items()
+            for n, items in get_chunk(controller, chunk_key).items()
         }
         comps = {n: it for n, it in comps.items() if it}
         if not comps:
@@ -423,7 +424,7 @@ def export_boq_pdf(controller, path: str) -> None:
     build_boq_pdf(controller, path)
 
 
-def export_boq(engine, path: str) -> int:
+def export_boq(controller, path: str) -> int:
     """
     Export active materials as a Bill of Quantities
     (category > component > items, subtotals, grand total; Amount = Quantity x Rate,
@@ -431,7 +432,7 @@ def export_boq(engine, path: str) -> int:
     (.xlsx or .ods; PDF is export_boq_pdf). Needs no calculated results.
     Returns the number of item rows written.
     """
-    cells, bold, fills, widths, count = _build_boq(engine)
+    cells, bold, fills, widths, count = _build_boq(controller)
     if path.lower().endswith(".ods"):
         _write_boq_ods(path, cells, bold, fills, widths)
     else:

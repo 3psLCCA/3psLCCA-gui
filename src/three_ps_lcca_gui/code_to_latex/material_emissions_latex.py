@@ -86,14 +86,14 @@ def _get_excluded_table(excluded: dict) -> str:
     )
 
 
-def material_emissions_to_latex(controller=None) -> str:
-    all_chunks = get_all_structure_chunks()
+def material_emissions_to_latex(controller) -> str:
+    all_chunks = get_all_structure_chunks(controller)
     included, excluded = collect_for_emissions(all_chunks)
 
     parts = [_get_included_table(included), _get_excluded_table(excluded)]
     out = "\n\n".join(t for t in parts if t)
 
-    data = get_chunk("material_emissions_data")
+    data = get_chunk(controller, "material_emissions_data")
     remarks = format_remarks_latex(data)
     if remarks:
         out += "\n\n" + remarks

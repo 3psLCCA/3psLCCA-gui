@@ -15,6 +15,7 @@ from three_ps_lcca_gui.gui.theme import SP4
 from three_ps_lcca_gui.gui.themes import get_token
 from .base_table import StructureTableWidget
 from ...utils.busy_status import busy_status
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_chunk
 
 # chunk id -> tab name, in tab order
 TAB_NAMES = {
@@ -78,7 +79,7 @@ class ItemsByTabView(QWidget):
 
     def _rows(self, chunk_id):
         """(comp_name, data_index, item) of every listed item in chunk_id."""
-        data = self.controller.engine.fetch_chunk(chunk_id) or {}
+        data = get_chunk(self.controller, chunk_id)
         return [
             (comp_name, idx, item)
             for comp_name, items in data.items()

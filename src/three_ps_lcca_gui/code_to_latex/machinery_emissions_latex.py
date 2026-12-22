@@ -111,8 +111,8 @@ def _lumpsum_to_latex(data: dict) -> str:
     return "\n\\medskip\n" + rf"\noindent {paragraph}" + "\n\n" + table
 
 
-def machinery_emissions_to_latex(controller=None) -> str:
-    data = get_machinery_emissions_data()
+def machinery_emissions_to_latex(controller) -> str:
+    data = get_machinery_emissions_data(controller)
     if data.get("mode", "detailed") == "lumpsum":
         out = _lumpsum_to_latex(data)
     else:

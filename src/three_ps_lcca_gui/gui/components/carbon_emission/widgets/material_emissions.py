@@ -22,6 +22,7 @@ import time
 
 from ...utils.unit_resolver import analyze_conversion_sympy, carbon_cf
 from ...utils.definitions import UNIT_DISPLAY
+from ...utils.common_requested_data import get_chunk, get_currency, get_unit_system
 from ...utils.display_format import fmt, fmt_comma
 from ...utils.icons import make_icon
 from ...utils.table_widgets import (
@@ -459,7 +460,7 @@ class MaterialEmissions(QWidget):
         included_count = 0
 
         for chunk_id, category in CHUNKS:
-            data = self.controller.engine.fetch_chunk(chunk_id) or {}
+            data = get_chunk(self.controller, chunk_id)
             for comp_name, items in data.items():
                 for idx, item in enumerate(items):
                     if item.get("state", {}).get("in_trash", False):
@@ -664,7 +665,7 @@ class MaterialEmissions(QWidget):
             is_confirmed = item_data.get("state", {}).get("carbon_conversion_confirmed", False)
             if analysis["is_suspicious"] and not is_confirmed:
                 # Leave it in excluded; ensure flag and reason are correct in data
-                data = self.controller.engine.fetch_chunk(chunk_id) or {}
+                data = get_chunk(self.controller, chunk_id)
                 if comp_name in data and idx < len(data[comp_name]):
                     data[comp_name][idx]["state"]["included_in_carbon_emission"] = False
                     data[comp_name][idx]["values"].setdefault("exclusion_reason", {})["carbon"] = REASON_SUSPICIOUS
@@ -673,7 +674,7 @@ class MaterialEmissions(QWidget):
                 return
 
             # Clear reason when successfully moving to included
-            live_data = self.controller.engine.fetch_chunk(chunk_id) or {}
+            live_data = get_chunk(self.controller, chunk_id)
             if comp_name in live_data and idx < len(live_data[comp_name]):
                 live_data[comp_name][idx]["values"].setdefault("exclusion_reason", {})["carbon"] = ""
                 self.controller.engine.stage_update(chunk_name=chunk_id, data=live_data)
@@ -700,7 +701,7 @@ class MaterialEmissions(QWidget):
             t.setItem(row, 8, action_item)
         else:
             # Write reason when moving to excluded
-            live_data = self.controller.engine.fetch_chunk(chunk_id) or {}
+            live_data = get_chunk(self.controller, chunk_id)
             if comp_name in live_data and idx < len(live_data[comp_name]):
                 live_data[comp_name][idx]["values"].setdefault("exclusion_reason", {})["carbon"] = REASON_EXCLUDED
                 self.controller.engine.stage_update(chunk_name=chunk_id, data=live_data)
@@ -730,7 +731,7 @@ class MaterialEmissions(QWidget):
     def _toggle_inclusion(
         self, chunk_id: str, comp_name: str, data_index: int, include: bool
     ):
-        data = self.controller.engine.fetch_chunk(chunk_id) or {}
+        data = get_chunk(self.controller, chunk_id)
         if comp_name in data and data_index < len(data[comp_name]):
             target = data[comp_name][data_index]
             target["state"]["included_in_carbon_emission"] = include
@@ -760,11 +761,13 @@ class MaterialEmissions(QWidget):
     ):
         from ...structure.widgets.material_dialog import MaterialDialog
 
-        dialog = MaterialDialog(comp_name, parent=self, data=item, emissions_only=True)
+        dialog = MaterialDialog(comp_name, parent=self, data=item, emissions_only=True,
+                                currency=get_currency(self.controller),
+                                unit_system=get_unit_system(self.controller))
         if dialog.exec():
             vals = dialog.get_values()
             v_vals = vals.get("values", {})
-            data = self.controller.engine.fetch_chunk(chunk_id) or {}
+            data = get_chunk(self.controller, chunk_id)
             if comp_name in data and data_index < len(data[comp_name]):
                 target = data[comp_name][data_index]
                 target["values"]["carbon_emissions"] = v_vals.get("carbon_emissions")
@@ -816,7 +819,7 @@ class MaterialEmissions(QWidget):
             }
 
         for chunk_id, category in CHUNKS:
-            data = self.controller.engine.fetch_chunk(chunk_id) or {}
+            data = get_chunk(self.controller, chunk_id)
             for comp_name, items in data.items():
                 for idx, item in enumerate(items):
                     if item.get("state", {}).get("in_trash", False):
@@ -953,7 +956,7 @@ class MaterialEmissions(QWidget):
         """Everything this page shows, as one string, to tell whether it changed while hidden."""
         if not self.controller or not getattr(self.controller, "engine", None):
             return ""
-        return json.dumps([[self.controller.engine.fetch_chunk(c) for c, _ in CHUNKS]], default=str)
+        return json.dumps([[get_chunk(self.controller, c) for c, _ in CHUNKS]], default=str)
 
     def _on_structure_changed(self, name):
         # Hidden: skip; showEvent rebuilds if the data differs from what the table was built from
