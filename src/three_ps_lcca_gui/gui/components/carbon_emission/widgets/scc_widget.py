@@ -20,9 +20,11 @@ class SCCWidget(BaseDataWidget):
         super().__init__(controller=controller, chunk_name="social_cost_data")
 
         # ── selector form (header) ─────────────────────────────────────────────
-        header = QWidget()
-        self.form = QFormLayout(header)
-        self.form.setContentsMargins(24, 12, 24, 4)
+        # Sits as the first row of the shown tab's form, so it scrolls with
+        # the fields; that form gives the page margins
+        self._header = QWidget()
+        self.form = QFormLayout(self._header)
+        self.form.setContentsMargins(0, 0, 0, 0)
         self.form.setSpacing(8)
         build_form(self, _SELECTOR_FIELDS)
 
@@ -35,14 +37,22 @@ class SCCWidget(BaseDataWidget):
 
         self.layout.setContentsMargins(0, 0, 0, 0)
         self.layout.setSpacing(0)
-        self.layout.addWidget(header)
         self.layout.addWidget(self._stack)
+        self._on_mode_changed(0)
 
-        self._field_map["selector"].currentIndexChanged.connect(self._stack.setCurrentIndex)
+        self._field_map["selector"].currentIndexChanged.connect(self._on_mode_changed)
 
         # propagate sub-widget changes up so SCCWidget autosaves the full nested chunk
         self._sub_a.data_changed.connect(self._on_field_changed)
         self._sub_b.data_changed.connect(self._on_field_changed)
+
+    def _on_mode_changed(self, idx: int):
+        """Show the tab for the mode and move the Mode row to its top."""
+        for sub in (self._sub_a, self._sub_b):
+            if sub.form.indexOf(self._header) != -1:
+                sub.form.takeRow(self._header)
+        self._stack.setCurrentIndex(idx)
+        self._stack.widget(idx).form.insertRow(0, self._header)
 
     def _active(self):
         return self._stack.currentWidget()
