@@ -4,6 +4,8 @@ from PySide6.QtWidgets import QApplication
 
 from three_ps_lcca_gui.gui.project_window import ProjectWindow
 from three_ps_lcca_gui.gui.project_controller import ProjectController
+from three_ps_lcca_gui.gui.components.snackbar import Snackbar
+from three_ps_lcca_gui.core.safechunk_engine import FaultCode
 from three_ps_lcca_gui.gui.components.utils.common_requested_data import set_controller
 from three_ps_lcca_gui.gui.components.new_project_dialog import NewProjectDialog
 
@@ -69,7 +71,9 @@ class ProjectManager:
     # PUBLIC API
     # --------------------------------------------------------------------------
 
-    def open_project(self, project_id=None, is_new=False):
+    def open_project(self, project_id=None, is_new=False, reset=False):
+        """reset: Open anyway (the project's lock is taken from the window or
+        computer that holds it)."""
         # No project specified - show home screen
         if not project_id and not is_new:
             target = self._find_empty_window() or self._create_window()
@@ -156,7 +160,8 @@ class ProjectManager:
                 win.home_widget.set_card_loading(project_id)
 
             def _do_open():
-                success = target.controller.init_project(project_id, is_new=False)
+                success = target.controller.init_project(
+                    project_id, is_new=False, reset=reset)
                 if success:
                     target.project_id = target.controller.active_project_id
                     sm.record_open(target.project_id)
@@ -215,9 +220,25 @@ class ProjectManager:
                         win.home_widget.clear_card_loading()
                     target.show_home()
                     target.show()
+                    self._offer_open_anyway(target, project_id)
 
             # Yield one tick so card loading state paints before heavy work
             QTimer.singleShot(0, _do_open)
+
+    def _offer_open_anyway(self, target, project_id):
+        """An open refused because of the project's lock: says why on a
+        snackbar, with Open anyway (another window or computer holds it) or
+        Try again (another program, such as a sync client, has the lock file)."""
+        fault = target.controller.open_fault
+        if fault is None:
+            return
+        if fault.code == FaultCode.LOCK_FILE_BUSY:
+            action, reset = "Try again", False
+        else:
+            action, reset = "Open anyway", True
+        Snackbar.show_message(
+            target, str(fault), action_text=action, kind="error",
+            on_action=lambda: self.open_project(project_id, reset=reset))
 
     def is_project_open(self, project_id: str) -> bool:
         return self._find_window_for_project(project_id) is not None

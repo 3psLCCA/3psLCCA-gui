@@ -52,6 +52,7 @@ from PySide6.QtWidgets import (
 from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
 import three_ps_lcca_gui.core.start_manager as sm
 from three_ps_lcca_gui.launcher import report_running_session
+from three_ps_lcca_gui.gui import error_handler
 from three_ps_lcca_gui.gui.theme import (
     SP2,
     SP3,
@@ -660,7 +661,10 @@ class _GridCardDelegate(QStyledItemDelegate):
                                  "★" if show_filled else "☆")
 
             if show_pill:
-                if is_open_anywhere:
+                if data.get("held_elsewhere"):
+                    pill_label = "In use"
+                    pill_w = 64
+                elif is_open_anywhere:
                     pill_label = "Return ›"
                     pill_w = 64
                 else:
@@ -1679,7 +1683,10 @@ class HomePage(QWidget):
                     by_id[pid]["display_name"] = mem_name
         for pid, proj in by_id.items():
             if proj.get("status") == "locked" and pid not in open_windows:
+                # open in another copy of the app or on another computer: no
+                # window here to return to (opening it offers Open anyway)
                 proj["status"] = "in_use"
+                proj["held_elsewhere"] = True
         recent_map = {r["project_id"]: r for r in sm.get_recent()}
         for pid, rdata in recent_map.items():
             if pid in by_id:
@@ -1836,12 +1843,17 @@ class HomePage(QWidget):
             sm.pin(pid)
         self.manager.refresh_all_home_screens()
 
+    def _engine_fault(self, fault):
+        # rename, duplicate, export and delete open the engine too: after a
+        # crash that open restores damaged chunks, so its faults are shown here
+        error_handler.record(str(fault), source="SafeChunkEngine", parent=self)
+
     def _delete_pid(self, pid: str, display: str):
         if self.manager.is_project_open(pid) or self._is_project_in_comparison(pid):
             QMessageBox.warning(self, "Cannot Delete", "Close project first.")
             return
         if QMessageBox.warning(self, "Delete Project", f"Delete '{display}'?", QMessageBox.Ok | QMessageBox.Cancel) == QMessageBox.Ok:
-            engine, _ = SafeChunkEngine.open(pid)
+            engine, _ = SafeChunkEngine.open(pid, on_fault=self._engine_fault)
             if engine:
                 engine.delete_project(confirmed=True)
             sm.unpin(pid)
@@ -1855,7 +1867,7 @@ class HomePage(QWidget):
             self, "Rename Project", "New name:", text=current_name)
         if not ok or not new_name.strip() or new_name == current_name:
             return
-        engine, status = SafeChunkEngine.open(pid)
+        engine, status = SafeChunkEngine.open(pid, on_fault=self._engine_fault)
         if status == "SUCCESS" and engine:
             engine.rename(new_name.strip())
             engine.detach()
@@ -1875,7 +1887,7 @@ class HomePage(QWidget):
             r"[^\w\-]", "_", new_display_name)[:30].strip("_") + f"_{timestamp}"
 
         # 1. Open source to get all data
-        src_engine, status = SafeChunkEngine.open(pid)
+        src_engine, status = SafeChunkEngine.open(pid, on_fault=self._engine_fault)
         if status != "SUCCESS" or not src_engine:
             QMessageBox.warning(self, "Duplicate Failed",
                                 "Could not read source project.")
@@ -1884,7 +1896,8 @@ class HomePage(QWidget):
         try:
             # 2. Create target project
             dest_engine, d_status = SafeChunkEngine.new(
-                project_id=new_pid, display_name=new_display_name)
+                project_id=new_pid, display_name=new_display_name,
+                on_fault=self._engine_fault)
             if d_status != "SUCCESS" or not dest_engine:
                 QMessageBox.warning(self, "Duplicate Failed",
                                     "Could not create new project entry.")
@@ -1909,7 +1922,7 @@ class HomePage(QWidget):
 
             # 4. Briefly open the NEW one to update its last_modified timestamp
             # and register it in the recent list so it appears at the top.
-            final_engine, _ = SafeChunkEngine.open(new_pid)
+            final_engine, _ = SafeChunkEngine.open(new_pid, on_fault=self._engine_fault)
             if final_engine:
                 sm.record_open(new_pid)
                 final_engine.detach()
@@ -1930,12 +1943,14 @@ class HomePage(QWidget):
             return
 
         def write(dest, _filter):
-            engine, status = SafeChunkEngine.open(pid)
+            engine, status = SafeChunkEngine.open(pid, on_fault=self._engine_fault)
             if status != "SUCCESS" or not engine:
                 if status == "PROJECT_ALREADY_OPEN":
                     raise OSError("The project is open in another window.")
                 if status == "PROJECT_NOT_FOUND":
                     raise OSError("The project was not found.")
+                if status == "NO_WRITE_ACCESS":
+                    raise OSError("No permission to write to the project folder.")
                 raise OSError(f"Could not open the project: {status.partition(': ')[2] or status}")
             try:
                 zip_name = engine.create_checkpoint(label="export", include_blobs=True)
@@ -1986,7 +2001,8 @@ class HomePage(QWidget):
 
                 # 3. Create and restore
                 engine, status = SafeChunkEngine.new(
-                    project_id=project_id, display_name=final_display_name)
+                    project_id=project_id, display_name=final_display_name,
+                    on_fault=self._engine_fault)
                 if engine:
                     copy = engine.checkpoint_manual / os.path.basename(path)
                     try:

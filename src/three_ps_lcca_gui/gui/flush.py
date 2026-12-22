@@ -16,10 +16,16 @@ import logging
 import warnings
 from typing import TYPE_CHECKING
 
+from three_ps_lcca_gui.gui import error_handler
+
 if TYPE_CHECKING:
     from .project_window import ProjectWindow
 
 log = logging.getLogger("flush")
+
+
+def _record_fault(fault):
+    error_handler.record(str(fault), source="SafeChunkEngine")
 
 
 def _try(fn, label=""):
@@ -109,8 +115,11 @@ def flush_project_window(window: "ProjectWindow"):
     if ctrl is not None:
         engine = getattr(ctrl, "engine", None)
         if engine is not None:
-            for attr in ("on_sync", "on_status", "on_fault", "on_dirty"):
+            for attr in ("on_sync", "on_status", "on_dirty"):
                 _try(lambda e=engine, a=attr: setattr(e, a, None), f"null {attr}")
+            # a fault in the final save still reaches the error handler; it
+            # holds no reference to the window
+            _try(lambda e=engine: setattr(e, "on_fault", _record_fault), "reset on_fault")
 
     # 6. Remove page widgets from content stack
     # Hide first: removing pages from a VISIBLE stack makes Qt show and lay

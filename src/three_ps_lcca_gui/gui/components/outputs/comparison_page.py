@@ -332,7 +332,7 @@ def _fmt_date(dt_str: str) -> str:
 
 
 def _read_cache_from_disk(base_dir: Path, project_id: str) -> dict:
-    return SafeChunkEngine.read_closed_chunk(base_dir / project_id, CHUNK_COMPARISON)
+    return SafeChunkEngine.read_closed_chunk(base_dir / project_id, CHUNK_COMPARISON)["data"]
 
 
 def _fmt_M(val: float, currency: str) -> str:

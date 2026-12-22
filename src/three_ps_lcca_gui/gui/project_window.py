@@ -39,9 +39,12 @@ from PySide6.QtWidgets import QToolTip
 from three_ps_lcca_gui.gui.version import VERSION
 from three_ps_lcca_gui.gui.devmode import setup_dev_menu
 from three_ps_lcca_gui.gui.project_controller import ProjectController
+from three_ps_lcca_gui.core.safechunk_engine import RECOVER_WARNING, FaultCode
+from three_ps_lcca_gui.gui.components.snackbar import Snackbar
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
 from three_ps_lcca_gui.gui.components.home_page import HomePage
 from three_ps_lcca_gui.gui.components.logs import Logs
+from three_ps_lcca_gui.gui import error_handler
 from three_ps_lcca_gui.gui.components.outputs.outputs_page import OutputsPage
 from three_ps_lcca_gui.gui.components.global_info.main import GeneralInfo
 from three_ps_lcca_gui.gui.components.bridge_data.main import BridgeData
@@ -58,7 +61,6 @@ from three_ps_lcca_gui.gui.components.utils.definitions import set_active_unit_s
 from three_ps_lcca_gui.gui.components.utils.doc_handler import open_glossary
 from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
 from PySide6.QtWidgets import QDialog, QFormLayout, QVBoxLayout, QLabel, QPushButton
-from three_ps_lcca_gui.gui.components.rollback_dialog import RollbackDialog
 from three_ps_lcca_gui.gui.components.blob_manager import BlobManagerDialog
 from three_ps_lcca_gui.gui.components.checkpoint_dialog import SaveCheckpointDialog, CheckpointManagerDialog
 from three_ps_lcca_gui.gui.components.notifications_panel import NotificationsPanel
@@ -552,10 +554,9 @@ class ProjectWindow(QMainWindow):
         self.actionCheckpoints.triggered.connect(self._open_checkpoint_manager_dialog)
         self.menuProject.addAction(self.actionCheckpoints)
 
-        self.actionVersionHistory = QAction("Version History", self)
-        self.actionVersionHistory.setShortcut(QKeySequence("Ctrl+H"))
-        self.actionVersionHistory.triggered.connect(self._open_rollback_dialog)
-        self.menuProject.addAction(self.actionVersionHistory)
+        action_recover = QAction("Recover Manifest...", self)
+        action_recover.triggered.connect(self._recover_manifest)
+        self.menuProject.addAction(action_recover)
 
         self.menuProject.addSeparator()
 
@@ -689,6 +690,9 @@ class ProjectWindow(QMainWindow):
         self.shortcut_calc_enter.activated.connect(self._run_calculate)
 
         self._frozen = False
+        # the project was opened in another window or on another computer
+        # (Open anyway): saving stopped here, so this window is read only
+        self._taken_over = False
         self._lock_tooltip = "Click to lock this project and prevent accidental edits."
         self.btn_lock = make_icon_btn(
             "lock-open", tooltip=self._lock_tooltip, size=30)
@@ -1135,6 +1139,8 @@ class ProjectWindow(QMainWindow):
                 page.freeze(checked)
 
     def _unlock_for_restore(self):
+        if self._taken_over:
+            return  # read only: the engine refuses the restore too
         # a restore replaces the inputs: unlock (clears the results); its confirm already said so
         self.btn_lock.setChecked(False)
         self._on_lock_toggled(False, confirm=False)
@@ -1213,12 +1219,29 @@ class ProjectWindow(QMainWindow):
     def _on_dirty_changed(self, dirty: bool):
         self.save_lbl.setText("Unsaved changes…" if dirty else "All changes saved")
 
-    def _on_fault(self, error_message: str):
-        QMessageBox.critical(
-            self,
-            "Engine Error - Data may not be saved",
-            f"Storage error:\n\n{error_message}\n\nSave a checkpoint now if possible, then restart.",
-        )
+    def _on_fault(self, fault):
+        if fault.code == FaultCode.PROJECT_TAKEN_OVER:
+            self._on_taken_over(fault)  # not a bug: nothing to report
+            return
+        # numbered in the session log, red snackbar asking to report it (error_handler)
+        error_handler.record(str(fault), source="SafeChunkEngine", parent=self)
+
+    def _on_taken_over(self, fault):
+        """Another window or computer took the project (Open anyway): the
+        engine saves nothing more here, so every page is locked for good (the
+        lock button can't unlock it) and the message stays until the user
+        closes it."""
+        if self._taken_over:
+            return
+        self._taken_over = True
+        self.btn_lock.setChecked(True)
+        self._on_lock_toggled(True)
+        self.btn_lock.setEnabled(False)
+        self._lock_tooltip = ("Read only: this project was opened in another window "
+                              "or on another computer. Close this window.")
+        self.btn_lock.setToolTip(self._lock_tooltip)
+        Snackbar.show_message(self, str(fault), action_text="Close project",
+                              on_action=self._close_project, timeout_ms=0, kind="error")
 
     def _show_closing_status(self):
         # Status only - the save itself still happens inside the normal
@@ -1421,11 +1444,34 @@ class ProjectWindow(QMainWindow):
         dlg = CheckpointManagerDialog(self.controller, parent=self)
         dlg.exec()
 
-    def _open_rollback_dialog(self):
+    def _recover_manifest(self):
         if not self.controller.engine or not self.controller.engine.is_active():
             return
-        dlg = RollbackDialog(self.controller, parent=self)
-        dlg.exec()
+        answer = QMessageBox.warning(
+            self, "Recover Manifest",
+            "Use this only when the app says manifest.json is missing or damaged.\n\n"
+            f"{RECOVER_WARNING}\n\nRecord the files as they are now?",
+            QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel,
+        )
+        if answer != QMessageBox.Yes:
+            return
+        report = self.controller.recover_manifest()
+        if not report.get("ok"):
+            QMessageBox.critical(self, "Recover Manifest",
+                                 f"The manifest was not rebuilt: {report.get('error')}.")
+            return
+        lines = [f"Recorded {len(report['chunks'])} chunk(s)."]
+        if report["restored"]:
+            lines.append(f"Restored from a backup (may be old): {', '.join(report['restored'])}.")
+        if report["unreadable"]:
+            lines.append(f"No copy can be read: {', '.join(report['unreadable'])}.")
+        if report["missing_since_checkpoint"]:
+            lines.append(
+                f"In checkpoint {report['checkpoint']} but gone now (may be lost; "
+                f"restore that checkpoint to get them back): "
+                f"{', '.join(report['missing_since_checkpoint'])}.")
+        lines.append(RECOVER_WARNING)
+        QMessageBox.warning(self, "Recover Manifest", "\n\n".join(lines))
 
     def _open_blob_manager(self):
         if not self.controller.engine or not self.controller.engine.is_active():
