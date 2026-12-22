@@ -1055,6 +1055,10 @@ class SafeChunkEngine:
 
         # All copies are gone. Write an empty placeholder so this message
         # never fires again for the same chunk on future opens.
+        # TODO (found 2026-12-22, not fixed): this also runs for a chunk that was
+        # never saved or was deleted with delete_chunk, e.g. comparison_cache. It
+        # then logs "data is lost" when nothing was lost, and the placeholder
+        # makes the chunk exist again, so a second delete_chunk returns True.
         try:
             lcca.write_bytes(_encode({}, self.readable))
             self._log(
@@ -1063,6 +1067,23 @@ class SafeChunkEngine:
             )
         except Exception as _e:
             self._log(f"Could not write placeholder for '{chunk_name}': {_e}")
+        return {}
+
+    @staticmethod
+    def read_closed_chunk(project_path, chunk_name: str) -> dict:
+        """Reads a chunk of a project that is not open, without a lock or any
+        write: .lcca, then .lcca.bak, then .lcca.ebak, as fetch_chunk does.
+        Returns {} when no copy can be read."""
+        project_path = Path(project_path)
+        for src in (project_path / "chunks" / f"{chunk_name}{LCCA_EXT}",
+                    project_path / "chunks_bak" / f"{chunk_name}{BAK_EXT}",
+                    project_path / "chunks_bak" / f"{chunk_name}{EBAK_EXT}"):
+            if not src.exists():
+                continue
+            try:
+                return _decode(src.read_bytes())
+            except Exception:
+                continue  # damaged copy: try the next one, as fetch_chunk does
         return {}
 
     @requires_active

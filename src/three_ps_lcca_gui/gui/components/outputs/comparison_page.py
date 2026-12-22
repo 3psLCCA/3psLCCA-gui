@@ -62,7 +62,7 @@ from three_ps_lcca_gui.gui.theme import (
     FW_NORMAL, FW_MEDIUM, FW_SEMIBOLD, FW_BOLD,
     BTN_SM, BTN_MD, BTN_LG, FONT_FAMILY, FS_SECTION
 )
-from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine, _decode, LCCA_EXT
+from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
 import three_ps_lcca_gui.core.start_manager as _sm
 from three_ps_lcca_core.core.main import run_full_lcc_analysis
 from three_ps_lcca_gui.gui.components.utils.display_format import fmt_currency, fmt_short
@@ -332,13 +332,7 @@ def _fmt_date(dt_str: str) -> str:
 
 
 def _read_cache_from_disk(base_dir: Path, project_id: str) -> dict:
-    chunk_path = base_dir / project_id / "chunks" / f"{CHUNK_COMPARISON}{LCCA_EXT}"
-    if not chunk_path.exists():
-        return {}
-    try:
-        return _decode(chunk_path.read_bytes())
-    except Exception:
-        return {}
+    return SafeChunkEngine.read_closed_chunk(base_dir / project_id, CHUNK_COMPARISON)
 
 
 def _fmt_M(val: float, currency: str) -> str:

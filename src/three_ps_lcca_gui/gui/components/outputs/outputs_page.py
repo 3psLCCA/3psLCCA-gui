@@ -1571,7 +1571,7 @@ class OutputsPage(ScrollableForm):
 
     def _destroy_comparison_cache(self):
         if self.controller and self.controller.engine:
-            self.controller.engine.delete_chunk(CHUNK_COMPARISON)
+            self.controller.delete_chunk(CHUNK_COMPARISON)
             self.controller.engine.write_user_meta("fit_for_comparison", False)
 
     def _save_state(self, status: str, data: dict):

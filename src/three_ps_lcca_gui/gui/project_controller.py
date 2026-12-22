@@ -95,6 +95,14 @@ class ProjectController(QObject):
             self._chunk_cache[chunk_name] = self.engine.fetch_chunk(chunk_name)
         return self._chunk_cache[chunk_name]
 
+    def delete_chunk(self, chunk_name: str) -> bool:
+        """Deletes the chunk from the engine and from the cache, so get_chunk
+        no longer returns it."""
+        if not self.engine or not self.engine.is_active():
+            return False
+        self._chunk_cache.pop(chunk_name, None)
+        return self.engine.delete_chunk(chunk_name)
+
     def get_fresh_chunk(self, chunk_name: str) -> dict:
         """Force-flushes staged data to disk then reads the chunk from file.
 
