@@ -1,3 +1,4 @@
+import json
 import math
 import datetime
 import time
@@ -375,13 +376,13 @@ class TransportEmissions(QWidget):
         self.setObjectName("TransportEmissions")
 
         self._frozen = False
-        self._loaded = False
+        self._shown_data = None  # data the cards were last built from; None = rebuild on next show
         if controller and hasattr(controller, "project_loaded"):
             controller.project_loaded.connect(self._on_project_reloaded)
         if controller and hasattr(controller, "chunk_updated"):
             _WATCHED = {"str_foundation", "str_sub_structure", "str_super_structure", "str_misc", "transport_data"}
             controller.chunk_updated.connect(
-                lambda name: QTimer.singleShot(0, self.on_refresh) if name in _WATCHED else None
+                lambda name: self._on_data_changed() if name in _WATCHED else None
             )
 
         # Laid out like a Construction Works tab (structure/widgets/manager.py):
@@ -527,6 +528,18 @@ class TransportEmissions(QWidget):
             (self.misc_lbl, "Misc"),
         ):
             lbl.setText(f"{fmt_comma(cat_totals.get(cat, 0))} kgCO₂e")
+        self._shown_data = self._data_snapshot()
+
+    def _data_snapshot(self) -> str:
+        """Everything this page shows, as one string, to tell whether it changed
+        while hidden: some pages write the materials without chunk_updated."""
+        chunks = ["transport_data"] + [c for c, _ in STRUCTURE_CHUNKS]
+        return json.dumps([get_chunk(self.controller, c) for c in chunks], default=str)
+
+    def _on_data_changed(self):
+        # Hidden: skip; showEvent rebuilds if the data differs from what the cards show
+        if self.isVisible():
+            QTimer.singleShot(0, self.on_refresh)
 
     # ── Actions ──────────────────────────────────────────────────────────
 
@@ -734,14 +747,12 @@ class TransportEmissions(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
-        if not self._loaded:
+        if self._shown_data is None or self._data_snapshot() != self._shown_data:
             self.on_refresh()
-            self._loaded = True
 
     def _on_project_reloaded(self):
-        self._loaded = False
+        self._shown_data = None
         if self.isVisible():
             self.on_refresh()
-            self._loaded = True
 
 

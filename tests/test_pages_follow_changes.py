@@ -2,7 +2,9 @@
 - deleting a trashed item for good refreshes its Construction Works tab, whose
   rows hold item indexes (else Edit on B opened and saved C);
 - restoring a trashed material puts it back on its deliveries, and Clear all
-  takes the materials off them."""
+  takes the materials off them;
+- Transport rebuilds on show when the materials changed while it was hidden,
+  also by pages that send no chunk_updated (Material Emissions, Excel import)."""
 import copy
 import json
 
@@ -11,7 +13,9 @@ from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import QApplication, QMessageBox, QVBoxLayout, QWidget
 
 from three_ps_lcca_gui.core.safechunk_engine import ChunkStatus
+from three_ps_lcca_gui.gui.components.carbon_emission.widgets.transport_emissions import TransportEmissions
 from three_ps_lcca_gui.gui.components.structure.main import StructureTabView
+from three_ps_lcca_gui.gui.components.utils.display_format import fmt_comma
 from fake_project import FakeController
 
 
@@ -121,6 +125,30 @@ def test_restore_puts_the_material_back_on_its_delivery(qapp):
         assert "_transport_snapshot" not in eng.store["str_foundation"]["Pile"][0]["state"]
     finally:
         view.deleteLater()
+
+
+def test_transport_rebuilds_on_show_after_a_silent_material_change(qapp):
+    # vehicle: 1 t capacity, 2 t gross (1 t empty), 1 km, EF 1: 3 kgCO2e a trip
+    eng = StoreEngine({
+        "str_foundation": {"Pile": [item("A", False, qty=2000)]},
+        "transport_data": {"vehicles": [{
+            "id": "v1", "materials": [{"uuid": "A"}], "state": {},
+            "vehicle": {"name": "Truck", "capacity": 1, "gross_weight": 2, "emission_factor": 1},
+            "route": {"distance_km": 1}}]},
+    })
+    page = TransportEmissions(controller=SignalController(eng))
+    try:
+        page.show()
+        qapp.processEvents()
+        assert page.total_lbl.text() == f"{fmt_comma(6.0)} kgCO₂e"  # 2 trips
+        page.hide()
+        # Material Emissions / Excel import write without chunk_updated
+        eng.store["str_foundation"]["Pile"][0]["values"]["quantity"] = 5000
+        page.show()
+        qapp.processEvents()
+        assert page.total_lbl.text() == f"{fmt_comma(15.0)} kgCO₂e"  # 5 trips
+    finally:
+        page.deleteLater()
 
 
 def test_clear_all_takes_the_materials_off_their_deliveries(qapp, monkeypatch):
