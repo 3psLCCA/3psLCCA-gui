@@ -36,15 +36,15 @@ channels:
 
 requirements:
   build:
-    - python>=3.10,<3.13
+    - python>=3.11,<3.14
     - setuptools
     - pip
   host:
     - setuptools
     - pip
-    - python>=3.10,<3.13
+    - python>=3.11,<3.14
   run:
-    - python>=3.10,<3.13
+    - python>=3.11,<3.14
     - pip
     - pyside6>=6.11,!=6.11.3,<6.12  # keep in sync with pyproject.toml / requirements.txt; 6.11.3 drops QSpinBox padding (QTBUG-151308)
     - psutil

@@ -47,7 +47,7 @@ dependencies = [
     "beautifulsoup4",
     "three_ps_lcca_core==2.1.1a5",  # not on PyPI: requirements.txt installs the v2.1.1a5 tag from GitHub; conda gets swas02::three-ps-lcca-core
 ]
-requires-python = ">= 3.10,<3.13"
+requires-python = ">= 3.11,<3.14"
 
 description = "A Python package for performing life cycle cost analysis (LCCA) on three primary steel design options: hot-rolled, cold-formed, and built-up steel sections. This package provides tools and functions to evaluate the economic performance of these steel design options over their entire life cycle, including initial costs, maintenance costs, and end-of-life costs. It is designed to assist engineers and decision-makers in selecting the most cost-effective steel design option for their projects."
 
