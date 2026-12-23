@@ -396,6 +396,9 @@ class GeneralInfo(ScrollableForm):
 
     def get_data_dict(self) -> dict:
         data = super().get_data_dict()
+        # the field shows the label ("Metric"); save the key ("metric")
+        keys = {label: key for key, label in self._UNIT_SYSTEM_LABELS.items()}
+        data["unit_system"] = keys.get(data["unit_system"], data["unit_system"])
         cb = getattr(self, "sor_database", None)
         if cb is not None:
             data["sor_database"] = cb.currentData() or ""

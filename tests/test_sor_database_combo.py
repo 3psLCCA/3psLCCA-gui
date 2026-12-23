@@ -386,3 +386,16 @@ def test_clear_all_leaves_sor_database(page, monkeypatch):
     page._populate_sor_combo("India", "INDIA/Karnataka/KPWD SOR 2023-24")
     page.clear_all()
     assert _stored(page) == "INDIA/Karnataka/KPWD SOR 2023-24"
+
+
+# ── unit system: shown as a label, saved as a key ───────────────────────────
+
+@pytest.mark.parametrize("key, shown", list(GeneralInfo._UNIT_SYSTEM_LABELS.items()))
+def test_unit_system_shows_the_label_and_saves_the_key(page, key, shown):
+    page.load_data_dict({"project_country": "India", "unit_system": key})
+    assert page.unit_system.text() == shown
+    page.project_name.setText("Renamed")  # any edit saves the whole page
+    data = page.get_data_dict()
+    assert data["unit_system"] == key
+    assert material_dialog.construction_units(data["unit_system"])  # the dialog's unit lists
+
