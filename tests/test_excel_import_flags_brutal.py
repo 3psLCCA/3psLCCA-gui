@@ -512,10 +512,17 @@ class TestImportFlag:
 
     @pytest.mark.parametrize("ef, included", [("-1.5", True), ("2", True), ("0", False)])
     def test_negative_emission_factor_is_included(self, ef, included):
-        # wood stores carbon: a negative EF counts, only 0 is left out
-        r = handmade(**FULL)
-        r["carbon_emission"] = ef
+        # wood stores carbon: a negative EF counts, only 0 is left out, and the
+        # preview, Add Material's check and the import agree on it
+        r = handmade(**dict(FULL, carbon_emission=ef))
         assert mat(r)["state"]["included_in_carbon_emission"] is included
+        ef_warned = any("Emission factor is 0 or blank" in w for w in r["_warnings"])
+        assert ef_warned is not included
+        problems = md.check_material(
+            name="A", unit="m3", quantity="1", rate="5", carbon_on=True, carbon_den="kg",
+            emission=ef, conversion="2400", eol_on=False, reuse_pct=None, reuse_rate=None,
+            scrap_pct=None, scrap_rate=None, dumping_rate=None)
+        assert any(p[3] == "carbon" for p in problems) is not included
 
     def test_original_missing_columns_vs_blank_written_back(self):
         r = {"name": "Sand", "quantity": "1", "unit": "m3", "rate": "5", "component": COMP}

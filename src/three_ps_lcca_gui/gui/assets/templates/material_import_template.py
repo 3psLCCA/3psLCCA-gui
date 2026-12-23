@@ -58,8 +58,8 @@ COLUMNS = [
     ("CID#Rate_Src", "Rate source", OPT,
      "Where the rate comes from, e.g. 'Andhra Pradesh SOR 2025-2026'.", 28),
     ("CID#Carbon_Emission_Factor", "Emission factor (kgCO₂e)", OPT,
-     "kgCO₂e emitted per ONE carbon unit (the next column). Leave blank to skip carbon "
-     "for this item.", 16),
+     "kgCO₂e emitted per ONE carbon unit (the next column). May be negative, e.g. for "
+     "wood, which stores carbon. Leave blank to skip carbon for this item.", 16),
     ("CID#Carbon_Emission_units_den", "Carbon unit (per …)", IF_,
      "Needed when an emission factor is entered. Only the 'per' unit, e.g. kg for "
      "kgCO₂e/kg. Do not type kgCO₂e here: the app adds it. To give the full unit "

@@ -561,7 +561,7 @@ def check_material(
             problems.append(("error", "Validation Error",
                              "Please select a unit for the emission factor denominator.", None))
         ef, cf = _num(emission), _num(conversion)
-        if ef is None or ef <= 0:
+        if not ef:  # 0 or blank; a negative EF is allowed (carbon stored in wood)
             problems.append(("warning", "Emission Factor",
                              "Emission factor is 0 or blank.", "carbon"))
         elif cf is None or cf <= 0:
@@ -895,10 +895,11 @@ class MaterialDialog(QDialog):
         dbl.setBottom(0.0)
         dbl.setNotation(QDoubleValidator.StandardNotation)
         dbl.setDecimals(DECIMAL_PLACES_CUSTOM)
-        # End-of-life rates may be negative (see EOL_ROUTES): no bottom
-        eol_rate_v = QDoubleValidator()
-        eol_rate_v.setNotation(QDoubleValidator.StandardNotation)
-        eol_rate_v.setDecimals(DECIMAL_PLACES_CUSTOM)
+        # no bottom: End-of-life rates (see EOL_ROUTES) and the emission factor
+        # (wood and other bio-based materials store carbon) may be negative
+        signed_v = QDoubleValidator()
+        signed_v.setNotation(QDoubleValidator.StandardNotation)
+        signed_v.setDecimals(DECIMAL_PLACES_CUSTOM)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -1147,7 +1148,7 @@ class MaterialDialog(QDialog):
         self.carbon_em_in = QLineEdit(_field_text(c.get("value")))
         self.carbon_em_in.setPlaceholderText("e.g. 0.179")
         self.carbon_em_in.setMinimumHeight(32)
-        self.carbon_em_in.setValidator(dbl)
+        self.carbon_em_in.setValidator(signed_v)
         _cell(ef_grid, 0, 0, _lbl("Emission (kgCO₂e)"), self.carbon_em_in)
 
         self.carbon_denom_cb = QComboBox()
@@ -1231,13 +1232,13 @@ class MaterialDialog(QDialog):
         routes = {key: e.get(key) or {} for key, _ in EOL_ROUTES}
         reuse, scrap, dumping = routes["reuse"], routes["scrap"], routes["dumping"]
         self.reuse_pct_in = _eol_input(reuse.get("percentage"), "e.g. 20", _share_validator())
-        self.reuse_rate_in = _eol_input(reuse.get("rate"), "e.g. 2000", eol_rate_v)
+        self.reuse_rate_in = _eol_input(reuse.get("rate"), "e.g. 2000", signed_v)
         self.scrap_pct_in = _eol_input(scrap.get("percentage"), "e.g. 70", _share_validator())
-        self.scrap_rate_in = _eol_input(scrap.get("rate"), "e.g. 50", eol_rate_v)
+        self.scrap_rate_in = _eol_input(scrap.get("rate"), "e.g. 50", signed_v)
         self.dumping_pct_in = _eol_input(None, "", None)
         self.dumping_pct_in.setEnabled(False)
         self.dumping_pct_in.setToolTip("100 - reuse - scrap")
-        self.dumping_rate_in = _eol_input(dumping.get("rate"), "e.g. 300", eol_rate_v)
+        self.dumping_rate_in = _eol_input(dumping.get("rate"), "e.g. 300", signed_v)
 
         self._eol_rate_lbls = []  # (label widget, route label): text set with the currency and unit
         self._eol_unit_cbs = []   # per unit, per route: the unit its rate is quoted per
@@ -2263,7 +2264,7 @@ class MaterialDialog(QDialog):
             denom_code = self.carbon_denom_cb.currentData() or ""
             denom_sym = _unit_sym(denom_code)
 
-            if qty > 0 and ef > 0 and cf > 0:
+            if qty > 0 and ef and cf > 0:
                 total = qty * cf * ef
                 if cf == 1.0:
                     self.formula_lbl.setText(
