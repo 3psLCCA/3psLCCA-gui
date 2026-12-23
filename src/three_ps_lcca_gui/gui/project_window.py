@@ -40,7 +40,8 @@ from three_ps_lcca_gui.gui.version import VERSION
 from three_ps_lcca_gui.gui.devmode import setup_dev_menu
 from three_ps_lcca_gui.gui.project_controller import ProjectController
 from three_ps_lcca_gui.core.safechunk_engine import RECOVER_WARNING, ChunkStatus, FaultCode, FaultLevel
-from three_ps_lcca_gui.gui.components.snackbar import Snackbar
+from three_ps_lcca_gui.gui.components.snackbar import Snackbar, breakable
+from three_ps_lcca_gui.gui.components.utils.system_open import open_path
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
 from three_ps_lcca_gui.gui.components.home_page import HomePage
 from three_ps_lcca_gui.gui.components.logs import Logs
@@ -469,8 +470,8 @@ class ProjectWindow(QMainWindow):
         self.status_bar.addPermanentWidget(self.version_lbl)
 
         self._project_ui_ready = False
-        self._setup_home_ui()  # index 0
         self._opened_anyway = None  # project opened with General Information lost (Open anyway)
+        self._setup_home_ui()  # index 0
         # _setup_project_ui() deferred to first show_project_view()
 
         # ── Controller signals ────────────────────────────────────────────
@@ -1452,11 +1453,12 @@ class ProjectWindow(QMainWindow):
             lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
             form.addRow(f"{label}:", lbl)
 
-        # Storage Path (last row, multi-line)
+        # Storage Path (last row, multi-line): breakable() lets the path wrap
+        # (it has no spaces); not selectable, since a selection would copy the
+        # zero-width spaces: Copy All copies the path as it is
         project_path = info.get("project_path", "-")
-        path_lbl = QLabel(project_path)
+        path_lbl = QLabel(breakable(project_path))
         path_lbl.setWordWrap(True)
-        path_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
         form.addRow("Storage Location:", path_lbl)
 
         layout.addLayout(form)
@@ -1483,6 +1485,16 @@ class ProjectWindow(QMainWindow):
         copy_btn.setMinimumWidth(80)
         copy_btn.clicked.connect(copy_all_info)
         btn_box.addWidget(copy_btn)
+
+        def open_folder():
+            if not open_path(project_path):
+                open_btn.setText("Failed!")
+                QTimer.singleShot(2000, lambda: open_btn.setText("Open Folder"))
+
+        open_btn = QPushButton("Open Folder")
+        open_btn.setMinimumWidth(80)
+        open_btn.clicked.connect(open_folder)
+        btn_box.addWidget(open_btn)
 
         close_btn = QPushButton("Close")
         close_btn.setMinimumWidth(80)
