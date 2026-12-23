@@ -510,6 +510,13 @@ class TestImportFlag:
         assert m["state"]["included_in_carbon_emission"] is False
         assert m["state"]["included_in_end_of_life"] is False
 
+    @pytest.mark.parametrize("ef, included", [("-1.5", True), ("2", True), ("0", False)])
+    def test_negative_emission_factor_is_included(self, ef, included):
+        # wood stores carbon: a negative EF counts, only 0 is left out
+        r = handmade(**FULL)
+        r["carbon_emission"] = ef
+        assert mat(r)["state"]["included_in_carbon_emission"] is included
+
     def test_original_missing_columns_vs_blank_written_back(self):
         r = {"name": "Sand", "quantity": "1", "unit": "m3", "rate": "5", "component": COMP}
         r["_original"] = dict(r)

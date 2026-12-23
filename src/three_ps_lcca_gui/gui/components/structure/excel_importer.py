@@ -645,7 +645,8 @@ def record_to_material_dict(record: dict) -> dict:
             "db_original": build_excel_snapshot(original or record),
         },
         "state": {
-            "included_in_carbon_emission": (carbon_group(values).get("value") or 0) > 0
+            # a negative EF counts (wood stores carbon), as in Add Material
+            "included_in_carbon_emission": (carbon_group(values).get("value") or 0) != 0
                                            and bool(carbon_group(values).get("unit")),
             "included_in_end_of_life": values["end_of_life"] is not None,
         },
