@@ -122,7 +122,7 @@ def _excluded(names: list) -> str:
 def _issues(result: dict) -> dict:
     """Material names grouped by what is wrong with them, from _compute()."""
     iss = {k: [] for k in ("ef_missing", "cf_missing", "no_unit", "mismatch", "manual",
-                           "zero", "neg_ef", "neg_qty")}
+                           "zero")}
     # Excluded items, by what actually keeps them out
     for _cat, _ci, _cn, _idx, item, reason in result["excluded_items"]:
         v = item.get("values", {})
@@ -143,11 +143,8 @@ def _issues(result: dict) -> dict:
     for _cat, _ci, _cn, _idx, item, carbon in result["included_items"]:
         v = item.get("values", {})
         name = _item_name(v)
-        if (_num(carbon_group(v).get("value")) or 0) < 0:
-            iss["neg_ef"].append(name)
-        qty = _num(v.get("quantity"))
-        if qty is not None and qty < 0:
-            iss["neg_qty"].append(name)
+        # a negative EF is normal (carbon stored in wood); a quantity is never
+        # negative (Add Material and the Excel import refuse it)
         if carbon == 0:
             iss["zero"].append(name)
     iss["all_manual"] = (result["total_count"] > 0 and not result["included_items"]
@@ -561,8 +558,11 @@ class MaterialEmissions(QWidget):
             target["state"]["included_in_carbon_emission"] = vals.get("state", {}).get(
                 "included_in_carbon_emission", True
             )
-            # the user checked this conversion: it holds while units and factor stay as now
-            target["state"]["carbon_conversion_confirmed"] = conversion_key(target["values"])
+            # saved with carbon included, the dialog ran the unit check and the user
+            # accepted it: it holds while units and factor stay as now. A draft
+            # (Include unticked) checks nothing, so it keeps the old confirmation.
+            if target["state"]["included_in_carbon_emission"] is True:
+                target["state"]["carbon_conversion_confirmed"] = conversion_key(target["values"])
             target["meta"]["modified_on"] = datetime.datetime.now().isoformat()
             self.controller.save_chunk_data(chunk_id, data)
 
@@ -632,7 +632,7 @@ class MaterialEmissions(QWidget):
 
         iss = _issues(result)
         ef_missing, cf_missing, no_unit, mismatch = iss["ef_missing"], iss["cf_missing"], iss["no_unit"], iss["mismatch"]
-        zero, neg_ef, neg_qty = iss["zero"], iss["neg_ef"], iss["neg_qty"]
+        zero = iss["zero"]
 
         if iss["all_manual"]:
             n = result["total_count"]
@@ -664,15 +664,6 @@ class MaterialEmissions(QWidget):
             warnings.append(
                 f"{_names(zero)} add{'s' if len(zero) == 1 else ''} 0 kgCO\u2082e - "
                 "quantity is 0 or not a number; please verify it in the Construction Works Data section"
-            )
-        if neg_ef:
-            warnings.append(
-                f"Emission factor is negative for {_names(neg_ef)} - please verify the value"
-            )
-        if neg_qty:
-            warnings.append(
-                f"Quantity is negative for {_names(neg_qty)} - "
-                "please verify it in the Construction Works Data section"
             )
         if result["total_carbon"] < 0:
             warnings.append(

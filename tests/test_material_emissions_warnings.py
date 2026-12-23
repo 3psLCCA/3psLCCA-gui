@@ -310,6 +310,21 @@ def test_confirming_a_suspicious_item_includes_it(qapp, shown, monkeypatch):
     assert page.excluded_table.rowCount() == 0
 
 
+def test_a_draft_confirms_nothing(qapp, shown, monkeypatch):
+    """Edit saved with Include unticked runs no unit check, so it confirms
+    nothing: Include afterwards still shows the item as Suspicious Data."""
+    rebar = it("Rebar", unit="t", den="m3", cf=1)
+    eng, ctl, page = shown(rebar)
+    _dialog(monkeypatch, {"values": copy.deepcopy(rebar["values"]),
+                          "state": {"included_in_carbon_emission": False}})
+    page._open_emission_edit("str_foundation", "Pile", 0)
+    page._toggle_inclusion("str_foundation", "Pile", 0, True)
+    qapp.processEvents()
+    assert eng.store["str_foundation"]["Pile"][0]["state"].get("carbon_conversion_confirmed") is None
+    assert page.included_table.rowCount() == 0
+    assert _rows(page.excluded_table, 7) == [REASON_SUSPICIOUS]
+
+
 def test_confirming_without_a_carbon_unit_counts_nothing(qapp, shown, monkeypatch):
     """Edit saved as a draft (Include unticked, no carbon unit), then Include:
     the material stays out (Suspicious Data), on the page and in the report."""
@@ -387,23 +402,15 @@ def test_included_adds_zero(qapp, q):
     ]
 
 
-def test_negative_emission_factor(qapp):
+def test_negative_emission_factor_counts_without_a_warning(qapp):
+    # wood stores carbon: only a negative total is worth checking
     assert run(qapp, it("Timber", ef=-500)) == [
-        "Emission factor is negative for Timber - please verify the value",
         "Total material emission is negative (-5,000.00 kgCO₂e) - please verify the values",
     ]
 
 
-def test_negative_quantity(qapp):
-    assert run(qapp, it("Concrete", q=-10)) == [
-        "Quantity is negative for Concrete - please verify it in the Construction Works Data section",
-        "Total material emission is negative (-1,000.00 kgCO₂e) - please verify the values",
-    ]
-
-
-def test_negative_item_positive_total_no_total_warning(qapp):
-    w = run(qapp, it("Concrete", ef=1000), it("Timber", ef=-1))
-    assert w == ["Emission factor is negative for Timber - please verify the value"]
+def test_negative_item_positive_total_no_warning(qapp):
+    assert run(qapp, it("Concrete", ef=1000), it("Timber", ef=-1)) == []
 
 
 def test_mixed(qapp):
