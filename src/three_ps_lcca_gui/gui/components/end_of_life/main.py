@@ -453,7 +453,7 @@ class EndOfLife(QWidget):
         # category, so each route sits under a category column.
         cats, self._cat_lbls = _stat_grid([(label, "-") for _, label in CHUNKS])
         routes, self._route_lbls = _stat_grid([
-            ("Reuse value", "-"), ("Scrap value", "-"), ("Dumping cost", "-"),
+            ("Reuse credit", "-"), ("Scrap credit", "-"), ("Dumping cost", "-"),
         ])
         # the empty last column: a blank widget, as Qt drops the spacing of an empty column
         routes.addWidget(QWidget(), 0, len(CHUNKS) - 1)
@@ -663,7 +663,7 @@ class EndOfLife(QWidget):
             warnings.append(
                 f"Total recovered value is 0 - "
                 f"{result['included_count']} of {result['total_count']} materials are included but none "
-                f"yields a reuse or scrap value; check their End-of-life shares and rates"
+                f"yields a reuse or scrap credit; check their End-of-life shares and rates"
             )
 
         missing = sum(

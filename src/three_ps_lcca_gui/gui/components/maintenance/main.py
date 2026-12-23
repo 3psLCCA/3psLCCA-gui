@@ -251,7 +251,7 @@ MAINTENANCE_FIELDS = [
     ),
     FieldDef(
         "expansion_joint_length",
-        "Length of Expansion Joints",
+        "Total Length of Expansion Joints",
         "[Total length of all expansion joints replaced at each replacement (in running metres).]",
         "float",
         options=(0.0, 99999.0, 2),

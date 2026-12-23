@@ -771,7 +771,7 @@ class LCCInsightsWidget(QWidget):
         if all(v == 0 for v in recovered):
             findings.append((
                 "●", "text",
-                "No reuse or scrap value is recovered at reconstruction or end-of-life. "
+                "No reuse or scrap credit is earned at reconstruction or end-of-life. "
                 "Designing for material recovery (steel, aggregate) could offset demolition costs.",
             ))
 
