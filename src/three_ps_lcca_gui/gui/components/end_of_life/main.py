@@ -45,6 +45,7 @@ from ..structure.widgets.material_dialog import (
     eol_problems,
     eol_shares,
 )
+from ..utils.carbon_status import REASON_EXCLUDED, REASON_INCOMPLETE  # the same labels on both pages
 from ..utils.common_requested_data import get_chunk, get_currency, get_unit_system
 from ..utils.definitions import UNIT_DISPLAY
 from ..utils.display_format import fmt, fmt_comma
@@ -72,10 +73,6 @@ CHUNKS = [
     ("str_super_structure", "Super-Structure"),
     ("str_misc", "Misc"),
 ]
-
-
-REASON_INCOMPLETE = "Incomplete Data"
-REASON_EXCLUDED   = "Manually Excluded"
 
 # Each route's sub-columns: (kind, header label, column-width id). Dumping's
 # value is a cost. "value" is in the Included table only.
@@ -687,16 +684,20 @@ class EndOfLife(QWidget):
     def _on_structure_changed(self, name):
         # Hidden: skip; showEvent rebuilds if the data differs from what the table was built from
         if self.isVisible():
-            _dev_log(f"[End-of-life] {name} changed -> rebuild queued")  # DEBUG rebuild log
-            QTimer.singleShot(0, self.on_refresh)
+            _dev_log(f"[End-of-life] {name} changed -> check queued")  # DEBUG rebuild log
+            QTimer.singleShot(0, self._refresh_if_changed)
+
+    def _refresh_if_changed(self):
+        """Rebuild only when the data differs from what the table was built from."""
+        if self._shown_data is None or self._data_snapshot() != self._shown_data:
+            _dev_log("[End-of-life] data changed, rebuild")  # DEBUG rebuild log
+            self.on_refresh()
+        else:
+            _dev_log("[End-of-life] no change, kept")  # DEBUG rebuild log
 
     def showEvent(self, event):
         super().showEvent(event)
-        if self._shown_data is None or self._data_snapshot() != self._shown_data:
-            _dev_log("[End-of-life] page shown -> data changed, rebuild")  # DEBUG rebuild log
-            self.on_refresh()
-        else:
-            _dev_log("[End-of-life] page shown -> no change, kept")  # DEBUG rebuild log
+        self._refresh_if_changed()
 
     def _on_project_reloaded(self):
         _dev_log("[End-of-life] project loaded")  # DEBUG rebuild log

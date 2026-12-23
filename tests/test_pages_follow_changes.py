@@ -260,6 +260,28 @@ def test_end_of_life_cf_change_drops_the_confirmation(qapp, monkeypatch):
         page.deleteLater()
 
 
+def test_end_of_life_rebuilds_only_when_its_data_changed(qapp, monkeypatch):
+    eng = concrete_store()
+    ctl = SignalController(eng)
+    page = EndOfLife(controller=ctl)
+    try:
+        page.show()
+        qapp.processEvents()
+        built = []
+        original = page.on_refresh
+        monkeypatch.setattr(page, "on_refresh", lambda: (built.append(1), original()))
+        ctl.chunk_updated.emit("str_foundation")  # a save that changed nothing it shows
+        qapp.processEvents()
+        assert built == []
+        data = copy.deepcopy(eng.store["str_foundation"])
+        data["Pile"][0]["values"]["quantity"] = 99
+        ctl.save_chunk_data("str_foundation", data)
+        qapp.processEvents()
+        assert built == [1]
+    finally:
+        page.deleteLater()
+
+
 def test_transport_delete_tells_the_other_pages(qapp, monkeypatch):
     eng = StoreEngine({"str_foundation": {"Pile": []},
                        "transport_data": {"vehicles": [{"id": "v1", "materials": [], "state": {},
