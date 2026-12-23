@@ -1,7 +1,6 @@
 import json
 import math
 import datetime
-import time
 from three_ps_lcca_gui.gui.themes import get_token
 # load form_builder before validation_helpers: they import each other
 from ...utils.form_builder import form_builder  # noqa: F401
@@ -466,23 +465,6 @@ class TransportEmissions(QWidget):
 
         mat_index = _build_material_index(self.controller)
 
-        # Auto-clean stale material references (trashed or permanently deleted)
-        dirty = False
-        for entry in vehicles:
-            if entry.get("state", {}).get("in_trash", False):
-                continue
-            clean = []
-            for m in entry.get("materials", []):
-                uuid = m.get("uuid") if isinstance(m, dict) else m
-                item_data = mat_index.get(uuid)
-                if item_data and not item_data[0].get("state", {}).get("in_trash", False):
-                    clean.append(m)
-                else:
-                    dirty = True
-            entry["materials"] = clean
-        if dirty:
-            self.controller.engine.stage_update(chunk_name="transport_data", data=data)
-
         total_emission = 0.0
         cat_totals = {label: 0.0 for _, label in STRUCTURE_CHUNKS}
         active_count = 0
@@ -539,7 +521,12 @@ class TransportEmissions(QWidget):
     def _on_data_changed(self):
         # Hidden: skip; showEvent rebuilds if the data differs from what the cards show
         if self.isVisible():
-            QTimer.singleShot(0, self.on_refresh)
+            QTimer.singleShot(0, self._refresh_if_changed)
+
+    def _refresh_if_changed(self):
+        """Rebuild only when the data differs from what the cards were built from."""
+        if self._shown_data is None or self._data_snapshot() != self._shown_data:
+            self.on_refresh()
 
     # ── Actions ──────────────────────────────────────────────────────────
 
@@ -580,9 +567,7 @@ class TransportEmissions(QWidget):
                     item.setdefault("meta", {})["modified_on"] = datetime.datetime.now().isoformat()
                     changed = True
             if changed:
-                self.controller.engine.stage_update(chunk_name=chunk_id, data=chunk_data)
-                if hasattr(self.controller, "chunk_updated"):
-                    self.controller.chunk_updated.emit(chunk_id)
+                self.controller.save_chunk_data(chunk_id, chunk_data)
 
     def _open_add_dialog(self):
         assigned = self._get_assigned_uuids()
@@ -592,9 +577,8 @@ class TransportEmissions(QWidget):
             self._write_back_kg(dialog.kg_changes())
             data = get_chunk(self.controller, "transport_data")
             data.setdefault("vehicles", []).append(entry)
-            self.controller.engine.stage_update(chunk_name="transport_data", data=data)
-            self._mark_dirty()
-            QTimer.singleShot(0, self.on_refresh)
+            # chunk_updated rebuilds this page (queued) and tells the others
+            self.controller.save_chunk_data("transport_data", data)
 
     def _open_edit_dialog(self, entry_id: str):
         data = get_chunk(self.controller, "transport_data")
@@ -610,9 +594,7 @@ class TransportEmissions(QWidget):
             self._write_back_kg(dialog.kg_changes())
             vehicles = [updated if v.get("id") == entry_id else v for v in vehicles]
             data["vehicles"] = vehicles
-            self.controller.engine.stage_update(chunk_name="transport_data", data=data)
-            self._mark_dirty()
-            QTimer.singleShot(0, self.on_refresh)
+            self.controller.save_chunk_data("transport_data", data)
 
     def _trash_vehicle(self, entry_id: str):
         confirm = QMessageBox.question(
@@ -633,19 +615,7 @@ class TransportEmissions(QWidget):
                 break
 
         data["vehicles"] = vehicles
-        self.controller.engine.stage_update(chunk_name="transport_data", data=data)
-        self._mark_dirty()
-        QTimer.singleShot(0, self.on_refresh)
-
-    def _mark_dirty(self):
-        if self.controller and self.controller.engine:
-            eng = self.controller.engine
-            eng._last_keystroke_time = time.time()
-            eng._has_unsaved_changes = True
-            try:
-                eng.on_dirty(True)
-            except Exception as e:
-                print(f"[TransportEmissions] _mark_dirty: {e}")
+        self.controller.save_chunk_data("transport_data", data)
 
     def _compute(self) -> dict:
         """
@@ -747,8 +717,7 @@ class TransportEmissions(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
-        if self._shown_data is None or self._data_snapshot() != self._shown_data:
-            self.on_refresh()
+        self._refresh_if_changed()
 
     def _on_project_reloaded(self):
         self._shown_data = None

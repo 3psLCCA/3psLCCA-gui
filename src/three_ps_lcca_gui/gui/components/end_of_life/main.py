@@ -164,7 +164,7 @@ class _EndOfLifeActionDelegate(BaseActionDelegate):
 
     Per-row data stored in the action item's Qt.UserRole as a dict:
         {"btns": ["edit", "exclude"], "chunk_id": ..., "comp_name": ...,
-         "idx": ..., "item": ...}
+         "idx": ...}
     """
 
     _ICON_CFG = {
@@ -202,14 +202,9 @@ class _EndOfLifeActionDelegate(BaseActionDelegate):
             rects = self._btn_rects(option.rect, len(btn_keys))
             for i, key in enumerate(btn_keys):
                 if rects[i].contains(event.pos()):
-                    ci, cn, idx, it = (
-                        data["chunk_id"],
-                        data["comp_name"],
-                        data["idx"],
-                        data["item"],
-                    )
+                    ci, cn, idx = data["chunk_id"], data["comp_name"], data["idx"]
                     if key == "edit":
-                        self._handler._open_end_of_life_edit(ci, cn, idx, it)
+                        self._handler._open_end_of_life_edit(ci, cn, idx)
                     elif key == "exclude":
                         self._handler._toggle_inclusion(ci, cn, idx, False)
                     elif key == "include":
@@ -516,7 +511,7 @@ class EndOfLife(QWidget):
                 btns = ["edit"] if reason == REASON_INCOMPLETE else ["edit", "include"]
             table.add_row(category, item.get("values", {}), routes, reason, {
                 "btns": btns, "chunk_id": chunk_id, "comp_name": comp_name,
-                "idx": idx, "item": item,
+                "idx": idx,
             })
         table.update_height()
 
@@ -540,16 +535,17 @@ class EndOfLife(QWidget):
         if comp_name in data and data_index < len(data[comp_name]):
             target = data[comp_name][data_index]
             target["state"]["included_in_end_of_life"] = include
-            self.controller.engine.stage_update(chunk_name=chunk_id, data=data)
-            self._mark_dirty()
-            # tells every page; this one rebuilds through _on_structure_changed
-            self.controller.chunk_updated.emit(chunk_id)
+            # chunk_updated tells every page; this one rebuilds through _on_structure_changed
+            self.controller.save_chunk_data(chunk_id, data)
 
-    def _open_end_of_life_edit(
-        self, chunk_id: str, comp_name: str, data_index: int, item: dict
-    ):
+    def _open_end_of_life_edit(self, chunk_id: str, comp_name: str, data_index: int):
+        # read fresh, before and after the dialog: the item may have changed
+        # since the table was built
+        data = get_chunk(self.controller, chunk_id)
+        if comp_name not in data or data_index >= len(data[comp_name]):
+            return
         dialog = MaterialDialog(
-            comp_name, parent=self, data=item, end_of_life_only=True,
+            comp_name, parent=self, data=data[comp_name][data_index], end_of_life_only=True,
             currency=get_currency(self.controller),
             unit_system=get_unit_system(self.controller),
         )
@@ -567,20 +563,9 @@ class EndOfLife(QWidget):
                     "included_in_end_of_life", False
                 )
                 target["meta"]["modified_on"] = datetime.datetime.now().isoformat()
-                self.controller.engine.stage_update(chunk_name=chunk_id, data=data)
-                self._mark_dirty()
-                # tells every page (Carbon shares cf); this one rebuilds through _on_structure_changed
-                self.controller.chunk_updated.emit(chunk_id)
-
-    def _mark_dirty(self):
-        if self.controller and self.controller.engine:
-            eng = self.controller.engine
-            eng._last_keystroke_time = time.time()
-            eng._has_unsaved_changes = True
-            try:
-                eng.on_dirty(True)
-            except Exception:
-                pass
+                # chunk_updated tells every page (Carbon shares cf); this one
+                # rebuilds through _on_structure_changed
+                self.controller.save_chunk_data(chunk_id, data)
 
     def _compute(self) -> dict:
         """Sort every material into Included (End-of-life ticked and
