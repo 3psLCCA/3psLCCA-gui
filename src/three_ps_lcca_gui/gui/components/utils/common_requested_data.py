@@ -11,7 +11,7 @@ own self.controller, so each window reads only its own project.
 
 from __future__ import annotations
 
-from .countries_data import COUNTRY_TO_CODE
+from .countries_data import COUNTRIES, COUNTRY_TO_CODE, COUNTRY_TO_CURRENCY, CURRENCIES
 
 
 # ── Known chunks ─────────────────────────────────────────────────────────────
@@ -47,17 +47,26 @@ def get_all_data(controller) -> dict:
 
 
 # ── general_info ──────────────────────────────────────────────────────────────
+# Every page reads currency, country or units from general_info. If that chunk
+# is missing or blank (its files and manifest.json deleted), these readers fall
+# back so the pages still work; they only read, nothing is written or repaired.
+# Last resort: the New Project dialog's first choices.
 
 def get_general_info(controller) -> dict:
     return get_chunk(controller, "general_info")
 
 
 def get_currency(controller) -> str:
-    return get_general_info(controller)["project_currency"]
+    """general_info, else the currency of the project country."""
+    return (get_general_info(controller).get("project_currency")
+            or COUNTRY_TO_CURRENCY.get(get_project_country(controller), CURRENCIES[0]))
 
 
 def get_project_country(controller) -> str:
-    return get_general_info(controller)["project_country"]
+    """general_info, else Bridge Data (it saves the country too), else the default."""
+    return (get_general_info(controller).get("project_country")
+            or get_bridge_data(controller).get("project_country")
+            or COUNTRIES[0])
 
 
 def get_project_iso3(controller) -> str:
@@ -67,12 +76,13 @@ def get_project_iso3(controller) -> str:
 
 
 def get_unit_system(controller) -> str:
-    """"metric" or "imperial", chosen when the project was created."""
-    return get_general_info(controller)["unit_system"]
+    """"metric" or "imperial", chosen when the project was created (lower case,
+    whatever was saved); "metric" when none is saved, the only one offered."""
+    return (get_general_info(controller).get("unit_system") or "metric").lower()
 
 
 def get_project_name(controller) -> str:
-    return get_general_info(controller)["project_name"]
+    return get_general_info(controller).get("project_name", "")
 
 
 # ── bridge_data ───────────────────────────────────────────────────────────────
