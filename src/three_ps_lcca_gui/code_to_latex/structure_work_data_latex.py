@@ -9,6 +9,7 @@ from ..gui.components.structure.material_flags import (
 )
 from ..gui.components.utils.definitions import STRUCTURE_CHUNKS, UNIT_DISPLAY
 from ..gui.components.utils.unit_resolver import carbon_cf
+from ..gui.components.utils.carbon_status import carbon_reason
 from .SETTINGS import DECIMAL_PLACES_FOR_LATEX
 from .common_code import latex_layout, longtable_head
 
@@ -108,7 +109,6 @@ def collect_for_emissions(all_chunks: dict) -> tuple[defaultdict, defaultdict]:
                 if item.get("state", {}).get("in_trash", False):
                     continue
                 values = item.get("values", {})
-                state  = item.get("state", {})
                 key    = (category, comp_name)
 
                 carbon  = values.get("carbon_emissions") or {}
@@ -119,17 +119,17 @@ def collect_for_emissions(all_chunks: dict) -> tuple[defaultdict, defaultdict]:
                 unit    = UNIT_DISPLAY.get(values.get("unit", ""), values.get("unit", ""))
                 ef_unit = f"kgCO₂e/{carbon['unit']}" if carbon.get("unit") else ""
 
-                if state.get("included_in_carbon_emission") is True and cf is not None:
+                # the app's own check (Material Emissions), so the report agrees with Results
+                reason = carbon_reason(item)
+                if not reason:
                     included[key].append({
                         "material": values.get("material_name", ""),
                         "qty": qty, "unit": unit,
                         "cf": cf, "ef": ef,
                         "ef_unit": ef_unit,
-                        "total": qty * cf * ef,
+                        "total": qty * (cf or 0) * ef,
                     })
                 else:
-                    reason = ((values.get("exclusion_reason") or {}).get("carbon", "")
-                              if cf is not None else "") or "Incomplete Data"
                     excluded[key].append((values.get("material_name", ""), reason))
 
     return included, excluded

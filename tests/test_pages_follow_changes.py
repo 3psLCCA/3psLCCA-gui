@@ -4,53 +4,34 @@
 - restoring a trashed material puts it back on its deliveries, and Clear all
   takes the materials off them;
 - Transport rebuilds on show when the materials changed while it was hidden,
-  also by pages that send no chunk_updated (Material Emissions, Excel import)."""
+  also by pages that send no chunk_updated (Material Emissions, Excel import),
+  and showing it saves nothing;
+- a confirmed unit conversion holds only while the units and factor it was
+  checked with stay, whichever page changes them (Construction Works,
+  Transport's kg per unit, End-of-life's Edit);
+- the trash warning names Carbon Emissions and End-of-life only when the
+  material counts there;
+- Transport's saves tell the other pages (chunk_updated)."""
 import copy
-import json
 
 import pytest
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QMessageBox, QVBoxLayout, QWidget
 
-from three_ps_lcca_gui.core.safechunk_engine import ChunkStatus
 from three_ps_lcca_gui.gui.components.carbon_emission.widgets.transport_emissions import TransportEmissions
 from three_ps_lcca_gui.gui.components.structure.main import StructureTabView
+from three_ps_lcca_gui.gui.components.end_of_life.main import EndOfLife
+from three_ps_lcca_gui.gui.components.structure.widgets import manager
+from three_ps_lcca_gui.gui.components.utils.carbon_status import (
+    REASON_SUSPICIOUS, carbon_reason, conversion_key, is_conversion_confirmed,
+)
 from three_ps_lcca_gui.gui.components.utils.display_format import fmt_comma
-from fake_project import FakeController
+from fake_project import SignalController, StoreEngine
 
 
 @pytest.fixture(scope="module")
 def qapp():
     return QApplication.instance() or QApplication([])
-
-
-class StoreEngine:
-    """An open project kept in a dict."""
-    def __init__(self, store):
-        self.store = store
-
-    def is_active(self):
-        return True
-
-    def read_chunk(self, chunk_name):
-        return {"status": ChunkStatus.OK, "data": copy.deepcopy(self.store.get(chunk_name, {}))}
-
-    def stage_update(self, data, chunk_name):
-        self.store[chunk_name] = json.loads(json.dumps(data))
-
-
-class SignalController(QObject, FakeController):
-    chunk_updated = Signal(str)
-    material_trashed = Signal(str)
-    project_loaded = Signal()
-
-    def __init__(self, engine):
-        QObject.__init__(self)
-        FakeController.__init__(self, engine)
-
-    def save_chunk_data(self, chunk_name, data):
-        self.engine.stage_update(data, chunk_name)
-        self.chunk_updated.emit(chunk_name)
 
 
 def item(name, trashed, qty=1, transport_snapshot=None):
@@ -174,3 +155,164 @@ def test_clear_all_takes_the_materials_off_their_deliveries(qapp, monkeypatch):
     finally:
         host.close()
         host.deleteLater()
+
+
+def test_showing_transport_saves_nothing(qapp):
+    """A delivery's link to a trashed or deleted material is shown, not cleaned up on show."""
+    eng = StoreEngine({
+        "str_foundation": {"Pile": [item("A", True)]},
+        "transport_data": {"vehicles": [{
+            "id": "v1", "materials": [{"uuid": "A"}, {"uuid": "X"}], "state": {},
+            "vehicle": {"name": "Truck", "capacity": 1, "gross_weight": 2, "emission_factor": 1},
+            "route": {"distance_km": 1}}]},
+    })
+    staged = []
+    eng.stage_update = lambda data, chunk_name: staged.append(chunk_name)
+    page = TransportEmissions(controller=SignalController(eng))
+    try:
+        page.show()
+        qapp.processEvents()
+        assert staged == []
+    finally:
+        page.deleteLater()
+
+
+def carbon_item(name, cf_answer, confirmed=True, unit="t", den="m3"):
+    """Emission factor per den, carbon cf saved as given; confirmed: the user
+    confirmed this conversion on Material Emissions."""
+    i = item(name, False)
+    i["values"].update({"unit": unit, "carbon_emissions": {"value": 100, "unit": den, "src": ""},
+                        "cf": {unit: cf_answer}})
+    i["state"].update({"included_in_carbon_emission": True,
+                       "carbon_conversion_confirmed": conversion_key(i["values"]) if confirmed else None})
+    return i
+
+
+class FakeDialog:
+    """MaterialDialog stand-in: OK, returning the given get_values()."""
+    values = None
+
+    def __init__(self, *a, **k):
+        pass
+
+    def exec(self):
+        return True
+
+    def get_values(self):
+        return copy.deepcopy(self.values)
+
+
+@pytest.mark.parametrize("change,confirmed", [
+    ({}, True),                                    # nothing that the check used changed
+    ({"quantity": 5}, True),
+    ({"cf": {"t": {"m3": 1, "m2": 3}}}, True),     # only an End-of-life answer added
+    ({"cf": {"t": {"m3": 5}}}, False),             # factor
+    ({"unit": "kg"}, False),                       # material unit
+    ({"carbon_emissions": {"value": 100, "unit": "m2", "src": ""}}, False),  # carbon unit
+])
+def test_construction_works_edit_keeps_only_a_matching_confirmation(qapp, monkeypatch, change, confirmed):
+    eng = StoreEngine({"str_foundation": {"Pile": [carbon_item("Rebar", {"m3": 1})]},
+                       "str_component_registry": copy.deepcopy(REGISTRY)})
+    view = StructureTabView(controller=SignalController(eng))
+    new_values = copy.deepcopy(eng.store["str_foundation"]["Pile"][0]["values"])
+    new_values.update(change)
+    monkeypatch.setattr(FakeDialog, "values", {"values": new_values, "meta": {},
+                                               "state": {"included_in_carbon_emission": True}})
+    monkeypatch.setattr(manager, "MaterialDialog", FakeDialog)
+    try:
+        view.foundation_tab.open_edit_dialog("Pile", 0)
+        qapp.processEvents()
+        assert is_conversion_confirmed(eng.store["str_foundation"]["Pile"][0]) is confirmed
+    finally:
+        view.deleteLater()
+
+
+def concrete_store():
+    """Concrete in m3, emission factor per kg, 2400 kg in 1 m3, confirmed."""
+    return StoreEngine({"str_foundation": {"Pile": [carbon_item("A", {"kg": 2400}, unit="m3", den="kg")]},
+                        "transport_data": {"vehicles": []}})
+
+
+def test_transport_kg_change_drops_the_confirmation(qapp):
+    """Transport saves its kg per unit into the shared cf: a 1 there is
+    no longer what was confirmed, so it shows as Suspicious Data again."""
+    eng = concrete_store()
+    assert carbon_reason(eng.store["str_foundation"]["Pile"][0]) == ""
+    page = TransportEmissions(controller=SignalController(eng))
+    try:
+        page._write_back_kg({"A": 1})
+        assert carbon_reason(eng.store["str_foundation"]["Pile"][0]) == REASON_SUSPICIOUS
+    finally:
+        page.deleteLater()
+
+
+def test_end_of_life_cf_change_drops_the_confirmation(qapp, monkeypatch):
+    eng = concrete_store()
+    values = copy.deepcopy(eng.store["str_foundation"]["Pile"][0]["values"])
+    values["cf"] = {"m3": {"kg": 1}}
+    monkeypatch.setattr(FakeDialog, "values", {"values": values, "state": {"included_in_end_of_life": False}})
+    monkeypatch.setattr("three_ps_lcca_gui.gui.components.end_of_life.main.MaterialDialog", FakeDialog)
+    page = EndOfLife(controller=SignalController(eng))
+    try:
+        page._open_end_of_life_edit("str_foundation", "Pile", 0)
+        assert carbon_reason(eng.store["str_foundation"]["Pile"][0]) == REASON_SUSPICIOUS
+    finally:
+        page.deleteLater()
+
+
+def test_transport_delete_tells_the_other_pages(qapp, monkeypatch):
+    eng = StoreEngine({"str_foundation": {"Pile": []},
+                       "transport_data": {"vehicles": [{"id": "v1", "materials": [], "state": {},
+                                                        "vehicle": {"name": "Truck"}, "route": {}}]}})
+    ctl = SignalController(eng)
+    sent = []
+    ctl.chunk_updated.connect(sent.append)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.Yes)
+    page = TransportEmissions(controller=ctl)
+    try:
+        page._trash_vehicle("v1")
+        assert sent == ["transport_data"]
+        assert eng.store["transport_data"]["vehicles"][0]["state"]["in_trash"] is True
+    finally:
+        page.deleteLater()
+
+
+@pytest.mark.parametrize("confirmed,named", [(True, True), (False, False)])
+def test_trash_warning_names_carbon_only_when_counted(qapp, monkeypatch, confirmed, named):
+    """An unconfirmed suspicious material is still ticked but adds nothing."""
+    eng = StoreEngine({"str_foundation": {"Pile": [carbon_item("Rebar", {"m3": 1}, confirmed)]},
+                       "str_component_registry": copy.deepcopy(REGISTRY)})
+    view = StructureTabView(controller=SignalController(eng))
+    shown = []
+    monkeypatch.setattr(QMessageBox, "warning",
+                        lambda parent, title, text, *a: shown.append(text) or QMessageBox.Yes)
+    try:
+        view.foundation_tab.toggle_trash_status("Pile", 0, True)
+        qapp.processEvents()
+        assert any("Carbon Emissions" in t for t in shown) is named
+    finally:
+        view.deleteLater()
+
+
+EOL_COMPLETE = {"reuse": {"percentage": 50, "rate": 100, "unit": "t"},
+                "scrap": {"percentage": 50, "rate": 10, "unit": "t"},
+                "dumping": {"rate": 5, "unit": "t"}}
+
+
+@pytest.mark.parametrize("eol,named", [(EOL_COMPLETE, True), (None, False)])
+def test_trash_warning_names_end_of_life_only_when_counted(qapp, monkeypatch, eol, named):
+    """Ticked for End-of-life but incomplete: End-of-life leaves it out, so the warning does too."""
+    i = item("Steel", False, qty=10)
+    i["values"].update({"unit": "t", "end_of_life": eol})
+    i["state"]["included_in_end_of_life"] = True
+    eng = StoreEngine({"str_foundation": {"Pile": [i]}, "str_component_registry": copy.deepcopy(REGISTRY)})
+    view = StructureTabView(controller=SignalController(eng))
+    shown = []
+    monkeypatch.setattr(QMessageBox, "warning",
+                        lambda parent, title, text, *a: shown.append(text) or QMessageBox.Yes)
+    try:
+        view.foundation_tab.toggle_trash_status("Pile", 0, True)
+        qapp.processEvents()
+        assert any("End-of-life" in t for t in shown) is named
+    finally:
+        view.deleteLater()

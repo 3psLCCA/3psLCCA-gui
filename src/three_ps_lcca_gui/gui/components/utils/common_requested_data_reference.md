@@ -165,7 +165,8 @@ Read with `get_chunk(controller, "str_foundation")` (also `str_sub_structure`, `
                 "included_in_carbon_emission": bool | None, # None = not yet decided
                 "included_in_recyclability":   bool,
                 "allow_edit_checked":          bool,
-                "carbon_conversion_confirmed": bool,
+                "carbon_conversion_confirmed": list | None, # [unit, carbon unit, carbon cf] the user confirmed
+                                                            # on Material Emissions; holds while these match
             },
         },
         # ... more work items

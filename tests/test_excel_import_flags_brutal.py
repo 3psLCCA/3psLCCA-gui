@@ -1125,7 +1125,6 @@ def _mgr(engine):
         controller = FakeController(engine)
         chunk_name = "str_foundation"
         on_refresh = staticmethod(lambda: None)
-        save_current_state = staticmethod(lambda: None)
 
         def add_material(self, comp, values_dict):  # pragma: no cover - not reached
             raise AssertionError("should overwrite in place")

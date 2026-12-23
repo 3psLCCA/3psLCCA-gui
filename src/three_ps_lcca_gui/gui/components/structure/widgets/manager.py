@@ -17,7 +17,6 @@ from three_ps_lcca_gui.gui.theme import (
     SP1, SP2, SP3, SP4, SP5, SP8,
 )
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
-import time
 import uuid
 import datetime
 import traceback
@@ -31,6 +30,8 @@ from ...utils.display_format import fmt, fmt_comma
 from three_ps_lcca_gui.gui.styles import font
 from ...utils.icons import make_icon
 from ...utils.common_requested_data import get_chunk, get_currency, get_unit_system
+from ...utils.carbon_status import carbon_reason
+from ...end_of_life.main import is_eol_complete
 from three_ps_lcca_gui.gui._CONFIG import LOG_DATA_UPDATES
 
 # data update log: prints only with LOG_DATA_UPDATES on (_CONFIG.py)
@@ -393,7 +394,6 @@ class StructureManagerWidget(QWidget):
         _dev_log(f"[Construction Works] {self.chunk_name} > {comp_name}: added "
                  f"{new_entry.get('values', {}).get('material_name', '')!r}")  # DEBUG data update log
         self.controller.chunk_updated.emit(self.chunk_name)
-        self.save_current_state()
 
         if is_trash:
             self.on_refresh()
@@ -509,7 +509,6 @@ class StructureManagerWidget(QWidget):
                     _dev_log(f"[Construction Works] {self.chunk_name} > {comp_name}: updated "
                              f"{item_to_edit.get('values', {}).get('material_name', '')!r}")  # DEBUG data update log
                     self.controller.chunk_updated.emit(self.chunk_name)
-                    self.save_current_state()
 
                     def _do_edit():
                         self.data = current_data
@@ -602,10 +601,10 @@ class StructureManagerWidget(QWidget):
             state = item.get("state", {})
             impacts = []
 
-            if state.get("included_in_carbon_emission") is True:
+            if not carbon_reason(item):
                 impacts.append("• Carbon Emissions — this material contributes to carbon calculations")
 
-            if state.get("included_in_end_of_life") is True:
+            if state.get("included_in_end_of_life") is True and is_eol_complete(item.get("values", {})):
                 impacts.append("• End-of-life — this material is included in end-of-life calculations")
 
             transport = get_chunk(self.controller, "transport_data")
@@ -655,7 +654,6 @@ class StructureManagerWidget(QWidget):
                 self._page_registry = registry[self.chunk_name]
                 self._save_registry(registry)
         self.controller.chunk_updated.emit(self.chunk_name)
-        self.save_current_state()
 
         if should_trash and mat_uuid:
             self.controller.material_trashed.emit(mat_uuid)
@@ -719,7 +717,6 @@ class StructureManagerWidget(QWidget):
             current_data.setdefault(clean_name, [])
             self.controller.engine.stage_update(chunk_name=self.chunk_name, data=current_data)
             _dev_log(f"[Construction Works] {self.chunk_name}: added component {clean_name!r} (no chunk_updated)")  # DEBUG data update log
-            self.save_current_state()
             if revived:
                 self.on_refresh()  # back in its old position, not at the bottom
                 return
@@ -764,7 +761,6 @@ class StructureManagerWidget(QWidget):
         self._page_registry = page_reg
         self._save_registry(registry)
         self.controller.chunk_updated.emit(self.chunk_name)
-        self.save_current_state()
         self.on_refresh()
 
     def delete_component(self, name):
@@ -790,7 +786,6 @@ class StructureManagerWidget(QWidget):
             _dev_log(f"[Construction Works] {self.chunk_name} > {name}: moved {active_count} item(s) to trash")  # DEBUG data update log
             # is_deleted stays False — section remains visible with empty table
             self.controller.chunk_updated.emit(self.chunk_name)
-            self.save_current_state()
             self.data = current_data
             self.refresh_ui()
             main_view = self.window().findChild(QWidget, "StructureTabView")
@@ -812,7 +807,6 @@ class StructureManagerWidget(QWidget):
             self._save_registry(registry)
             _dev_log(f"[Construction Works] {self.chunk_name}: deleted component {name!r}")  # DEBUG data update log
             self.controller.chunk_updated.emit(self.chunk_name)
-            self.save_current_state()
             self.data = current_data
             self.refresh_ui()
 
@@ -821,15 +815,5 @@ class StructureManagerWidget(QWidget):
         freeze_widgets(frozen, self.add_comp_btn, *self._add_material_btns, *self._del_comp_btns)
         for table in self.sections.values():
             table.freeze(frozen)
-
-    def save_current_state(self):
-        if self.controller and self.controller.engine:
-            eng = self.controller.engine
-            eng._last_keystroke_time = time.time()
-            eng._has_unsaved_changes = True
-            try:
-                eng.on_dirty(True)
-            except Exception:
-                pass
 
 

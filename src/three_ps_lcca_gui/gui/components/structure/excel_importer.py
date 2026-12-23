@@ -85,6 +85,7 @@ from ..utils.unit_resolver import (
     carbon_cf, eol_fields,
 )
 from ..utils.common_requested_data import get_chunk, get_currency, get_unit_system
+from ..utils.carbon_status import carbon_group
 from ..utils.table_widgets import TableCard, fit_to_contents
 from three_ps_lcca_gui.gui.assets.themes.column_style import apply_column_style
 from PySide6.QtWidgets import QPlainTextEdit
@@ -571,11 +572,6 @@ def verify_schema(parsed: dict[str, list[dict]]) -> dict[str, list[dict]]:
 # ---------------------------------------------------------------------------
 
 
-def _carbon(values: dict) -> dict:
-    """The nested carbon_emissions group of material values; {} when there is none."""
-    return values.get("carbon_emissions") or {}
-
-
 def _record_values(record: dict) -> dict:
     """A record's cells as the material values MaterialDialog.get_values() gives."""
 
@@ -649,8 +645,8 @@ def record_to_material_dict(record: dict) -> dict:
             "db_original": build_excel_snapshot(original or record),
         },
         "state": {
-            "included_in_carbon_emission": (_carbon(values).get("value") or 0) > 0
-                                           and bool(_carbon(values).get("unit")),
+            "included_in_carbon_emission": (carbon_group(values).get("value") or 0) > 0
+                                           and bool(carbon_group(values).get("unit")),
             "included_in_end_of_life": values["end_of_life"] is not None,
         },
         # Top-level routing/control flags - consumed before add_material() is called
@@ -677,17 +673,16 @@ def _validate_for_engine(
     and StructureManagerWidget.open_dialog(). No more, no less.
 
     *values_dict* is the structured dict from record_to_material_dict()
-    ({values, meta, state}).  Mutates values_dict["state"] in-place for
-    auto-exclusions.
+    ({values, meta, state}).
     Returns a list of block reasons - empty = safe to call add_material().
 
     HARD BLOCKS (row skipped entirely):
       1-2. whatever check_material() refuses  - the Add Material rules
       3. duplicate material_name in component - open_dialog warning block
 
-    AUTO-EXCLUSIONS (row imports, flag silently set to False):
-      4. state.included_in_carbon_emission → False if EF <= 0 or CF <= 0
-    (End-of-life needs none: it is only saved when a rate is not 0 or blank)
+    No row's Include is changed here: a row with no emission factor or
+    conversion factor shows as Incomplete Data on Material Emissions
+    (carbon_status.carbon_reason), and counts once it is completed.
     """
     v = values_dict.get("values", {})
     st = values_dict.get("state", {})
@@ -700,8 +695,8 @@ def _validate_for_engine(
             quantity=v.get("quantity"),
             rate=v.get("rate"),
             carbon_on=st.get("included_in_carbon_emission") is True,
-            carbon_den=_carbon(v).get("unit") or "",
-            emission=_carbon(v).get("value"),
+            carbon_den=carbon_group(v).get("unit") or "",
+            emission=carbon_group(v).get("value"),
             conversion=carbon_cf(v),
             eol_on=st.get("included_in_end_of_life") is True,
             **eol_fields(v),
@@ -727,22 +722,6 @@ def _validate_for_engine(
                 )
         except Exception:
             pass  # can't check → allow through
-
-    # Return early if hard blocks found - no point running auto-exclusions
-    if reasons:
-        return reasons
-
-    state = values_dict.setdefault("state", {})
-
-    # ── 4. carbon auto-exclusion ─────────────────────────────────────────────
-    if state.get("included_in_carbon_emission") is True:
-        try:
-            ef = float(_carbon(v).get("value") or 0)
-        except (ValueError, TypeError):
-            ef = 0.0
-        cf = carbon_cf(v) or 0
-        if ef <= 0 or cf <= 0:
-            state["included_in_carbon_emission"] = False
 
     return reasons
 
@@ -1993,7 +1972,6 @@ def _emit_result(
                             def __init__(self, mgr, chunk):
                                 self.controller = mgr.controller
                                 self.chunk_name = chunk
-                                self.save_current_state = mgr.save_current_state
                                 self.on_refresh = lambda: None  # deferred
                                 self._page_registry = {}
                                 self._del_comp_btn_map = {}
@@ -2032,7 +2010,6 @@ def _emit_result(
 
     # Single batch refresh + save after all rows written
     try:
-        manager.save_current_state()
         manager.on_refresh()
     except Exception as exc:
         failures.append(f"Warning: post-import refresh failed - {exc}")

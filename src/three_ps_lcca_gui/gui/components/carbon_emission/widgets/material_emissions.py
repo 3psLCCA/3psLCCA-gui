@@ -3,6 +3,7 @@ from three_ps_lcca_gui.gui._CONFIG import LOG_DATA_UPDATES
 from three_ps_lcca_gui.gui.theme import SP1, SP2, SP3, SP4, FS_MD, FS_SECTION, FW_BOLD
 from three_ps_lcca_gui.gui.styles import font
 from .transport_emissions import _named_label, _stat_grid
+from ...structure.widgets.material_dialog import MaterialDialog
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -15,12 +16,21 @@ from PySide6.QtWidgets import (
     QToolTip,
     QStyleOptionViewItem,
 )
-from PySide6.QtCore import Qt, QTimer, QRect, QEvent, QModelIndex
+from PySide6.QtCore import Qt, QTimer, QEvent, QModelIndex
 import datetime
 import json
 import time
 
-from ...utils.unit_resolver import analyze_conversion_sympy, carbon_cf
+from ...utils.unit_resolver import carbon_cf
+from ...utils.carbon_status import (
+    REASON_INCOMPLETE,
+    REASON_SUSPICIOUS,
+    BLANK,
+    carbon_group,
+    carbon_reason,
+    cf_missing,
+    conversion_key,
+)
 from ...utils.definitions import UNIT_DISPLAY
 from ...utils.common_requested_data import get_chunk, get_currency, get_unit_system
 from ...utils.display_format import fmt, fmt_comma
@@ -59,17 +69,6 @@ def _fmt_carbon_unit(carbon_unit: str) -> str:
     return unit
 
 
-# Cache for unit analysis - keyed by (unit, carbon_denom, conv_factor)
-_analysis_cache: dict = {}
-
-
-def _cached_analysis(unit: str, carbon_denom: str, conv_factor) -> dict:
-    key = (unit, carbon_denom, str(conv_factor))
-    if key not in _analysis_cache:
-        _analysis_cache[key] = analyze_conversion_sympy(unit, carbon_denom, conv_factor)
-    return _analysis_cache[key]
-
-
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
@@ -81,53 +80,23 @@ CHUNKS = [
     ("str_misc", "Misc"),
 ]
 
-REASON_INCOMPLETE  = "Incomplete Data"
-REASON_SUSPICIOUS  = "Suspicious Data"
-REASON_EXCLUDED    = "Manually Excluded"
-
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
 
-_NA = {None, ""}
-
-
-def _carbon(v: dict) -> dict:
-    """The item's nested carbon_emissions group {value, unit, src}; {} when off."""
-    return v.get("carbon_emissions") or {}
 
 
 def _carbon_label(v: dict) -> str:
     """Display unit of the emission factor, e.g. kgCO₂e/m³ ("" when no unit)."""
-    unit = _carbon(v).get("unit")
+    unit = carbon_group(v).get("unit")
     return _fmt_carbon_unit(f"kgCO₂e/{unit}") if unit else ""
-
-
-def _cf_missing(v: dict) -> bool:
-    """Both units are set but the factor between them isn't given."""
-    return bool(v.get("unit") and _carbon(v).get("unit")) and carbon_cf(v) is None
-
-
-def is_carbon_valid(item) -> bool:
-    """Valid when the carbon_emissions value is non-zero and its cf is known
-    (a missing carbon unit is left to the unit check: Suspicious Data)."""
-    v = item.get("values", {})
-    if _cf_missing(v):
-        return False
-    try:
-        emission_raw = _carbon(v).get("value")
-        if emission_raw in _NA:
-            return False
-        return float(emission_raw) != 0
-    except (TypeError, ValueError):
-        return False
 
 
 def _num(raw):
     """Float value of a stored field, or None when blank or not a number."""
-    if raw in _NA:
+    if raw in BLANK:
         return None
     try:
         return float(raw)
@@ -155,26 +124,26 @@ def _issues(result: dict) -> dict:
     iss = {k: [] for k in ("ef_missing", "cf_missing", "no_unit", "mismatch", "manual",
                            "zero", "neg_ef", "neg_qty")}
     # Excluded items, by what actually keeps them out
-    for _cat, _ci, _cn, _idx, item, reason, _an in result["excluded_items"]:
+    for _cat, _ci, _cn, _idx, item, reason in result["excluded_items"]:
         v = item.get("values", {})
         name = _item_name(v)
         if reason == REASON_INCOMPLETE:
-            if _cf_missing(v):
+            if cf_missing(v):
                 iss["cf_missing"].append(name)
-            if not _num(_carbon(v).get("value")):
+            if not _num(carbon_group(v).get("value")):
                 iss["ef_missing"].append(name)
         elif reason == REASON_SUSPICIOUS:
-            if not (_carbon(v).get("unit") or "").strip():
+            if not (carbon_group(v).get("unit") or "").strip():
                 iss["no_unit"].append(name)
             else:
                 iss["mismatch"].append(name)
         else:
             iss["manual"].append(name)
     # Included items whose numbers look wrong
-    for _cat, _ci, _cn, _idx, item, carbon, _an in result["included_items"]:
+    for _cat, _ci, _cn, _idx, item, carbon in result["included_items"]:
         v = item.get("values", {})
         name = _item_name(v)
-        if (_num(_carbon(v).get("value")) or 0) < 0:
+        if (_num(carbon_group(v).get("value")) or 0) < 0:
             iss["neg_ef"].append(name)
         qty = _num(v.get("quantity"))
         if qty is not None and qty < 0:
@@ -193,7 +162,7 @@ def calc_carbon(item: dict) -> float:
         return (
             float(v.get("quantity") or 0)
             * (carbon_cf(v) or 0)
-            * float(_carbon(v).get("value") or 0)
+            * float(carbon_group(v).get("value") or 0)
         )
     except (TypeError, ValueError):
         return 0.0
@@ -215,7 +184,7 @@ class _CarbonActionDelegate(BaseActionDelegate):
 
     Per-row data is stored in the action item's Qt.UserRole as a dict:
         {"btns": ["edit", "exclude"], "chunk_id": ..., "comp_name": ...,
-         "idx": ..., "item": ...}
+         "idx": ...}
     """
 
     _ICON_CFG = {
@@ -253,14 +222,9 @@ class _CarbonActionDelegate(BaseActionDelegate):
             rects = self._btn_rects(option.rect, len(btn_keys))
             for i, key in enumerate(btn_keys):
                 if rects[i].contains(event.pos()):
-                    ci, cn, idx, it = (
-                        data["chunk_id"],
-                        data["comp_name"],
-                        data["idx"],
-                        data["item"],
-                    )
+                    ci, cn, idx = data["chunk_id"], data["comp_name"], data["idx"]
                     if key == "edit":
-                        self._handler._open_emission_edit(ci, cn, idx, it)
+                        self._handler._open_emission_edit(ci, cn, idx)
                     elif key == "exclude":
                         self._handler._toggle_inclusion(ci, cn, idx, False)
                     elif key == "include":
@@ -452,72 +416,18 @@ class MaterialEmissions(QWidget):
             QTimer.singleShot(0, lambda: _dev_log(
                 f"[Material Emissions] rebuilt in {(time.perf_counter() - _t0) * 1000:.0f} ms"))
 
-        included_items = []
-        excluded_items = []
-        cat_totals = {label: 0.0 for _, label in CHUNKS}
-        total_carbon = 0.0
-        total_count = 0
-        included_count = 0
-
-        for chunk_id, category in CHUNKS:
-            data = get_chunk(self.controller, chunk_id)
-            for comp_name, items in data.items():
-                for idx, item in enumerate(items):
-                    if item.get("state", {}).get("in_trash", False):
-                        continue
-
-                    total_count += 1
-                    v = item.get("values", {})
-                    state = item.get("state", {})
-
-                    carbon_denom = _carbon(v).get("unit") or ""
-
-                    # Unit resolver analysis (cached - same inputs always yield same result)
-                    analysis = _cached_analysis(
-                        v.get("unit", ""), carbon_denom, carbon_cf(v)
-                    )
-
-                    valid = is_carbon_valid(item)
-                    is_included_flag = state.get("included_in_carbon_emission") is True
-                    is_confirmed = state.get("carbon_conversion_confirmed", False)
-                    suspicious = valid and analysis["is_suspicious"] and not is_confirmed
-
-                    if suspicious and is_included_flag:
-                        state["included_in_carbon_emission"] = False
-                        is_included_flag = False
-                        self.controller.engine.stage_update(chunk_name=chunk_id, data=data)
-
-                    if valid and is_included_flag and not suspicious:
-                        included_count += 1
-                        carbon = calc_carbon(item)
-                        total_carbon += carbon
-                        cat_totals[category] += carbon
-                        v.setdefault("exclusion_reason", {})["carbon"] = ""
-                        included_items.append(
-                            (category, chunk_id, comp_name, idx, item, carbon, analysis)
-                        )
-                    else:
-                        reason = (
-                            REASON_INCOMPLETE
-                            if not valid
-                            else (REASON_SUSPICIOUS if suspicious else REASON_EXCLUDED)
-                        )
-                        v.setdefault("exclusion_reason", {})["carbon"] = reason
-                        excluded_items.append(
-                            (category, chunk_id, comp_name, idx, item, reason, analysis)
-                        )
-                    self.controller.engine.stage_update(chunk_name=chunk_id, data=data)
-
-        self._populate_included(included_items)
-        self._populate_excluded(excluded_items)
-        self._update_summary(total_carbon, included_count, total_count, cat_totals)
+        result = self._compute()
+        self._populate_included(result["included_items"])
+        self._populate_excluded(result["excluded_items"])
+        self._update_summary(result["total_carbon"], result["included_count"],
+                             result["total_count"], result["cat_totals"])
         self._shown_data = self._data_snapshot()
 
     def _populate_included(self, items):
         t = self.included_table
         t.setUpdatesEnabled(False)
         t.clear_rows()
-        for category, chunk_id, comp_name, idx, item, carbon, analysis in items:
+        for category, chunk_id, comp_name, idx, item, carbon in items:
             v = item.get("values", {})
             row = t.rowCount()
             t.insertRow(row)
@@ -532,8 +442,8 @@ class MaterialEmissions(QWidget):
             t.setItem(row, 2, _ri(fmt(v.get("quantity", 0))))
             t.setItem(row, 3, QTableWidgetItem(_fmt_unit(v.get("unit", ""))))
             _cf_raw = carbon_cf(v)
-            t.setItem(row, 4, _ri(fmt(_cf_raw) if _cf_raw not in _NA else "-"))
-            t.setItem(row, 5, _ri(fmt(_carbon(v).get("value"))))
+            t.setItem(row, 4, _ri(fmt(_cf_raw) if _cf_raw not in BLANK else "-"))
+            t.setItem(row, 5, _ri(fmt(carbon_group(v).get("value"))))
             t.setItem(
                 row, 6, QTableWidgetItem(_carbon_label(v))
             )
@@ -550,7 +460,6 @@ class MaterialEmissions(QWidget):
                     "chunk_id": chunk_id,
                     "comp_name": comp_name,
                     "idx": idx,
-                    "item": item,
                 },
             )
             action_item.setFlags(Qt.ItemIsEnabled)
@@ -563,7 +472,7 @@ class MaterialEmissions(QWidget):
         t = self.excluded_table
         t.setUpdatesEnabled(False)
         t.clear_rows()
-        for category, chunk_id, comp_name, idx, item, reason, analysis in items:
+        for category, chunk_id, comp_name, idx, item, reason in items:
             v = item.get("values", {})
             row = t.rowCount()
             t.insertRow(row)
@@ -578,8 +487,8 @@ class MaterialEmissions(QWidget):
             t.setItem(row, 2, _ri(fmt(v.get("quantity", 0))))
             t.setItem(row, 3, QTableWidgetItem(_fmt_unit(v.get("unit", ""))))
             _cf_raw = carbon_cf(v)
-            t.setItem(row, 4, _ri(fmt(_cf_raw) if _cf_raw not in _NA else "-"))
-            t.setItem(row, 5, _ri(fmt(_carbon(v).get("value"))))
+            t.setItem(row, 4, _ri(fmt(_cf_raw) if _cf_raw not in BLANK else "-"))
+            t.setItem(row, 5, _ri(fmt(carbon_group(v).get("value"))))
             t.setItem(
                 row, 6, QTableWidgetItem(_carbon_label(v))
             )
@@ -599,7 +508,6 @@ class MaterialEmissions(QWidget):
                     "chunk_id": chunk_id,
                     "comp_name": comp_name,
                     "idx": idx,
-                    "item": item,
                 },
             )
             action_item.setFlags(Qt.ItemIsEnabled)
@@ -620,181 +528,43 @@ class MaterialEmissions(QWidget):
         ):
             lbl.setText(f"{fmt_comma(cat_totals.get(cat, 0))} kgCO₂e")
 
-    def _find_row(self, table, chunk_id, comp_name, idx) -> int:
-        """Row whose Action cell holds this item, or -1."""
-        action_col = table.columnCount() - 1
-        for row in range(table.rowCount()):
-            cell = table.item(row, action_col)
-            if cell:
-                d = cell.data(Qt.UserRole)
-                if (d and d.get("chunk_id") == chunk_id
-                        and d.get("comp_name") == comp_name
-                        and d.get("idx") == idx):
-                    return row
-        return -1
-
-    def _refresh_summary_only(self):
-        result = self._compute()
-        self._update_summary(
-            result["total_carbon"],
-            result["included_count"],
-            result["total_count"],
-            result["cat_totals"],
-        )
-
-    def _do_move_row(self, src_row: int, include: bool, item_data: dict,
-                     category: str, chunk_id: str, comp_name: str, idx: int):
-        """Move one row between tables. include=True: excluded→included."""
-
-        def _ri(text):
-            it = QTableWidgetItem(text)
-            it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            return it
-
-        src = self.excluded_table if include else self.included_table
-        src.removeRow(src_row)
-        src.update_height()
-
-        v = item_data.get("values", {})
-        carbon_denom = _carbon(v).get("unit") or ""
-        analysis = _cached_analysis(v.get("unit", ""), carbon_denom, carbon_cf(v))
-        _cf_raw = carbon_cf(v)
-
-        if include:
-            # Block re-inclusion of a suspicious unconfirmed item
-            is_confirmed = item_data.get("state", {}).get("carbon_conversion_confirmed", False)
-            if analysis["is_suspicious"] and not is_confirmed:
-                # Leave it in excluded; ensure flag and reason are correct in data
-                data = get_chunk(self.controller, chunk_id)
-                if comp_name in data and idx < len(data[comp_name]):
-                    data[comp_name][idx]["state"]["included_in_carbon_emission"] = False
-                    data[comp_name][idx]["values"].setdefault("exclusion_reason", {})["carbon"] = REASON_SUSPICIOUS
-                    self.controller.engine.stage_update(chunk_name=chunk_id, data=data)
-                QTimer.singleShot(0, self.on_refresh)
-                return
-
-            # Clear reason when successfully moving to included
-            live_data = get_chunk(self.controller, chunk_id)
-            if comp_name in live_data and idx < len(live_data[comp_name]):
-                live_data[comp_name][idx]["values"].setdefault("exclusion_reason", {})["carbon"] = ""
-                self.controller.engine.stage_update(chunk_name=chunk_id, data=live_data)
-
-            t = self.included_table
-            carbon = calc_carbon(item_data)
-            row = t.rowCount()
-            t.insertRow(row)
-            t.setItem(row, 0, QTableWidgetItem(category))
-            t.setItem(row, 1, QTableWidgetItem(v.get("material_name", "")))
-            t.setItem(row, 2, _ri(fmt(v.get("quantity", 0))))
-            t.setItem(row, 3, QTableWidgetItem(_fmt_unit(v.get("unit", ""))))
-            t.setItem(row, 4, _ri(fmt(_cf_raw) if _cf_raw not in _NA else "-"))
-            t.setItem(row, 5, _ri(fmt(_carbon(v).get("value"))))
-            t.setItem(row, 6, QTableWidgetItem(_carbon_label(v)))
-            carbon_item = QTableWidgetItem(fmt(carbon))
-            carbon_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            t.setItem(row, 7, carbon_item)
-            row_data = {"btns": ["edit", "exclude"], "chunk_id": chunk_id,
-                        "comp_name": comp_name, "idx": idx, "item": item_data}
-            action_item = QTableWidgetItem()
-            action_item.setData(Qt.UserRole, row_data)
-            action_item.setFlags(Qt.ItemIsEnabled)
-            t.setItem(row, 8, action_item)
-        else:
-            # Write reason when moving to excluded
-            live_data = get_chunk(self.controller, chunk_id)
-            if comp_name in live_data and idx < len(live_data[comp_name]):
-                live_data[comp_name][idx]["values"].setdefault("exclusion_reason", {})["carbon"] = REASON_EXCLUDED
-                self.controller.engine.stage_update(chunk_name=chunk_id, data=live_data)
-
-            t = self.excluded_table
-            row = t.rowCount()
-            t.insertRow(row)
-            t.setItem(row, 0, QTableWidgetItem(category))
-            t.setItem(row, 1, QTableWidgetItem(v.get("material_name", "")))
-            t.setItem(row, 2, _ri(fmt(v.get("quantity", 0))))
-            t.setItem(row, 3, QTableWidgetItem(_fmt_unit(v.get("unit", ""))))
-            t.setItem(row, 4, _ri(fmt(_cf_raw) if _cf_raw not in _NA else "-"))
-            t.setItem(row, 5, _ri(fmt(_carbon(v).get("value"))))
-            t.setItem(row, 6, QTableWidgetItem(_carbon_label(v)))
-            t.setItem(row, 7, QTableWidgetItem(REASON_EXCLUDED))
-            row_data = {"btns": ["edit", "include"], "chunk_id": chunk_id,
-                        "comp_name": comp_name, "idx": idx, "item": item_data}
-            action_item = QTableWidgetItem()
-            action_item.setData(Qt.UserRole, row_data)
-            action_item.setFlags(Qt.ItemIsEnabled)
-            t.setItem(row, 8, action_item)
-
-        t.update_height()
-        self._refresh_summary_only()
-        self._shown_data = self._data_snapshot()
-
     def _toggle_inclusion(
         self, chunk_id: str, comp_name: str, data_index: int, include: bool
     ):
         data = get_chunk(self.controller, chunk_id)
         if comp_name in data and data_index < len(data[comp_name]):
-            target = data[comp_name][data_index]
-            target["state"]["included_in_carbon_emission"] = include
-            target["values"].setdefault("exclusion_reason", {})["carbon"] = "" if include else REASON_EXCLUDED
-            self.controller.engine.stage_update(chunk_name=chunk_id, data=data)
-            self._mark_dirty()
+            data[comp_name][data_index]["state"]["included_in_carbon_emission"] = include
+            # chunk_updated rebuilds this page (queued, after the click) and tells the others
+            self.controller.save_chunk_data(chunk_id, data)
 
-            src_main = self.included_table if not include else self.excluded_table
-            src_row = self._find_row(src_main, chunk_id, comp_name, data_index)
-
-            if src_row >= 0:
-                category = (src_main.item(src_row, 0).text()
-                            if src_main.item(src_row, 0) else "")
-                action_col = src_main.columnCount() - 1
-                item_snap = src_main.item(src_row, action_col).data(Qt.UserRole)["item"]
-
-                def _do(r=src_row, inc=include, idata=item_snap, cat=category,
-                        ci=chunk_id, cn=comp_name, di=data_index):
-                    self._do_move_row(r, inc, idata, cat, ci, cn, di)
-
-                QTimer.singleShot(0, _do)
-            else:
-                QTimer.singleShot(0, self.on_refresh)
-
-    def _open_emission_edit(
-        self, chunk_id: str, comp_name: str, data_index: int, item: dict
-    ):
-        from ...structure.widgets.material_dialog import MaterialDialog
-
-        dialog = MaterialDialog(comp_name, parent=self, data=item, emissions_only=True,
+    def _open_emission_edit(self, chunk_id: str, comp_name: str, data_index: int):
+        # read fresh, before and after the dialog: the item may have changed
+        # since the table was built
+        data = get_chunk(self.controller, chunk_id)
+        if comp_name not in data or data_index >= len(data[comp_name]):
+            return
+        dialog = MaterialDialog(comp_name, parent=self, data=data[comp_name][data_index],
+                                emissions_only=True,
                                 currency=get_currency(self.controller),
                                 unit_system=get_unit_system(self.controller))
         if dialog.exec():
             vals = dialog.get_values()
             v_vals = vals.get("values", {})
             data = get_chunk(self.controller, chunk_id)
-            if comp_name in data and data_index < len(data[comp_name]):
-                target = data[comp_name][data_index]
-                target["values"]["carbon_emissions"] = v_vals.get("carbon_emissions")
-                # the conversion factors are shared with End-of-life (one answer per
-                # kind of unit); the dialog keeps End-of-life's answers in them
-                target["values"]["cf"] = v_vals.get("cf")
-                target["values"].setdefault("exclusion_reason", {})["carbon"] = ""
-                target["state"]["included_in_carbon_emission"] = vals.get("state", {}).get(
-                    "included_in_carbon_emission", True
-                )
-                target["state"]["carbon_conversion_confirmed"] = True
-                target["meta"]["modified_on"] = datetime.datetime.now().isoformat()
-                self.controller.engine.stage_update(chunk_name=chunk_id, data=data)
-                self._mark_dirty()
-                QTimer.singleShot(0, self.on_refresh)
-
-    def _mark_dirty(self):
-        if self.controller and self.controller.engine:
-            import time
-
-            eng = self.controller.engine
-            eng._last_keystroke_time = time.time()
-            eng._has_unsaved_changes = True
-            try:
-                eng.on_dirty(True)
-            except:
-                pass
+            if comp_name not in data or data_index >= len(data[comp_name]):
+                return
+            target = data[comp_name][data_index]
+            target["values"]["carbon_emissions"] = v_vals.get("carbon_emissions")
+            # the conversion factors are shared with End-of-life (one answer per
+            # kind of unit); the dialog keeps End-of-life's answers in them
+            target["values"]["cf"] = v_vals.get("cf")
+            target["state"]["included_in_carbon_emission"] = vals.get("state", {}).get(
+                "included_in_carbon_emission", True
+            )
+            # the user checked this conversion: it holds while units and factor stay as now
+            target["state"]["carbon_conversion_confirmed"] = conversion_key(target["values"])
+            target["meta"]["modified_on"] = datetime.datetime.now().isoformat()
+            self.controller.save_chunk_data(chunk_id, data)
 
     def _compute(self) -> dict:
         """
@@ -825,42 +595,20 @@ class MaterialEmissions(QWidget):
                     if item.get("state", {}).get("in_trash", False):
                         continue
                     total_count += 1
-                    v = item.get("values", {})
-                    state = item.get("state", {})
-                    carbon_denom = _carbon(v).get("unit") or ""
-                    analysis = _cached_analysis(
-                        v.get("unit", ""), carbon_denom, carbon_cf(v)
-                    )
-                    valid = is_carbon_valid(item)
-                    is_included_flag = state.get("included_in_carbon_emission") is True
-                    is_confirmed = state.get("carbon_conversion_confirmed", False)
-                    suspicious = valid and analysis["is_suspicious"] and not is_confirmed
-
-                    if suspicious and is_included_flag:
-                        state["included_in_carbon_emission"] = False
-                        is_included_flag = False
-                        self.controller.engine.stage_update(chunk_name=chunk_id, data=data)
-
-                    if valid and is_included_flag and not suspicious:
+                    # read only: the reason is worked out here, nothing is saved
+                    reason = carbon_reason(item)
+                    if not reason:
                         included_count += 1
                         carbon = calc_carbon(item)
                         total_carbon += carbon
                         cat_totals[category] += carbon
-                        v.setdefault("exclusion_reason", {})["carbon"] = ""
                         included_items.append(
-                            (category, chunk_id, comp_name, idx, item, carbon, analysis)
+                            (category, chunk_id, comp_name, idx, item, carbon)
                         )
                     else:
-                        reason = (
-                            REASON_INCOMPLETE
-                            if not valid
-                            else (REASON_SUSPICIOUS if suspicious else REASON_EXCLUDED)
-                        )
-                        v.setdefault("exclusion_reason", {})["carbon"] = reason
                         excluded_items.append(
-                            (category, chunk_id, comp_name, idx, item, reason, analysis)
+                            (category, chunk_id, comp_name, idx, item, reason)
                         )
-                    self.controller.engine.stage_update(chunk_name=chunk_id, data=data)
 
         return {
             "total_carbon": total_carbon,
@@ -961,16 +709,20 @@ class MaterialEmissions(QWidget):
     def _on_structure_changed(self, name):
         # Hidden: skip; showEvent rebuilds if the data differs from what the table was built from
         if self.isVisible():
-            _dev_log(f"[Material Emissions] {name} changed -> rebuild queued")  # DEBUG rebuild log
-            QTimer.singleShot(0, self.on_refresh)
+            _dev_log(f"[Material Emissions] {name} changed -> check queued")  # DEBUG rebuild log
+            QTimer.singleShot(0, self._refresh_if_changed)
+
+    def _refresh_if_changed(self):
+        """Rebuild only when the data differs from what the tables were built from."""
+        if self._shown_data is None or self._data_snapshot() != self._shown_data:
+            _dev_log("[Material Emissions] data changed, rebuild")  # DEBUG rebuild log
+            self.on_refresh()
+        else:
+            _dev_log("[Material Emissions] no change, kept")  # DEBUG rebuild log
 
     def showEvent(self, event):
         super().showEvent(event)
-        if self._shown_data is None or self._data_snapshot() != self._shown_data:
-            _dev_log("[Material Emissions] page shown -> data changed, rebuild")  # DEBUG rebuild log
-            self.on_refresh()
-        else:
-            _dev_log("[Material Emissions] page shown -> no change, kept")  # DEBUG rebuild log
+        self._refresh_if_changed()
 
     def _on_project_reloaded(self):
         _dev_log("[Material Emissions] project loaded")  # DEBUG rebuild log

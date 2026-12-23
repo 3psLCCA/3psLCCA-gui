@@ -1502,7 +1502,6 @@ class TestDuplicateNameSpaces:
             controller = FakeController(FakeEngine(data))
             chunk_name = "str_foundation"
             on_refresh = staticmethod(lambda: None)
-            save_current_state = staticmethod(lambda: None)
 
             def add_material(self, comp, values_dict):
                 added.append(values_dict["values"]["material_name"])
