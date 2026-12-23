@@ -4,7 +4,8 @@ Every copy of one chunk is damaged. When the project opens, a dialog says the
 data could not be read and why the project can't open. Close project: no page
 is built, the damaged files are untouched and the home screen says why. Start
 empty: the damaged chunk is deleted and the project opens. General Information
-(currency, units; every page needs it) offers no Start empty.
+offers Open anyway instead: nothing is deleted, and the pages read the country
+from Bridge Data, its currency and metric units.
 """
 import pytest
 
@@ -13,6 +14,7 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from three_ps_lcca_gui.core.safechunk_engine import ChunkStatus, SafeChunkEngine  # noqa: E402
 from three_ps_lcca_gui.gui import project_window  # noqa: E402
 from three_ps_lcca_gui.gui.project_manager import ProjectManager  # noqa: E402
+from three_ps_lcca_gui.gui.components.utils import common_requested_data as crd  # noqa: E402
 from test_two_windows_own_project import make_project, pump  # noqa: E402
 
 PID = "proj_inr"
@@ -76,11 +78,17 @@ def test_close_project_builds_nothing_and_says_why(lost_project):
 
 
 @pytest.mark.parametrize("lost_project", ["general_info"], indirect=True)
-def test_general_info_offers_no_start_empty(lost_project):
+def test_general_info_open_anyway_keeps_the_files_and_opens(lost_project):
     open_, damaged, shown, asked = lost_project
-    open_("Close project")
-    assert pump(30, lambda: asked)
-    assert asked[0][1] == ["Close project"]
+    manager = open_("Open anyway")
+    assert pump(60, lambda: any(w.has_project_loaded() and "Demolition" in w.widget_map
+                                for w in manager.windows))
+    win = next(w for w in manager.windows if w.has_project_loaded())
+    assert len(asked) == 1 and asked[0][1] == ["Open anyway", "Close project"]
+    assert all(f.read_bytes() == b"not a chunk" for f in damaged)  # nothing deleted
+    c = win.controller
+    assert (crd.get_project_country(c), crd.get_currency(c), crd.get_unit_system(c)) == \
+        ("India", "INR", "metric")  # from Bridge Data
 
 
 @pytest.mark.parametrize("lost_project", ["bridge_data", "str_foundation"], indirect=True)

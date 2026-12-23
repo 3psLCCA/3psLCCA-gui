@@ -470,6 +470,7 @@ class ProjectWindow(QMainWindow):
 
         self._project_ui_ready = False
         self._setup_home_ui()  # index 0
+        self._opened_anyway = None  # project opened with General Information lost (Open anyway)
         # _setup_project_ui() deferred to first show_project_view()
 
         # ── Controller signals ────────────────────────────────────────────
@@ -937,36 +938,48 @@ class ProjectWindow(QMainWindow):
 
     def _lost_data_resolved(self) -> bool:
         """True when no chunk is lost. Otherwise a dialog says which data could
-        not be read and why the project can't open: Start empty deletes the
-        damaged chunks (True); Close project goes Home, where a snackbar says
-        why (False)."""
+        not be read: Open anyway (only General Information lost) or Start empty
+        (deletes the other damaged chunks) open the project (True); Close project
+        goes Home, where a snackbar says why (False). General Information is
+        never deleted: its readers fall back (common_requested_data), so the
+        pages work without it, and its files stay in case another program only
+        held them."""
         lost = self.controller.lost_chunks(PROJECT_CHUNKS)
-        if not lost:
-            return True
-        reason = (f"Saved data of this project could not be read "
-                  f"({FaultCode.CHUNK_LOST}: {', '.join(lost)}). The project can't "
-                  f"open on it: its pages need that data, and saving them would "
-                  f"write over the damaged files.")
+        others = [name for name in lost if name != "general_info"]
+        if not lost or (not others and self._opened_anyway == self.project_id):
+            return True  # Open anyway keeps the files: don't ask again for this project
+        locked_hint = ("If another program (antivirus, a sync client) holds the "
+                       "project files, close it and open the project again.")
+        fallback = ("uses the country from Bridge Data, its currency and metric units, "
+                    "so the pages still work; check General Information before you "
+                    "rely on the results.")
+        if not others:
+            reason = (f"General Information of this project could not be read "
+                      f"({FaultCode.CHUNK_LOST}: general_info).")
+            informative = f"Open anyway {fallback} {locked_hint}"
+            button = "Open anyway"
+        else:
+            reason = (f"Saved data of this project could not be read "
+                      f"({FaultCode.CHUNK_LOST}: {', '.join(lost)}). The project can't "
+                      f"open on it: its pages need that data, and saving them would "
+                      f"write over the damaged files.")
+            informative = ("Start empty deletes only the damaged data, for good; the rest "
+                           "of the project stays.")
+            if "general_info" in lost:
+                informative += f" General Information is kept: the project {fallback}"
+            informative += f" {locked_hint} Close the project first."
+            button = "Start empty"
         box = QMessageBox(QMessageBox.Critical, "Project data could not be read",
                           reason, parent=self)
-        locked_hint = ("If another program (antivirus, a sync client) holds the "
-                       "project files, close that program and open the project again.")
-        start = None
-        if "general_info" in lost:
-            # the project's name, country, currency and units: no page works without them
-            box.setInformativeText(
-                "General Information can't start empty: every page needs its "
-                f"currency and units. {locked_hint}")
-        else:
-            box.setInformativeText(
-                "Start empty deletes only the damaged data, for good; the rest of "
-                f"the project stays. {locked_hint} Close the project first.")
-            start = box.addButton("Start empty", QMessageBox.DestructiveRole)
+        box.setInformativeText(informative)
+        start = box.addButton(
+            button, QMessageBox.AcceptRole if not others else QMessageBox.DestructiveRole)
         box.addButton("Close project", QMessageBox.RejectRole)
         box.exec()
-        if start is not None and box.clickedButton() is start and all(
+        if box.clickedButton() is start and all(
                 self.controller.delete_chunk(name)["status"] is not ChunkStatus.FAILED
-                for name in lost):
+                for name in others):
+            self._opened_anyway = self.project_id
             return True
         home = self._close_project()  # a failed delete was reported by the engine
         Snackbar.show_message(home, f"Project closed: {reason}", timeout_ms=0, kind="error")
