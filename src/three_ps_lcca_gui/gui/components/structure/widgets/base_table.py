@@ -211,7 +211,8 @@ class StructureTableWidget(TooltipTableMixin, QTableWidget):
         self.model().dataChanged.connect(self.viewport().update)
 
         if not self.is_trash_view:
-            self.cellDoubleClicked.connect(self._on_cell_double_clicked)
+            # Qt's activation: a double-click or Enter on a row edits it
+            self.cellActivated.connect(self._on_cell_activated)
 
         self.update_height()
 
@@ -253,7 +254,7 @@ class StructureTableWidget(TooltipTableMixin, QTableWidget):
         cur = f" {self.currency}" if self.currency else ""
         self._card.set_total(fmt_comma(total) + cur)
 
-    def _on_cell_double_clicked(self, row, column):
+    def _on_cell_activated(self, row, column):
         if self._frozen:
             return
         cell = self.item(row, 6)

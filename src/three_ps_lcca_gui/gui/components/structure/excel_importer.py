@@ -898,7 +898,8 @@ class ImportComponentTable(QTableWidget):
     """
     Table for one component's rows inside the preview window.
     - Col 0 is a selection checkbox (disabled for error rows).
-    - Double-clicking a row edits it in the Add Material dialog, then re-validates it.
+    - Double-clicking a row or pressing Enter on it edits it in the Add Material
+      dialog, then re-validates it.
     """
 
     selection_changed = Signal()
@@ -941,7 +942,8 @@ class ImportComponentTable(QTableWidget):
         self._valid_core_only: bool = False
         QTimer.singleShot(0, self._populate)
         self.itemChanged.connect(self._on_item_changed)
-        self.cellDoubleClicked.connect(self._on_cell_double_clicked)
+        # Qt's activation: a double-click or Enter on a row edits it
+        self.cellActivated.connect(self._on_cell_activated)
 
     # -- build ----------------------------------------------------------------
 
@@ -1010,7 +1012,7 @@ class ImportComponentTable(QTableWidget):
 
     # -- edit sync ------------------------------------------------------------
 
-    def _on_cell_double_clicked(self, row: int, col: int):
+    def _on_cell_activated(self, row: int, col: int):
         if col != _CB_COL:  # the tick box keeps its own click
             self.edit_row(row)
 
@@ -1562,7 +1564,7 @@ class ImportPreviewWindow(QDialog):
         # ── Top bar: info + select-all + filter ───────────────────────────────
         top_bar = QHBoxLayout()
 
-        info = QLabel("<b>Double-click</b> a row to edit it.")
+        info = QLabel("<b>Double-click</b> a row or press <b>Enter</b> to edit it.")
         info.setWordWrap(True)
         info.setObjectName("statLabel")
         top_bar.addWidget(info, stretch=1)
@@ -1637,6 +1639,8 @@ class ImportPreviewWindow(QDialog):
             "Import selected items - items with errors are always skipped, warnings are included"
         )
         self._import_valid_btn.clicked.connect(self._on_import_valid)
+        # Enter on a row edits it; it must not also press Import
+        self._import_valid_btn.setAutoDefault(False)
 
         btn_row.addWidget(self._summary_lbl)
         btn_row.addStretch()

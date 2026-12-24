@@ -205,7 +205,7 @@ def test_collect_returns_ticked_valid_rows(preview):
 
 
 def test_row_is_edited_in_the_material_dialog(preview, qapp, monkeypatch):
-    """Double-click opens MaterialDialog with the row; its values come back
+    """Activation (double-click or Enter) opens MaterialDialog with the row; its values come back
     into the cells and the row is checked again."""
     tbl = _block(preview, "Excavation")._tbl
     seen = {}
@@ -224,7 +224,7 @@ def test_row_is_edited_in_the_material_dialog(preview, qapp, monkeypatch):
             return {"values": v, "meta": {"source": "excel_modified"}}
 
     monkeypatch.setattr(ei, "MaterialDialog", _Dialog)
-    tbl.cellDoubleClicked.emit(2, _col("name"))  # the "Missing Rate" row
+    tbl.cellActivated.emit(2, _col("name"))  # the "Missing Rate" row
     qapp.processEvents()
 
     assert seen["comp"] == "Excavation"
@@ -248,7 +248,7 @@ def test_unedited_row_is_imported_as_excel(preview):
 
 def test_tick_box_does_not_open_the_dialog(preview, qapp, monkeypatch):
     monkeypatch.setattr(ei, "MaterialDialog", lambda *a, **k: pytest.fail("opened"))
-    _block(preview, "Excavation")._tbl.cellDoubleClicked.emit(0, ei._CB_COL)
+    _block(preview, "Excavation")._tbl.cellActivated.emit(0, ei._CB_COL)
 
 
 def test_cells_are_not_edited_in_place(preview):

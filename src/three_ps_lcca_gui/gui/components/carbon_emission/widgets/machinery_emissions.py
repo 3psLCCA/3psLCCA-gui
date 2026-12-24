@@ -495,7 +495,8 @@ class _DetailedTable(QWidget):
         t.setSelectionBehavior(QTableWidget.SelectRows)
         t.setSelectionMode(QTableWidget.SingleSelection)
         t.setEditTriggers(QTableWidget.NoEditTriggers)
-        t.cellDoubleClicked.connect(lambda row, _col: self.edit_row(row))
+        # Qt's activation: a double-click or Enter on a row edits it
+        t.cellActivated.connect(lambda row, _col: self.edit_row(row))
         fit_to_contents(t)  # every row shows; the page scrolls down
 
         self._action_delegate = _ActionDelegate(t, self)

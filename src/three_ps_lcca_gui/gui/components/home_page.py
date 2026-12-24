@@ -1410,7 +1410,8 @@ class HomePage(QWidget):
         self.grid_list.setStyleSheet(
             "QListWidget { background: palette(window); border: none; }"
         )
-        self.grid_list.itemDoubleClicked.connect(self._open_from_grid)
+        # Qt's activation: a double-click or Enter on the current card opens it
+        self.grid_list.itemActivated.connect(self._open_from_grid)
         self.grid_list.menu_requested.connect(self._show_grid_menu)
         self.grid_list.open_requested.connect(self._safe_open_project)
         self.grid_list.pin_toggled.connect(self._toggle_pin_by_id)
@@ -1796,9 +1797,14 @@ class HomePage(QWidget):
         return data.get("project_id") if isinstance(data, dict) else None
 
     def _open_from_grid(self):
+        # same guards as a click: a compare-mode card is ticked, not opened,
+        # and a loading card ignores input
+        delegate = self.grid_list.itemDelegate()
         pid = self._selected_pid_grid()
-        if pid:
-            self._safe_open_project(pid)
+        if (not pid or getattr(delegate, "comparison_mode", False)
+                or getattr(delegate, "_loading_pid", None) == pid):
+            return
+        self._safe_open_project(pid)
 
     def _show_grid_menu(self, pid: str, pos: QPoint):
         self._show_project_menu(pid, pos)
