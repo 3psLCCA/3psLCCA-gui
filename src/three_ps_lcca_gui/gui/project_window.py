@@ -261,15 +261,12 @@ class _SidebarTree(QTreeWidget):
         painter.setPen(Qt.NoPen)
         painter.setBrush(self.palette().window())
         painter.drawRect(full)
+        # Hover: a neutral surface tint; active: a clear primary tint
         if is_hovered and not is_sel:
-            tint = QColor(get_token("primary"))
-            tint.setAlpha(11)
-            painter.setBrush(tint)
+            painter.setBrush(QColor(get_token("surface", "hover")))
             painter.drawRect(full)
         if is_sel:
-            tint = QColor(get_token("primary"))
-            tint.setAlpha(22)
-            painter.setBrush(tint)
+            painter.setBrush(QColor(get_token("primary", "focus")))
             painter.drawRect(full)
         painter.restore()
 
@@ -740,7 +737,11 @@ class ProjectWindow(QMainWindow):
         self.sidebar.header().setStretchLastSection(True)
         self.sidebar.setMinimumWidth(min_width)
 
-        self.sidebar.itemPressed.connect(self._select_sidebar)
+        # Qt's current item is the open page: a press, a drag or an arrow key
+        # moves both; a click or Enter also closes the narrow-window drawer
+        self.sidebar.currentItemChanged.connect(self._select_sidebar)
+        self.sidebar.itemClicked.connect(self._close_drawer)
+        self.sidebar.itemActivated.connect(self._close_drawer)
 
         # ── Content stack ─────────────────────────────────────────────────
         self.content_stack = QStackedWidget()
@@ -838,7 +839,15 @@ class ProjectWindow(QMainWindow):
 
         return widget
 
-    def _select_sidebar(self, item: QTreeWidgetItem):
+    def _set_sidebar_item(self, item: QTreeWidgetItem):
+        """Highlight a sidebar item without opening its page."""
+        self.sidebar.blockSignals(True)
+        self.sidebar.setCurrentItem(item)
+        self.sidebar.blockSignals(False)
+
+    def _select_sidebar(self, item: QTreeWidgetItem, _previous=None):
+        if item is None:
+            return
         header = item.text(0)
         parent = item.parent()
 
@@ -852,7 +861,6 @@ class ProjectWindow(QMainWindow):
                     w.reset_view()
 
             self.content_stack.setCurrentWidget(widget)
-            self._close_drawer()
             return
 
         # Leaf item under a tabbed page - show parent page and select tab
@@ -866,7 +874,6 @@ class ProjectWindow(QMainWindow):
 
                 self.content_stack.setCurrentWidget(w)
                 w.select_tab(header)
-                self._close_drawer()
 
     # ── View switching ────────────────────────────────────────────────────────
 
@@ -918,7 +925,7 @@ class ProjectWindow(QMainWindow):
                 items = self.sidebar.findItems(
                     "General Information", Qt.MatchExactly)
                 if items:
-                    self.sidebar.setCurrentItem(items[0])
+                    self._set_sidebar_item(items[0])
 
     def _lost_data_resolved(self) -> bool:
         """True when no chunk is lost. Otherwise a dialog says which data could
@@ -1201,14 +1208,14 @@ class ProjectWindow(QMainWindow):
         self.content_stack.setCurrentWidget(self.outputs_page)
         items = self.sidebar.findItems("Results", Qt.MatchExactly)
         if items:
-            self.sidebar.setCurrentItem(items[0])
+            self._set_sidebar_item(items[0])
 
     def _sync_sidebar_from_tab(self, tab_name: str):
         """Highlight the sidebar item matching the active tab (no content switch)."""
         items = self.sidebar.findItems(
             tab_name, Qt.MatchExactly | Qt.MatchRecursive)
         if items:
-            self.sidebar.setCurrentItem(items[0])
+            self._set_sidebar_item(items[0])
 
     def _navigate_to_page(self, page_name: str):
         """Navigate sidebar + content stack to a named page or 'Parent — Tab'."""
@@ -1218,7 +1225,7 @@ class ProjectWindow(QMainWindow):
         items = (target and self.sidebar.findItems(target, flags)) \
             or self.sidebar.findItems(parent, flags)
         if items:
-            self.sidebar.setCurrentItem(items[0])
+            self._set_sidebar_item(items[0])
             self._select_sidebar(items[0])
         else:
             widget = self._get_or_create_widget(parent)
