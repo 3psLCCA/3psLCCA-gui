@@ -42,6 +42,7 @@ from three_ps_lcca_gui.gui.project_controller import ProjectController
 from three_ps_lcca_gui.core.safechunk_engine import RECOVER_WARNING, ChunkStatus, FaultCode, FaultLevel
 from three_ps_lcca_gui.gui.components.snackbar import Snackbar, breakable
 from three_ps_lcca_gui.gui.components.utils.system_open import open_path
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import PROJECT_CHUNKS
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
 from three_ps_lcca_gui.gui.components.home_page import HomePage
 from three_ps_lcca_gui.gui.components.logs import Logs
@@ -79,17 +80,6 @@ if DEV_MODE:
     from three_ps_lcca_gui.gui.sys_tracker import SysTracker
 import shutil
 import logging
-
-# Every chunk the pages save into. The pages read each other's data
-# (currency, units, traffic), so one lost chunk (saved, but no copy can be
-# read) blocks the whole project: a page built on {} could crash, and its
-# first save would write over the damaged files (CORE_UPDATE_TODO §7)
-PROJECT_CHUNKS = (
-    "general_info", "bridge_data", "str_component_registry", "str_foundation",
-    "str_sub_structure", "str_super_structure", "str_misc", "transport_data",
-    "traffic_and_road_data", "financial_data", "machinery_emissions_data",
-    "diversion_emissions", "social_cost_data", "maintenance_data", "demolition_data",
-)
 
 log = logging.getLogger("project_window")
 
@@ -905,8 +895,10 @@ class ProjectWindow(QMainWindow):
         self._update_sidebar_mode()
 
         # ── Auto-Results Logic ──────────────────────────────────────────
-        # If project was previously analyzed and locked (fit for comparison),
-        # land directly on the Outputs page and compile results in real-time.
+        # If project was previously analyzed (fit for comparison), its inputs may
+        # have changed since (edited files, Start empty, a chunk recovered from its
+        # backup): check and calculate again, as Calculate does. Success saves the
+        # fresh results and locks; failing checks or calculation remove the cache.
         # This only runs on the INITIAL load, not when returning from Home tab.
         if self._needs_initial_landing:
             self._needs_initial_landing = False
@@ -919,16 +911,7 @@ class ProjectWindow(QMainWindow):
                 pass
 
             if is_locked_on_disk:
-                self.btn_lock.setChecked(True)
-                self._on_lock_toggled(True)
-                for name in self._page_names:
-                    self._get_or_create_widget(name)
-                self.outputs_page.register_pages(self.widget_map)
-                self.content_stack.setCurrentWidget(self.outputs_page)
-                self.outputs_page.run_calculation(save_cache=False)
-                items = self.sidebar.findItems("Results", Qt.MatchExactly)
-                if items:
-                    self.sidebar.setCurrentItem(items[0])
+                self._run_calculate()
             else:
                 self.content_stack.setCurrentWidget(
                     self._get_or_create_widget("General Information"))

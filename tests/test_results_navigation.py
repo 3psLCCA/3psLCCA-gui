@@ -11,6 +11,7 @@ import pytest
 
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
+from three_ps_lcca_gui.core.safechunk_engine import ChunkStatus  # noqa: E402
 from three_ps_lcca_gui.gui.project_window import ProjectWindow  # noqa: E402
 from fake_project import GENERAL_INFO  # noqa: E402
 
@@ -46,6 +47,14 @@ class _Engine:
     @staticmethod
     def stage_update(data, chunk_name):
         pass
+
+    @staticmethod
+    def delete_chunk(chunk_name):  # failed checks remove the comparison cache
+        return {"status": ChunkStatus.MISSING, "error": ""}
+
+    @staticmethod
+    def write_user_meta(key, value):
+        return True
 
     @staticmethod
     def is_active():

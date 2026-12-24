@@ -58,7 +58,9 @@ from three_ps_lcca_gui.gui.components.utils.form_builder.form_definitions import
     ValidationStatus,
 )
 from three_ps_lcca_gui.gui.components.utils.form_builder.form_builder import build_form
-from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_chunk, get_currency, deck_area
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import (
+    get_chunk, get_currency, deck_area, input_fingerprint,
+)
 from three_ps_lcca_gui.gui.components.utils.validation_helpers import (
     clear_field_styles,
     freeze_form,
@@ -1158,7 +1160,7 @@ class OutputsPage(ScrollableForm):
             self._calc_worker.cancel()
         self._calc_worker = None  # a result that still arrives after the timeout is ignored
         self.btn_calculate.setEnabled(True)
-        self._show_calculation_error(
+        self._calculation_failed(
             Exception(
                 "Analysis timed out — the calculation took longer than 30 seconds. "
                 "Check your input data for unusually large values."
@@ -1174,7 +1176,6 @@ class OutputsPage(ScrollableForm):
         self._clear_status()
         self._set_inputs_visible(True)
         self._update_context_bar()
-        self._save_state("issues", {"errors": all_errors, "warnings": all_warnings})
 
         if all_errors:
             self._status_layout.addWidget(
@@ -1211,7 +1212,6 @@ class OutputsPage(ScrollableForm):
         self._clear_status()
         self._set_inputs_visible(True)
         self._update_context_bar()
-        self._save_state("success", {})
         self._status_layout.addWidget(
             self._inline_banner(
                 "All checks passed - calculation will start automatically", "success"
@@ -1239,7 +1239,6 @@ class OutputsPage(ScrollableForm):
         self._current_status = "calc_error"
         self._has_results = False
         self._status_args = {"error": error, "tb": tb}
-        self._save_state("calc_error", {"error": str(error)})
         self.btn_calculate.setEnabled(True)
         self._set_inputs_visible(True)
         self._clear_status()
@@ -1439,12 +1438,21 @@ class OutputsPage(ScrollableForm):
 
         if all_errors or all_warnings:
             self.show_results(all_errors, all_warnings)
+            self._save_state("issues", {"errors": all_errors, "warnings": all_warnings})
+            if COMPARISON_MODE:
+                self._destroy_comparison_cache()  # the last results no longer match the inputs
         else:
             self.show_success()
+            self._save_state("success", {})
             self.run_calculation()
 
-    def run_calculation(self, save_cache: bool = True):
-        self._save_cache_on_finish = save_cache
+    def run_calculation(self):
+        # the fingerprint of the inputs this run uses, saved with its results;
+        # every edit on disk first, so it matches what a closed read sees
+        self._input_fingerprint = None
+        if COMPARISON_MODE and self.controller and self.controller.engine:
+            self.controller.engine.force_sync()
+            self._input_fingerprint = input_fingerprint(self.controller.engine.project_path)
         all_data = {}
         for name, page in self._pages.items():
             if hasattr(page, "get_data"):
@@ -1478,9 +1486,9 @@ class OutputsPage(ScrollableForm):
         self._last_all_data = all_data
         self._last_lcc_breakdown = lcc_breakdown
         
-        if COMPARISON_MODE and getattr(self, "_save_cache_on_finish", True):
+        if COMPARISON_MODE:
             self._write_comparison_cache(results, all_data, lcc_breakdown)
-            
+
         self._show_calculation_success(results)
         self.calculation_completed.emit()
 
@@ -1488,7 +1496,14 @@ class OutputsPage(ScrollableForm):
         if self._calc_worker is None or self.sender() is not self._calc_worker:
             return  # an older run (cleared by an unlock, or replaced by a newer one)
         self._stop_timers()
-        self._show_calculation_error(exc, tb)
+        self._calculation_failed(exc, tb)
+
+    def _calculation_failed(self, error: Exception, tb: str):
+        """Shows the error and saves it; the last results no longer match the inputs."""
+        self._show_calculation_error(error, tb)
+        self._save_state("calc_error", {"error": str(error)})
+        if COMPARISON_MODE:
+            self._destroy_comparison_cache()
 
     # ── Toolbar / public API ──────────────────────────────────
 
@@ -1558,6 +1573,7 @@ class OutputsPage(ScrollableForm):
         if self.controller:
             self.controller.save_chunk_data(CHUNK_COMPARISON, {
                 "is_valid": True,
+                "input_fingerprint": self._input_fingerprint,
                 "currency": self._currency,
                 "all_data": all_data,
                 "lcc_breakdown": lcc_breakdown,

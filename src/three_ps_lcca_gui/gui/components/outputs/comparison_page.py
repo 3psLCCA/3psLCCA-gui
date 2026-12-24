@@ -66,7 +66,7 @@ from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
 import three_ps_lcca_gui.core.start_manager as _sm
 from three_ps_lcca_core.core.main import run_full_lcc_analysis
 from three_ps_lcca_gui.gui.components.utils.display_format import fmt_currency, fmt_short
-from three_ps_lcca_gui.gui.components.utils.common_requested_data import deck_area
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import deck_area, input_fingerprint
 from three_ps_lcca_gui.gui.components.sponsors_footer import SponsorsFooter
 from .data_preparer import DataPreparer
 from .helper_functions.lifecycle_summary import compute_all_summaries
@@ -332,7 +332,15 @@ def _fmt_date(dt_str: str) -> str:
 
 
 def _read_cache_from_disk(base_dir: Path, project_id: str) -> dict:
-    return SafeChunkEngine.read_closed_chunk(base_dir / project_id, CHUNK_COMPARISON)["data"]
+    """The project's comparison cache, or {} (not valid) when it can't be read
+    or its inputs changed since it was calculated (edited or restored files):
+    the project is compared again after it is opened and calculated."""
+    path = base_dir / project_id
+    cache = SafeChunkEngine.read_closed_chunk(path, CHUNK_COMPARISON)["data"]
+    fingerprint = cache.get("input_fingerprint")
+    if fingerprint is None or fingerprint != input_fingerprint(path):
+        return {}
+    return cache
 
 
 def _fmt_M(val: float, currency: str) -> str:

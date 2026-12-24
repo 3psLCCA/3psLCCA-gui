@@ -11,6 +11,12 @@ own self.controller, so each window reads only its own project.
 
 from __future__ import annotations
 
+import hashlib
+import json
+from pathlib import Path
+
+from three_ps_lcca_gui.core.safechunk_engine import ChunkStatus, SafeChunkEngine
+
 from .countries_data import COUNTRIES, COUNTRY_TO_CODE, COUNTRY_TO_CURRENCY, CURRENCIES
 
 
@@ -33,12 +39,39 @@ _ALL_CHUNKS = [
     "diversion_emissions",
 ]
 
+# Every chunk the pages save into. The pages read each other's data
+# (currency, units, traffic), so one lost chunk (saved, but no copy can be
+# read) blocks the whole project: a page built on {} could crash, and its
+# first save would write over the damaged files (CORE_UPDATE_TODO §7).
+# They are also the inputs of an analysis (input_fingerprint).
+PROJECT_CHUNKS = (
+    "general_info", "bridge_data", "str_component_registry", "str_foundation",
+    "str_sub_structure", "str_super_structure", "str_misc", "transport_data",
+    "traffic_and_road_data", "financial_data", "machinery_emissions_data",
+    "diversion_emissions", "social_cost_data", "maintenance_data", "demolition_data",
+)
+
 
 # ── Generic ───────────────────────────────────────────────────────────────────
 
 def get_chunk(controller, chunk_name: str) -> dict:
     """Return a chunk as last saved, including saves not yet written to disk."""
     return controller.get_chunk(chunk_name)
+
+
+def input_fingerprint(project_path) -> str | None:
+    """A hash of every input chunk as saved in the project folder, open or
+    closed (read_closed_chunk: wal.log, then the files); None when one is
+    lost. The comparison cache keeps the fingerprint of the inputs it was
+    calculated from: a different one means the inputs changed since (edited
+    or restored files), so its results are stale."""
+    h = hashlib.sha256()
+    for name in PROJECT_CHUNKS:
+        read = SafeChunkEngine.read_closed_chunk(Path(project_path), name)
+        if read["status"] is ChunkStatus.LOST:
+            return None
+        h.update(json.dumps([name, read["data"]], sort_keys=True).encode("utf-8"))
+    return h.hexdigest()
 
 
 def get_all_data(controller) -> dict:
