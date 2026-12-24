@@ -66,7 +66,9 @@ from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
 import three_ps_lcca_gui.core.start_manager as _sm
 from three_ps_lcca_core.core.main import run_full_lcc_analysis
 from three_ps_lcca_gui.gui.components.utils.display_format import fmt_currency, fmt_short
-from three_ps_lcca_gui.gui.components.utils.common_requested_data import deck_area, input_fingerprint
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import (
+    NOT_COMPARABLE, deck_area, input_fingerprint,
+)
 from three_ps_lcca_gui.gui.components.sponsors_footer import SponsorsFooter
 from three_ps_lcca_gui.gui.components.snackbar import Snackbar
 from .data_preparer import DataPreparer
@@ -334,9 +336,12 @@ def _fmt_date(dt_str: str) -> str:
 
 def _read_cache_from_disk(base_dir: Path, project_id: str) -> dict:
     """The project's comparison cache, or {} (not valid) when it can't be read
-    or its inputs changed since it was calculated (edited or restored files):
-    the project is compared again after it is opened and calculated."""
+    or its inputs changed since it was calculated (edited or restored files),
+    or the project needs recovery or may be damaged (crashed, corrupted): the
+    project is compared again after it is opened and calculated."""
     path = base_dir / project_id
+    if SafeChunkEngine.project_status(path) in NOT_COMPARABLE:
+        return {}
     cache = SafeChunkEngine.read_closed_chunk(path, CHUNK_COMPARISON)["data"]
     fingerprint = cache.get("input_fingerprint")
     if fingerprint is None or fingerprint != input_fingerprint(path):
@@ -346,16 +351,18 @@ def _read_cache_from_disk(base_dir: Path, project_id: str) -> dict:
 
 def _notify_left_out(parent, names: list, too_few: bool):
     """A red snackbar that stays: these projects were left out of the comparison
-    because their results need refreshing. Nothing is written; the next Compare
-    checks them again."""
+    because their results need refreshing or the project needs recovery
+    (_read_cache_from_disk). Opening one recovers it and calculates again.
+    Nothing is written; the next Compare checks them again."""
     if len(names) == 1:
-        text = (f"{names[0]} was left out because its results need refreshing. "
-                "Open it and run Calculate: this checks its inputs and updates "
-                "the results, ready to compare.")
+        text = (f"{names[0]} was left out because its results need refreshing "
+                "or it needs recovery. Open it and run Calculate: this checks "
+                "its inputs and updates the results, ready to compare.")
     else:
-        text = ("These projects were left out because their results need refreshing: "
-                f"{', '.join(names)}. Open each one and run Calculate: this checks "
-                "the inputs and updates the results, ready to compare.")
+        text = ("These projects were left out because their results need refreshing "
+                f"or they need recovery: {', '.join(names)}. Open each one and run "
+                "Calculate: this checks the inputs and updates the results, ready "
+                "to compare.")
     if too_few:
         text += " A comparison needs at least two projects with up-to-date results."
     Snackbar.show_message(parent, text, timeout_ms=0, kind="error")

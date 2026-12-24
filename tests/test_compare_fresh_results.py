@@ -7,6 +7,7 @@ the next Compare checks it the same way. A window already open for the same
 projects is closed (its threads end first) and built again from the caches as
 they are now.
 """
+import json
 import threading
 from types import SimpleNamespace
 
@@ -189,3 +190,48 @@ def test_closing_a_comparison_window_ends_its_threads(monkeypatch):
     win.close()
     assert all(w.isFinished() for w in workers)
     win.deleteLater()
+
+
+def mark_crashed(base, pid):
+    """The last session of a project did not close cleanly."""
+    vf = base / pid / "version.json"
+    data = json.loads(vf.read_text(encoding="utf-8"))
+    data["clean_close"] = False
+    vf.write_text(json.dumps(data), encoding="utf-8")
+
+
+def damage_version(base, pid):
+    """version.json can't be read."""
+    (base / pid / "version.json").write_text("{not json", encoding="utf-8")
+
+
+def test_project_status(setup):
+    base, snacks, parent = setup
+    mark_crashed(base, "proj_b")
+    damage_version(base, "proj_c")
+    status = SafeChunkEngine.project_status
+    assert [status(base / p) for p in PIDS] == ["ok", "crashed", "corrupted"]
+    # an open project has clean_close False on disk: it shows as locked
+    eng, st = SafeChunkEngine.open("proj_a")
+    assert st == "SUCCESS"
+    assert status(base / "proj_a") == "locked"
+    eng.detach()
+    assert status(base / "proj_a") == "ok"
+    by_id = {p["project_id"]: p["status"] for p in SafeChunkEngine.list_all_projects()}
+    assert by_id == {"proj_a": "ok", "proj_b": "crashed", "proj_c": "corrupted"}
+    # the info dialog shows the same status
+    assert {p: SafeChunkEngine.get_project_info(p)["status"] for p in PIDS} == by_id
+
+
+@pytest.mark.parametrize("compare", [home_compare, history_rerun])
+@pytest.mark.parametrize("break_it", [mark_crashed, damage_version])
+def test_a_crashed_or_damaged_project_is_left_out_though_its_inputs_match(setup, compare, break_it):
+    base, snacks, parent = setup
+    break_it(base, "proj_b")
+    files = {p: p.read_bytes() for p in (base / "proj_b").rglob("*") if p.is_file()}
+    windows = {}
+    compare(windows, parent)
+    win = windows[frozenset(["proj_a", "proj_c"])]
+    assert win.pids == ["proj_a", "proj_c"]
+    assert len(snacks) == 1 and "Bridge B" in snacks[0][0]
+    assert {p: p.read_bytes() for p in (base / "proj_b").rglob("*") if p.is_file()} == files

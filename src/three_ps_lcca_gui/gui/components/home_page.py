@@ -86,6 +86,7 @@ from three_ps_lcca_gui.gui.styles import (
 )
 from three_ps_lcca_gui.gui.components.settings_dialog import SettingsDialog
 from three_ps_lcca_gui.gui.components.utils.export_file import export_file
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import NOT_COMPARABLE
 from three_ps_lcca_gui.gui.components.sponsors_footer import SponsorsFooter
 from three_ps_lcca_gui.gui.components.history_tab import (
     _HomeTabBar, _ComparisonHistoryTab,
@@ -1708,7 +1709,8 @@ class HomePage(QWidget):
         comp_selected = getattr(delegate, "_comp_selected", set())
         if sort_key == "compare" and COMPARISON_MODE:
             projects = [p for p in projects
-                        if p.get("user_meta", {}).get("fit_for_comparison")
+                        if (p.get("user_meta", {}).get("fit_for_comparison")
+                            and p.get("status") not in NOT_COMPARABLE)
                         or p.get("project_id") in comp_selected]
             projects.sort(key=lambda p: (p.get("display_name") or "").lower())
             self.grid_section_lbl.setText("Ready to Compare")

@@ -305,7 +305,9 @@ class _HistoryRow(QFrame):
         self._warn_lbl = None
         if not self._all_ok:
             if self._n_not_ready > 0:
-                note_text = "One or more projects are not analysed. Please run and make ready for comparison."
+                note_text = ("One or more projects need their results refreshed or need "
+                             "recovery. Open each one and run Calculate to make it ready "
+                             "for comparison.")
             else:
                 s_plural = "s" if self._n_missing > 1 else ""
                 note_text = f"{self._n_missing} project{s_plural} no longer available on disk - will be excluded"

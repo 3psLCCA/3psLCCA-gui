@@ -51,6 +51,11 @@ PROJECT_CHUNKS = (
     "diversion_emissions", "social_cost_data", "maintenance_data", "demolition_data",
 )
 
+# Project statuses (SafeChunkEngine.project_status) never compared: the last
+# session did not close cleanly, or version.json can't be read. Opening the
+# project recovers it and calculates again.
+NOT_COMPARABLE = ("crashed", "corrupted")
+
 
 # ── Generic ───────────────────────────────────────────────────────────────────
 

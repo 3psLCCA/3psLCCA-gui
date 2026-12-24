@@ -2989,6 +2989,24 @@ class SafeChunkEngine:
     # --------------------------------------------------------------------------
 
     @staticmethod
+    def project_status(project_path) -> str:
+        """The status of a project folder: "locked" (open here or on another
+        computer), "corrupted" (version.json can't be read), "crashed" (its last
+        session did not close cleanly: opening it recovers it) or "ok". Reads
+        version.json and .lock only; writes nothing."""
+        item = Path(project_path)
+        status = "ok"
+        lock = item / ".lock"
+        if lock.exists() and SafeChunkEngine._is_lock_live(lock):
+            status = "locked"
+        data = SafeChunkEngine._read_admin(item / "version.json")
+        if data.pop("_corrupted", False):
+            status = "corrupted"
+        elif not data.get("clean_close", True) and status == "ok":
+            status = "crashed"
+        return status
+
+    @staticmethod
     def list_all_projects(base_dir: str = None) -> list[dict]:
         """
         Lightweight scan - reads only version.json and filesystem metadata.
@@ -3013,29 +3031,19 @@ class SafeChunkEngine:
                 "display_name": item.name,
                 "created_at": None,
                 "last_modified": None,
-                "status": "ok",
+                "status": SafeChunkEngine.project_status(item),
                 "user_meta": {},
                 "project_path": str(item),
             }
-
-            # Lock status
-            lock = item / ".lock"
-            if lock.exists() and SafeChunkEngine._is_lock_live(lock):
-                info["status"] = "locked"
 
             # version.json
             vf = item / "version.json"
             if vf.exists():
                 data = SafeChunkEngine._read_admin(vf)
-                if data.pop("_corrupted", False):
-                    info["status"] = "corrupted"
-                else:
-                    name = data.get("display_name")
-                    name = name.strip() if isinstance(name, str) else ""
-                    if name and name != item.name:
-                        info["display_name"] = name
-                    if not data.get("clean_close", True) and info["status"] == "ok":
-                        info["status"] = "crashed"
+                name = data.get("display_name")
+                name = name.strip() if isinstance(name, str) else ""
+                if name and name != item.name:
+                    info["display_name"] = name
 
             # project_meta.json - app/user metadata (always plain JSON)
             pm = item / "project_meta.json"
@@ -3075,7 +3083,7 @@ class SafeChunkEngine:
         info = {
             "project_id": project_id,
             "display_name": project_id,
-            "status": "ok",
+            "status": SafeChunkEngine.project_status(item),
             "created_at": None,
             "last_modified": None,
             "app_version": None,
@@ -3092,24 +3100,16 @@ class SafeChunkEngine:
 
         vf = item / "version.json"
         data = SafeChunkEngine._read_admin(vf)
-        if data.pop("_corrupted", False):
-            info["status"] = "corrupted"
-        elif data:
+        if not data.pop("_corrupted", False) and data:
             info["display_name"] = data.get("display_name", project_id)
             info["app_version"] = data.get("app_version")
             info["engine_version"] = data.get("engine_version")
             info["clean_close"] = data.get("clean_close", True)
             info["readable"] = data.get("readable", False)
-            if not info["clean_close"]:
-                info["status"] = "crashed"
 
         pm = item / "project_meta.json"
         if pm.exists():
             info["user_meta"] = SafeChunkEngine._read_admin(pm)
-
-        lock = item / ".lock"
-        if lock.exists() and SafeChunkEngine._is_lock_live(lock):
-            info["status"] = "locked"
 
         chunks_path = item / "chunks"
         if chunks_path.exists():
