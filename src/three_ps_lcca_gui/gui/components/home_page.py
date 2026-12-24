@@ -1065,7 +1065,7 @@ class HomePage(QWidget):
 
     def _on_home_compare_clicked(self):
         from three_ps_lcca_gui.gui.components.outputs.comparison_page import (
-            ComparisonResultWindow, _read_cache_from_disk, _sm as comp_sm
+            ComparisonResultWindow, _notify_left_out, _read_cache_from_disk, _sm as comp_sm
         )
         from pathlib import Path
         delegate = self.grid_list.itemDelegate()
@@ -1090,24 +1090,22 @@ class HomePage(QWidget):
         base   = Path(SafeChunkEngine.get_default_base_dir())
         caches = {p: _read_cache_from_disk(base, p) for p in pids}
         caches = {p: c for p, c in caches.items() if c.get("is_valid")}
-        if len(caches) < 2:
-            from PySide6.QtWidgets import QMessageBox
-            QMessageBox.warning(self, "Cannot Compare",
-                "Some selected projects no longer have valid analyses.")
-            return
         # Resolve display names from the project list
         by_pid = {p["project_id"]: p for p in self._all_projects}
+        left_out = [by_pid.get(p, {}).get("display_name", p) for p in pids if p not in caches]
+        if left_out:
+            _notify_left_out(self, left_out, len(caches) < 2)
+        if len(caches) < 2:
+            return
         pid_list  = list(caches.keys())
         name_list = [by_pid.get(p, {}).get("display_name", p) for p in pid_list]
 
         project_set = frozenset(pid_list)
 
-        # Raise existing window for the same group if already open
-        existing = self._open_windows.get(project_set)
-        if existing and existing.isVisible():
-            existing.raise_()
-            existing.activateWindow()
-            return
+        # A window already open for the same group shows older results: build it again
+        existing = self._open_windows.pop(project_set, None)
+        if existing is not None:
+            existing.close()
 
         win = ComparisonResultWindow(pids=pid_list, names=name_list,
                                      caches=caches, override_ap=0)

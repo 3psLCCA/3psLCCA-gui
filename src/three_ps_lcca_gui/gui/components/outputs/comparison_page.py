@@ -68,6 +68,7 @@ from three_ps_lcca_core.core.main import run_full_lcc_analysis
 from three_ps_lcca_gui.gui.components.utils.display_format import fmt_currency, fmt_short
 from three_ps_lcca_gui.gui.components.utils.common_requested_data import deck_area, input_fingerprint
 from three_ps_lcca_gui.gui.components.sponsors_footer import SponsorsFooter
+from three_ps_lcca_gui.gui.components.snackbar import Snackbar
 from .data_preparer import DataPreparer
 from .helper_functions.lifecycle_summary import compute_all_summaries
 from .helper_functions.lcc_colors import COLORS as LCC_PALETTE
@@ -341,6 +342,23 @@ def _read_cache_from_disk(base_dir: Path, project_id: str) -> dict:
     if fingerprint is None or fingerprint != input_fingerprint(path):
         return {}
     return cache
+
+
+def _notify_left_out(parent, names: list, too_few: bool):
+    """A red snackbar that stays: these projects were left out of the comparison
+    because their results need refreshing. Nothing is written; the next Compare
+    checks them again."""
+    if len(names) == 1:
+        text = (f"{names[0]} was left out because its results need refreshing. "
+                "Open it and run Calculate: this checks its inputs and updates "
+                "the results, ready to compare.")
+    else:
+        text = ("These projects were left out because their results need refreshing: "
+                f"{', '.join(names)}. Open each one and run Calculate: this checks "
+                "the inputs and updates the results, ready to compare.")
+    if too_few:
+        text += " A comparison needs at least two projects with up-to-date results."
+    Snackbar.show_message(parent, text, timeout_ms=0, kind="error")
 
 
 def _fmt_M(val: float, currency: str) -> str:
@@ -1871,6 +1889,14 @@ class ComparisonResultWindow(QWidget):
             worker.errored.connect(self._on_errored)
             self._workers[pid] = worker
             worker.start()
+
+    def closeEvent(self, event):
+        # Compare again closes this window and drops it: its threads end first,
+        # as a QThread destroyed while it runs crashes the app
+        for worker in self._workers.values():
+            worker.cancel()
+            worker.wait()
+        super().closeEvent(event)
 
     @staticmethod
     def _set_tone(label, tone: str):

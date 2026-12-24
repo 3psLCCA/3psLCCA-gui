@@ -516,11 +516,11 @@ def _do_rerun(entry: dict, manager=None, picker_panel=None, parent_widget=None):
       2. Check projects open for editing in manager
       3. Filter available and valid cached projects
       4. Guard minimum 2 projects
-      5. Window deduplication / activation
+      5. Close a window already open for the same group (it shows older results)
       6. Launch ComparisonResultWindow
     """
     from three_ps_lcca_gui.gui.components.outputs.comparison_page import (
-        ComparisonResultWindow, _read_cache_from_disk,
+        ComparisonResultWindow, _notify_left_out, _read_cache_from_disk,
     )
     from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
 
@@ -559,24 +559,18 @@ def _do_rerun(entry: dict, manager=None, picker_panel=None, parent_widget=None):
     avail_pids = [p for p in pids if p in caches]
     avail_names = [names[pids.index(p)] for p in avail_pids]
 
+    left_out = [names[i] for i, p in enumerate(pids) if p not in caches]
+    if left_out:
+        _notify_left_out(parent_widget, left_out, len(avail_pids) < 2)
     if len(avail_pids) < 2:
-        missing_names = [names[i] for i, p in enumerate(pids) if p not in caches]
-        msg = "At least 2 projects with valid analyses are needed to re-run the comparison.\n\n"
-        if missing_names:
-            msg += "The following projects are not analysed or not ready:\n- "
-            msg += "\n- ".join(missing_names)
-        else:
-            msg += "Some projects may have been deleted or modified."
-        QMessageBox.warning(parent_widget, "Cannot Re-run", msg)
         return
 
     project_set = frozenset(avail_pids)
     if picker_panel is not None:
-        existing = picker_panel._open_windows.get(project_set)
-        if existing and existing.isVisible():
-            existing.raise_()
-            existing.activateWindow()
-            return
+        # A window already open for the same group shows older results: build it again
+        existing = picker_panel._open_windows.pop(project_set, None)
+        if existing is not None:
+            existing.close()
 
     win = ComparisonResultWindow(
         pids=avail_pids, names=avail_names,
