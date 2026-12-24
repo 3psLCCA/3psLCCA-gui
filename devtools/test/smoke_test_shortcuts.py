@@ -35,7 +35,7 @@ TEST_CASES = [
         "shortcut": "Ctrl+S",
         "action": "Save",
         "menu": "File",
-        "question": "Did the project save (e.g. status message 'All changes saved')?",
+        "question": "Did the project save (e.g. status message 'Last saved at …')?",
     },
     {
         "id": 4,

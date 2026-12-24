@@ -1259,15 +1259,15 @@ class ProjectWindow(QMainWindow):
         self._needs_initial_landing = True
         display = self.controller.active_display_name or self.project_id
         self.setWindowTitle(f"3psLCCA - {display}")
-        self.save_lbl.setText("All changes saved")  # nothing saved yet this session
+        self.save_lbl.setText("No changes yet")  # nothing saved yet this session
 
     def _on_saved(self):
         # the time is shown only, never stored: it is this session's last save
-        self.save_lbl.setText(f"All changes saved at {time.strftime('%H:%M:%S')}")
+        self.save_lbl.setText(f"Last saved at {time.strftime('%H:%M')}")
 
     def _on_dirty_changed(self, dirty: bool):
         if dirty:
-            self.save_lbl.setText("Unsaved changes…")
+            self.save_lbl.setText("Saving…")
         else:
             self._on_saved()
 

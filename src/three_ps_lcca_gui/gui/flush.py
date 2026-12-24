@@ -71,16 +71,8 @@ def flush_project_window(window: "ProjectWindow"):
         _disconnect(ctrl.sync_completed, getattr(window, "_on_saved", None))
         _disconnect(ctrl.dirty_changed, getattr(window, "_on_dirty_changed", None))
 
-    # 2. Disconnect SaveStatusBar → controller signals (all lambdas)
-    ssb = getattr(window, "save_status_bar", None)
-    if ssb is not None and ctrl is not None:
-        _disconnect(ctrl.project_loaded)
-        _disconnect(ctrl.sync_completed)
-        _disconnect(ctrl.dirty_changed)
-        _disconnect(ctrl.status_message)
-        _disconnect(ctrl.fault_occurred)
 
-    # 3. Disconnect outputs_page signals
+    # 2. Disconnect outputs_page signals
     op = getattr(window, "outputs_page", None)
     calc_running = False
     if op is not None:
@@ -101,7 +93,7 @@ def flush_project_window(window: "ProjectWindow"):
             except RuntimeError:
                 pass  # C++ object already gone
 
-    # 4. Disconnect theme manager — only this window's slot
+    # 3. Disconnect theme manager — only this window's slot
     try:
         from .themes import theme_manager
         tm = theme_manager()
@@ -114,7 +106,7 @@ def flush_project_window(window: "ProjectWindow"):
     except Exception:
         pass
 
-    # 5. Null engine callbacks (breaks circular refs without forcing anything)
+    # 4. Null engine callbacks (breaks circular refs without forcing anything)
     if ctrl is not None:
         engine = getattr(ctrl, "engine", None)
         if engine is not None:
@@ -124,7 +116,7 @@ def flush_project_window(window: "ProjectWindow"):
             # holds no reference to the window
             _try(lambda e=engine: setattr(e, "on_fault", _record_fault), "reset on_fault")
 
-    # 6. Remove page widgets from content stack
+    # 5. Remove page widgets from content stack
     # Hide first: removing pages from a VISIBLE stack makes Qt show and lay
     # out each next page in turn (~1 s on close, plus ~1 s more on delete).
     # The window is closing anyway; signals are already disconnected above.
@@ -153,11 +145,11 @@ def flush_project_window(window: "ProjectWindow"):
     if count:
         log.info("[flush] removed %d widgets from widget_map", count)
 
-    # 7. Close the engine cleanly
+    # 6. Close the engine cleanly
     if ctrl is not None and getattr(ctrl, "engine", None):
         _try(ctrl.close_project, "close_project")
 
-    # 8. Delete the removed pages ourselves, before GC.
+    # 7. Delete the removed pages ourselves, before GC.
     # Left to gc.collect(), a page and its helpers are torn down in no set
     # order; on PySide6 6.11.2 that crashes (access violation) when Qt calls
     # into a helper whose Python side is already cleared. Deleting each page
@@ -175,7 +167,7 @@ def flush_project_window(window: "ProjectWindow"):
             _try(lambda ww=w: Shiboken.delete(ww), f"delete {type(w).__name__}")
     removed.clear()
 
-    # 9. Nudge GC
+    # 8. Nudge GC
     gc.collect()
 
     log.info("[flush] done — project=%s", pid)
