@@ -867,6 +867,7 @@ QStatusBar {
     color: $text_secondary;
     font-size: $font-size-md;
 }
+QLabel#versionLabel { color: $text_disabled; margin-right: 10px; }
 
 /* ── Tooltip ────────────────────────────────────────────────────────────── */
 /* Qt adds this padding twice (inside the label and again as its margin),

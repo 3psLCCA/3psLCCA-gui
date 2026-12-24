@@ -452,8 +452,7 @@ class ProjectWindow(QMainWindow):
 
         # Add version to the right of the status bar
         self.version_lbl = QLabel(VERSION)
-        self.version_lbl.setStyleSheet(
-            f"color: {get_token('text_disabled')}; margin-right: 10px;")
+        self.version_lbl.setObjectName("versionLabel")  # see main.qss
         self.status_bar.addPermanentWidget(self.version_lbl)
 
         self._project_ui_ready = False
