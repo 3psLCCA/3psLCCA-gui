@@ -7,7 +7,6 @@ Right panel: greeting, CTA cards, project grid.
 """
 
 import os
-import re
 import json
 import shutil
 import hashlib
@@ -102,6 +101,13 @@ CARD_H_NORM = 78  # card height - normal projects
 CARD_H_WARN = 90  # card height - crashed / corrupted (extra line)
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
+
+def _new_project_id() -> str:
+    """A new random project ID, as New Project gives (proj_<hex>): an ID is
+    never reused, so a History or recent entry of a deleted project never
+    finds a later one."""
+    return f"proj_{os.urandom(4).hex()}"
 
 
 def _relative_time(dt_str: str) -> str:
@@ -1885,10 +1891,7 @@ class HomePage(QWidget):
             return
 
         new_display_name = f"{current_name} - Copy"
-        # Generate a unique ID based on the new name
-        timestamp = datetime.now().strftime("%H%M%S")
-        new_pid = re.sub(
-            r"[^\w\-]", "_", new_display_name)[:30].strip("_") + f"_{timestamp}"
+        new_pid = _new_project_id()
 
         # 1. Open source to get all data
         src_engine, status = SafeChunkEngine.open(pid, on_fault=self._engine_fault)
@@ -1931,6 +1934,7 @@ class HomePage(QWidget):
                     dest_engine.store_blob(data, blob["blob_name"], overwrite=True)
 
             # Finalize: save the copy, detach both
+            new_pid = dest_engine.project_id  # new() adds _1 if the folder exists
             dest_engine.force_sync()
             src_engine.detach()
             dest_engine.detach()
@@ -2013,8 +2017,7 @@ class HomePage(QWidget):
 
                 # 2. Prepare new identity
                 final_display_name = f"{original_name} (imported)"
-                project_id = re.sub(
-                    r"[^\w\-]", "_", final_display_name)[:40].strip("_")
+                project_id = _new_project_id()
 
                 # 3. Create and restore
                 engine, status = SafeChunkEngine.new(

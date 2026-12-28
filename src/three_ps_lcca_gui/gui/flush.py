@@ -14,6 +14,7 @@ from __future__ import annotations
 import gc
 import logging
 import warnings
+from functools import partial
 from typing import TYPE_CHECKING
 
 from three_ps_lcca_gui.core.safechunk_engine import FaultLevel
@@ -25,10 +26,13 @@ if TYPE_CHECKING:
 log = logging.getLogger("flush")
 
 
-def _record_fault(fault):
+def _record_fault(project, fault):
+    """A closing project's fault. Its window is gone, so the snackbar shows on
+    another one: the message names the project, so it is not read as that
+    window's (nor taken as already shown when that project has the same fault)."""
     if fault.level == FaultLevel.WARNING:
         return  # not a bug; the engine already wrote it to the session log
-    error_handler.record(str(fault), source="SafeChunkEngine")
+    error_handler.record(f'{fault} (project "{project}")', source="SafeChunkEngine")
 
 
 def _try(fn, label=""):
@@ -115,7 +119,8 @@ def flush_project_window(window: "ProjectWindow"):
                 _try(lambda e=engine, a=attr: setattr(e, a, None), f"null {attr}")
             # a fault in the final save still reaches the error handler; it
             # holds no reference to the window
-            _try(lambda e=engine: setattr(e, "on_fault", _record_fault), "reset on_fault")
+            _try(lambda e=engine: setattr(e, "on_fault", partial(_record_fault, e.display_name)),
+                 "reset on_fault")
 
     # 5. Remove page widgets from content stack
     # Hide first: removing pages from a VISIBLE stack makes Qt show and lay
