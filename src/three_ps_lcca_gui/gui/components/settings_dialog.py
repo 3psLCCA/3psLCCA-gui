@@ -335,7 +335,14 @@ class SettingsPanel(QWidget):
         self._folder_edit.setToolTip(path)
         is_default = not self._projects_dir
         self._btn_default.setVisible(not is_default)
-        if _folder_key(self._projects_dir) != _folder_key(SafeChunkEngine.PROJECTS_DIR):  # this session's folder
+        if self._projects_dir and not os.path.isdir(self._projects_dir):
+            # saved folder not found at start (main.py): this session uses the default
+            self._folder_status.setText(
+                "This folder could not be found, so this session uses the default "
+                "folder. Connect its drive and restart 3psLCCA."
+            )
+            self._folder_status.setStyleSheet(f"color: {get_token('warning')};")
+        elif _folder_key(self._projects_dir) != _folder_key(SafeChunkEngine.PROJECTS_DIR):  # this session's folder
             self._folder_status.setText("The new folder is used the next time 3psLCCA starts.")
             self._folder_status.setStyleSheet("")
         elif is_default:
