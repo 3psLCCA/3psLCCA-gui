@@ -31,6 +31,7 @@ from PySide6.QtGui import (
 )
 
 from three_ps_lcca_gui.faults import AppError
+from three_ps_lcca_gui.gui import error_handler
 from ...utils.definitions import (
     construction_units,
     UNIT_TO_SI,
@@ -360,6 +361,36 @@ def _select_unit(combo: "QComboBox", code: str):
     combo.setCurrentIndex(idx)
 
 
+_reported_faults = set()  # catalog faults already recorded this session
+
+
+def report_catalog_fault(err: AppError) -> None:
+    """The material catalog is missing or outdated (TPS-E101 / TPS-E102):
+    log it and show the red snackbar with Report, once a session for each
+    fault (the catalog is read many times). The caller carries on without the
+    catalog: suggestions and the shipped SOR databases are empty, manual and
+    custom-database materials still work."""
+    if err.fault in _reported_faults:
+        return
+    _reported_faults.add(err.fault)
+    error_handler.record(str(err), source="material catalog")
+
+
+def catalog_fault() -> AppError | None:
+    """The material catalog's numbered fault, None when it reads. Not
+    reported here: the reader that met it reports it."""
+    try:
+        list_databases()
+    except AppError as err:
+        return err
+    return None
+
+
+def catalog_note(err: AppError) -> str:
+    """Short note for a list or label that is empty because of *err*."""
+    return f"Material catalog unavailable ({err.fault.value})"
+
+
 def _list_sor_options(country: str = None) -> list[dict]:
     result = []
     try:
@@ -371,8 +402,8 @@ def _list_sor_options(country: str = None) -> list[dict]:
             result.append(
                 {"db_key": e["db_key"], "region": region, "label": e["db_key"]}
             )
-    except AppError:
-        raise  # a numbered fault (missing catalog) must reach the user
+    except AppError as err:
+        report_catalog_fault(err)  # custom databases are still listed
     except Exception as ex:
         print(f"[MaterialDialog] Could not list SOR options: {ex}")
 
@@ -405,8 +436,9 @@ def _list_sor_sheet_components(db_keys: list = None) -> list[tuple[str, str]]:
             return []
         engine = MaterialSearchEngine(db_keys=db_keys)
         return engine.list_sheet_components()
-    except AppError:
-        raise  # a numbered fault (missing catalog) must reach the user
+    except AppError as err:
+        report_catalog_fault(err)
+        return []
     except Exception:
         return []
 
@@ -716,8 +748,9 @@ def _load_material_suggestions(db_keys: list = None, comp_name: str = None, shee
             ]
             if not _available:
                 skip_regular = True
-        except AppError:
-            raise  # a numbered fault (missing catalog) must reach the user
+        except AppError as err:
+            report_catalog_fault(err)  # suggestions from custom databases only
+            skip_regular = True
         except Exception:
             skip_regular = True
 
@@ -752,8 +785,8 @@ def _load_material_suggestions(db_keys: list = None, comp_name: str = None, shee
                     name = item.get("name", "").strip()
                     if name:
                         result[name] = item
-        except AppError:
-            raise  # a numbered fault (missing catalog) must reach the user
+        except AppError as err:
+            report_catalog_fault(err)
         except Exception as e:
             print(f"[MaterialDialog] Could not load material suggestions: {e}")
 
@@ -946,6 +979,7 @@ class MaterialDialog(QDialog):
                 )
             else:
                 # Check if the key actually exists in the registry / custom DB
+                _fault_note = None  # set when the catalog cannot be read
                 _is_custom = self._sor_db_key.startswith("custom::")
                 if _is_custom:
                     try:
@@ -963,8 +997,10 @@ class MaterialDialog(QDialog):
                             and e.get("status") == "OK"
                             for e in list_databases()
                         )
-                    except AppError:
-                        raise  # a numbered fault (missing catalog) must reach the user
+                    except AppError as err:
+                        report_catalog_fault(err)
+                        _fault_note = catalog_note(err)
+                        _db_valid = False
                     except Exception:
                         _db_valid = False
 
@@ -975,7 +1011,8 @@ class MaterialDialog(QDialog):
                         f" font-style: italic;"
                     )
                 else:
-                    _sor_text  = f"⚠  \"{self._sor_db_key}\"  —  database not found"
+                    _sor_text  = (f"⚠  {_fault_note}" if _fault_note else
+                                  f"⚠  \"{self._sor_db_key}\"  —  database not found")
                     _sor_style = (
                         f"font-size: {FS_SM}pt; color: {get_token('danger')};"
                         f" font-weight: 600;"

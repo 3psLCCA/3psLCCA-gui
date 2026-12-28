@@ -26,10 +26,10 @@ class AppFault(StrEnum):
     # 1xx files installed with the app (read only: never written, so an
     # all-users install, where the app folder is read-only, works)
     CATALOG_MISSING = ("TPS-E101",
-        "The material catalog {path} is missing. Reinstall 3psLCCA.")
+        "The material catalog {path} is missing.")
     CATALOG_OUTDATED = ("TPS-E102",
         "The material catalog {path} is version {found}; this version of 3psLCCA "
-        "needs version {needed}. Reinstall 3psLCCA.")
+        "needs version {needed}.")
 
 
 class AppError(RuntimeError):

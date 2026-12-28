@@ -16,14 +16,13 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QPixmap
 
-from three_ps_lcca_gui.faults import AppError
-
 from ..base_widget import ScrollableForm
 from ..utils.form_builder.form_definitions import FieldDef, Section
 from ..utils.form_builder.form_builder import build_form, _IMG_PREVIEWS_ATTR, freeze_img_uploads
 from ..utils.validation_helpers import clear_field_styles, freeze_form, freeze_widgets, validate_form, confirm_clear_all
 from ..utils.countries_data import CURRENCIES, COUNTRIES
 from ..utils.common_requested_data import get_project_name
+from ..structure.widgets import material_dialog
 
 
 # Prefix of custom-database keys (custom_material_db.CUSTOM_PREFIX). Repeated
@@ -346,13 +345,8 @@ class GeneralInfo(ScrollableForm):
 
     def _populate_sor_combo(self, country: str, saved_key: str = "") -> None:
         """Fill the Material Suggestions combo from the registry for *country*."""
-        try:
-            from ..structure.widgets.material_dialog import _list_sor_options
-            options = _list_sor_options(country)
-        except AppError:
-            raise  # a numbered fault (missing catalog) must reach the user
-        except Exception:
-            options = []
+        options = material_dialog._list_sor_options(country)  # without the catalog: custom only
+        fault = material_dialog.catalog_fault()  # the list says why it is short
 
         cb = getattr(self, "sor_database", None)
         if cb is None:
@@ -365,12 +359,20 @@ class GeneralInfo(ScrollableForm):
         cb.addItem("- No suggestions -", "")
 
         idx = cb.findData(saved_key) if saved_key else -1
-        if saved_key and idx < 0:
-            # Saved database isn't shipped in this version: show it, keep its
-            # key in the chunk, but don't let the user pick it again.
-            cb.insertItem(0, self._missing_sor_label(saved_key), saved_key)
+        if idx < 0 and (saved_key or fault):
+            # Saved database isn't shipped in this version, or the catalog
+            # cannot be read: show it, keep its key in the chunk, but don't
+            # let the user pick it again.
+            if not saved_key:
+                label = material_dialog.catalog_note(fault)
+            elif fault and not saved_key.startswith(_CUSTOM_PREFIX):
+                label = self._missing_sor_label(saved_key, material_dialog.catalog_note(fault))
+            else:
+                label = self._missing_sor_label(saved_key)
+            cb.insertItem(0, label, saved_key)
             cb.model().item(0).setEnabled(False)
             idx = 0
+        cb.setToolTip(str(fault) if fault else "")
         # default → "- No suggestions -"
         cb.setCurrentIndex(idx if idx >= 0 else cb.count() - 1)
 
@@ -395,14 +397,16 @@ class GeneralInfo(ScrollableForm):
         return " – ".join(p for p in parts if p) or opt["label"]
 
     @classmethod
-    def _missing_sor_label(cls, db_key: str) -> str:
-        """Label for a saved database key that this version doesn't ship."""
+    def _missing_sor_label(cls, db_key: str,
+                           reason: str = "not available in this version") -> str:
+        """Label for a saved database key that this version doesn't ship
+        (or, with the catalog's note as *reason*, cannot read)."""
         if db_key.startswith(_CUSTOM_PREFIX):
             label = f"{db_key[len(_CUSTOM_PREFIX):]}  (Custom)"
             opt = {"db_key": db_key, "region": "Custom", "label": label}
         else:
             opt = {"db_key": db_key, "region": "", "label": db_key}
-        return f"{cls._sor_display_label(opt)} (not available in this version)"
+        return f"{cls._sor_display_label(opt)} ({reason})"
 
     def show_project_name(self) -> None:
         """Show the name from the project's version file; only Rename changes it."""
