@@ -59,6 +59,8 @@ import hashlib
 import datetime
 from pathlib import Path
 
+from three_ps_lcca_gui.faults import AppError, AppFault
+
 # ─────────────────────────────────────────────────────────────────────────────
 #  CONFIGURATION
 # ─────────────────────────────────────────────────────────────────────────────
@@ -462,24 +464,21 @@ def build_registry(root: str = MATERIAL_DB_ROOT,
 def get_registry(manifest_path: str = CATALOG_MANIFEST_PATH) -> dict:
     """
     Load and return the registry manifest (minus the _meta key).
-    Auto-builds if the manifest is missing or on a schema version mismatch.
+    The manifest ships with the app and is only read: in an all-users install
+    the app folder is read-only, so it is never rebuilt here (developers run
+    build_registry() and commit the result). Missing: TPS-E101; another schema
+    version: TPS-E102.
     """
     if not os.path.isfile(manifest_path):
-        print("[material_catalog] Manifest not found - building now …")
-        build_registry(manifest_path=manifest_path)
+        raise AppError(AppFault.CATALOG_MISSING, path=manifest_path)
 
     with open(manifest_path, "r", encoding="utf-8") as f:
         full = json.load(f)
 
     stored_version = full.get("_meta", {}).get("schema_version")
     if stored_version != SCHEMA_VERSION:
-        print(
-            f"[material_catalog] Schema version mismatch "
-            f"(manifest={stored_version}, current={SCHEMA_VERSION}) - rebuilding …"
-        )
-        build_registry(manifest_path=manifest_path)
-        with open(manifest_path, "r", encoding="utf-8") as f:
-            full = json.load(f)
+        raise AppError(AppFault.CATALOG_OUTDATED, path=manifest_path,
+                       found=stored_version, needed=SCHEMA_VERSION)
 
     return {k: v for k, v in full.items() if k != "_meta"}
 

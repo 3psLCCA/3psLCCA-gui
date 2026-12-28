@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from three_ps_lcca_gui.faults import AppError, AppFault
 from three_ps_lcca_gui.gui.components.structure.registry import material_catalog
 from three_ps_lcca_gui.gui.components.utils.unit_resolver import has_co2_label
 
@@ -125,3 +126,24 @@ def test_write_summary():
     text = out.read_text(encoding="utf-8")
     assert len(results) == len(FILES)
     assert f"| Materials | {sum(r.materials for r in results)} |" in text
+
+
+def test_missing_catalog_is_a_numbered_fault_not_a_rebuild(tmp_path):
+    """The catalog ships with the app and is only read (the app folder is
+    read-only in an all-users install): missing gives TPS-E101, no file written."""
+    path = tmp_path / "material_catalog.json"
+    with pytest.raises(AppError) as err:
+        material_catalog.get_registry(str(path))
+    assert err.value.fault is AppFault.CATALOG_MISSING
+    assert not path.exists()
+
+
+def test_outdated_catalog_is_a_numbered_fault_not_a_rebuild(tmp_path):
+    path = tmp_path / "material_catalog.json"
+    old = json.dumps({"_meta": {"schema_version": material_catalog.SCHEMA_VERSION - 1}})
+    path.write_text(old, encoding="utf-8")
+    with pytest.raises(AppError) as err:
+        material_catalog.get_registry(str(path))
+    assert err.value.fault is AppFault.CATALOG_OUTDATED
+    assert path.read_text(encoding="utf-8") == old
+

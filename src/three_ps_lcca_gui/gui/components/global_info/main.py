@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QPixmap
 
+from three_ps_lcca_gui.faults import AppError
+
 from ..base_widget import ScrollableForm
 from ..utils.form_builder.form_definitions import FieldDef, Section
 from ..utils.form_builder.form_builder import build_form, _IMG_PREVIEWS_ATTR, freeze_img_uploads
@@ -341,6 +343,8 @@ class GeneralInfo(ScrollableForm):
         try:
             from ..structure.widgets.material_dialog import _list_sor_options
             options = _list_sor_options(country)
+        except AppError:
+            raise  # a numbered fault (missing catalog) must reach the user
         except Exception:
             options = []
 

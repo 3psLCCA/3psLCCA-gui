@@ -30,6 +30,7 @@ from PySide6.QtGui import (
     QStandardItem,
 )
 
+from three_ps_lcca_gui.faults import AppError
 from ...utils.definitions import (
     construction_units,
     UNIT_TO_SI,
@@ -370,6 +371,8 @@ def _list_sor_options(country: str = None) -> list[dict]:
             result.append(
                 {"db_key": e["db_key"], "region": region, "label": e["db_key"]}
             )
+    except AppError:
+        raise  # a numbered fault (missing catalog) must reach the user
     except Exception as ex:
         print(f"[MaterialDialog] Could not list SOR options: {ex}")
 
@@ -402,6 +405,8 @@ def _list_sor_sheet_components(db_keys: list = None) -> list[tuple[str, str]]:
             return []
         engine = MaterialSearchEngine(db_keys=db_keys)
         return engine.list_sheet_components()
+    except AppError:
+        raise  # a numbered fault (missing catalog) must reach the user
     except Exception:
         return []
 
@@ -711,6 +716,8 @@ def _load_material_suggestions(db_keys: list = None, comp_name: str = None, shee
             ]
             if not _available:
                 skip_regular = True
+        except AppError:
+            raise  # a numbered fault (missing catalog) must reach the user
         except Exception:
             skip_regular = True
 
@@ -745,6 +752,8 @@ def _load_material_suggestions(db_keys: list = None, comp_name: str = None, shee
                     name = item.get("name", "").strip()
                     if name:
                         result[name] = item
+        except AppError:
+            raise  # a numbered fault (missing catalog) must reach the user
         except Exception as e:
             print(f"[MaterialDialog] Could not load material suggestions: {e}")
 
@@ -954,6 +963,8 @@ class MaterialDialog(QDialog):
                             and e.get("status") == "OK"
                             for e in list_databases()
                         )
+                    except AppError:
+                        raise  # a numbered fault (missing catalog) must reach the user
                     except Exception:
                         _db_valid = False
 
