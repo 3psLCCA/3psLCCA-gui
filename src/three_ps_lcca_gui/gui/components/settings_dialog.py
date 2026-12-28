@@ -52,6 +52,13 @@ from three_ps_lcca_gui.gui import zoom
 # Subfolder created inside a user-chosen location to hold the projects
 PROJECTS_SUBFOLDER = "3psLCCA_User_Files"
 
+
+def _folder_key(path) -> str:
+    """A folder as Windows compares it: case, slash style and a trailing slash
+    ignored; '' for none (the default folder)."""
+    return os.path.normcase(os.path.normpath(path)) if path else ""
+
+
 # Status bar text while a new theme is applied: (seconds elapsed, message)
 _THEME_STEPS = (
     (0.0, "Applying theme"),
@@ -261,8 +268,9 @@ class SettingsPanel(QWidget):
         sm.set_name(self.get_name())
 
         if self._projects_dir != self._saved_projects_dir:
+            # used from the next start (main.py): open projects and every
+            # lookup by project ID keep the folder this session started with
             sm.set_pref("projects_dir", self._projects_dir)
-            SafeChunkEngine.PROJECTS_DIR = self._projects_dir or None
 
         zoom.save(self._zoom_combo.currentData())  # applies on the next start
 
@@ -312,15 +320,10 @@ class SettingsPanel(QWidget):
         self._set_folder(path)
 
     def _set_folder(self, path: str) -> None:
-        """Stage a new projects folder ('' = default). Applied on save()."""
-        if any(p["status"] == "locked" for p in SafeChunkEngine.list_all_projects()):
-            QMessageBox.warning(
-                self, "Projects Open",
-                "Close all open projects before changing the projects folder.",
-            )
-            return
+        """Stage a new projects folder ('' = default). Saved on save(), used
+        from the next start."""
         default = SafeChunkEngine.get_default_base_dir(ignore_custom=True)
-        if path and os.path.normcase(path) == os.path.normcase(os.path.normpath(default)):
+        if path and _folder_key(path) == _folder_key(default):
             path = ""
         self._projects_dir = path
         self._refresh_folder_view()
@@ -332,7 +335,10 @@ class SettingsPanel(QWidget):
         self._folder_edit.setToolTip(path)
         is_default = not self._projects_dir
         self._btn_default.setVisible(not is_default)
-        if is_default:
+        if _folder_key(self._projects_dir) != _folder_key(SafeChunkEngine.PROJECTS_DIR):  # this session's folder
+            self._folder_status.setText("The new folder is used the next time 3psLCCA starts.")
+            self._folder_status.setStyleSheet("")
+        elif is_default:
             self._folder_status.setText(
                 "Default location on the system drive - keep backups of "
                 "important projects (Export Project)."
