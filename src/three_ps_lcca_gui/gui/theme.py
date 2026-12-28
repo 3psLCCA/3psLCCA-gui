@@ -158,7 +158,6 @@ QSS_SPACING = {
     "sp10": f"{SP10}px",
     "radius-menu": "10px",      # Export as menu on the Structure summary
     "pad-fmt-menu": "6px",      # inside that menu
-    "pad-menu-item-y": "6px",   # above and below a row in the table export menu
 }
 
 # ── Table column minimum widths ────────────────────────────────────────────

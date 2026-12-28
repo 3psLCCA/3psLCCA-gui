@@ -7,9 +7,9 @@ to SVG vector graphics and PNG/JPEG images.
 
 import os
 
-from PySide6.QtCore import QByteArray, QRect, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QIconEngine, QPainter, QPixmap
-from PySide6.QtSvg import QSvgGenerator, QSvgRenderer
+from PySide6.QtCore import QPoint, QRect, QSize, Qt
+from PySide6.QtGui import QColor, QPixmap
+from PySide6.QtSvg import QSvgGenerator
 from PySide6.QtWidgets import (
     QMenu,
     QToolButton,
@@ -20,43 +20,6 @@ from three_ps_lcca_gui.gui.theme import BTN_SM
 from three_ps_lcca_gui.gui.themes import get_token
 from three_ps_lcca_gui.gui.components.utils.export_file import export_file
 from three_ps_lcca_gui.gui.components.utils.icons import make_icon
-
-# User-provided save table / floppy disk SVG path
-SAVE_TABLE_SVG_TEMPLATE = (
-    '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">'
-    '<path d="M5 3H16L19 6V19C19 19.5523 18.5523 20 18 20H5C4.44772 20 4 19.5523 4 19V4C4 3.44772 4.44772 3 5 3Z" '
-    'stroke="{color}" stroke-width="1.5" stroke-linejoin="round"/>'
-    '<path d="M7 3V8H15V3" stroke="{color}" stroke-width="1.5" stroke-linejoin="round"/>'
-    '<path d="M7 20V13H16V20" stroke="{color}" stroke-width="1.5" stroke-linejoin="round"/>'
-    "</svg>"
-)
-
-
-class _SaveTableIconEngine(QIconEngine):
-    """Dynamically renders the save table SVG icon in the active theme stroke color."""
-
-    def __init__(self, color: str | None = None):
-        super().__init__()
-        self._color = color
-
-    def paint(self, painter: QPainter, rect: QRect, mode: QIcon.Mode, state: QIcon.State):
-        c = self._color or get_token("text")
-        svg_xml = SAVE_TABLE_SVG_TEMPLATE.format(color=c)
-        renderer = QSvgRenderer(QByteArray(svg_xml.encode("utf-8")))
-        renderer.render(painter, QRectF(rect))
-
-    def pixmap(self, size: QSize, mode: QIcon.Mode, state: QIcon.State) -> QPixmap:
-        pix = QPixmap(size)
-        pix.fill(Qt.GlobalColor.transparent)
-        p = QPainter(pix)
-        self.paint(p, QRect(0, 0, size.width(), size.height()), mode, state)
-        p.end()
-        return pix
-
-
-def make_save_table_icon(color: str | None = None) -> QIcon:
-    """Returns a QIcon for the save table action with the user-specified SVG path."""
-    return QIcon(_SaveTableIconEngine(color))
 
 
 def export_widget_as_image(
@@ -114,16 +77,14 @@ def create_table_context_menu(
     """Builds a standardized theme-styled context menu for exporting widgets."""
     target = target_widget or widget
     menu = QMenu(widget)
-    menu.setObjectName("tableExportMenu")  # look: QMenu#tableExportMenu in main.qss
+    menu.setObjectName("cardMenu")  # look: QMenu#cardMenu in main.qss
 
-    icon = make_save_table_icon()
-
-    act_svg = menu.addAction(icon, "Export Table as Vector (SVG)...")
+    act_svg = menu.addAction("Export as SVG")
     act_svg.triggered.connect(
         lambda: export_widget_as_image(target, title=title, default_filename=default_filename, format="svg")
     )
 
-    act_png = menu.addAction(icon, "Export Table as PNG Image...")
+    act_png = menu.addAction("Export as PNG")
     act_png.triggered.connect(
         lambda: export_widget_as_image(
             target,
@@ -187,8 +148,8 @@ def create_export_button(
         menu = create_table_context_menu(
             widget, title=title, default_filename=default_filename, target_widget=target_widget
         )
-        # Display menu immediately beneath the button
-        menu.exec(btn.mapToGlobal(btn.rect().bottomLeft()))
+        # under the button, right edges lined up, like the table cards' ⋮ menu
+        menu.exec(btn.mapToGlobal(QPoint(btn.width() - menu.sizeHint().width(), btn.height())))
 
     # Click opens options menu
     btn.clicked.connect(_open_options_menu)
