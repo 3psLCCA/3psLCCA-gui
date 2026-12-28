@@ -1,11 +1,11 @@
 from pylatex import Figure, NoEscape
 
-from ..latex_helpers import paragraph, section
+from ..latex_helpers import FRAMEWORK_IMAGE, paragraph, section
 
 
 def _framework_figure() -> str:
     figure = Figure(position="H")
-    figure.add_image("../pdf_generation_v3/images/image_1.png", width=NoEscape(r"0.82\textwidth"))
+    figure.add_image(FRAMEWORK_IMAGE.as_posix(), width=NoEscape(r"0.82\textwidth"))
     figure.add_caption("3PS-LCC framework")
     return figure.dumps()
 

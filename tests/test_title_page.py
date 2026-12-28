@@ -1,12 +1,17 @@
 """Tests for the shared cover page (pdf_generation_v3/sections/title_page.py)."""
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from three_ps_lcca_gui.code_to_latex.pdf_generation_v3.sections.title_page import (
     _heading_tex, heading_lines, title_page,
 )
+
+
+# name from the version file; General Information blank
+CTRL = SimpleNamespace(engine=SimpleNamespace(display_name="P"), get_chunk=lambda name: {})
 
 
 def test_short_heading_fills_one_line():
@@ -36,16 +41,15 @@ def test_heading_is_escaped():
 
 
 def test_no_kicker_by_default_but_can_be_set():
-    g = {"project_name": "P"}
-    assert "Life Cycle Cost Analysis}" not in title_page(None, "Bill of Quantities", general=g)
-    assert r"\bfseries Custom" in title_page(None, "X", kicker="Custom", general=g)
+    assert "Life Cycle Cost Analysis}" not in title_page(CTRL, "Bill of Quantities")
+    assert r"\bfseries Custom" in title_page(CTRL, "X", kicker="Custom")
 
 
 def test_cover_uses_no_small_caps():
-    tex = title_page(None, "X", kicker="K", general={"project_name": "P"})
+    tex = title_page(CTRL, "X", kicker="K")
     assert r"\textsc" not in tex and r"\textls" not in tex
 
 
 def test_cover_has_footer_and_disclaimer():
-    tex = title_page(None, "Bill of Quantities", general={}, disclaimer="Only this.")
+    tex = title_page(CTRL, "Bill of Quantities", disclaimer="Only this.")
     assert r"\begin{titlepage}" in tex and r"\covfooter" in tex and "Only this." in tex

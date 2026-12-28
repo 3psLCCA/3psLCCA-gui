@@ -13,6 +13,8 @@ from ..SETTINGS import LATEX_FONT_SIZE, REQUIRED_LATEX_PACKAGES, LATEX_TABLE_COL
 EMDASH = r"\textemdash"
 # 3psLCCA icon: page header and cover of every report (LCCA and Bill of Quantities).
 DEFAULT_LOGO = Path(__file__).resolve().parents[2] / "gui" / "assets" / "logo" / "logo-3psLCCA.png"
+# 3PS-LCC framework figure in the LCCA report introduction, read from the app folder
+FRAMEWORK_IMAGE = Path(__file__).resolve().parent / "images" / "image_1.png"
 
 
 def cmd(name: str, *arguments, options=None) -> str:

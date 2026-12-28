@@ -2,6 +2,7 @@
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -24,7 +25,8 @@ def _item(name, qty, rate, unit="cum", trash=False, source="db"):
 class Ctrl:
     def __init__(self, chunks, info=None):
         self.chunks = chunks
-        self.info = info or {"project_name": "Bridge & Co_1", "project_currency": "INR"}
+        self.info = info or {"project_currency": "INR"}
+        self.engine = SimpleNamespace(display_name="Bridge & Co_1")
 
     def get_chunk(self, name):
         return self.info if name == "general_info" else self.chunks.get(name, {})
@@ -219,7 +221,7 @@ def test_document_without_bridge_data_still_has_boq():
 
 def test_general_info_and_signature_blocks_follow_title():
     c = _ctrl()
-    c.info.update({"project_code": "P-7", "contact_person": "A. Rao", "reviewed_by": "B. Sen"})
+    c.info.update({"project_code": "P-7", "contact_person": "A. Rao", "reviewer_name": "B. Sen"})
     doc = boq_latex.boq_document(c)
     assert doc.index(r"Total\hspace{0.25em}Initial") < doc.index("Project information")
     assert "logo-3psLCCA.png" in doc

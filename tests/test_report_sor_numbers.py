@@ -7,6 +7,7 @@ Numbers are used only with two or more databases; with one, the legend names
 it. Excel and manual rows never get a number.
 """
 import re
+from types import SimpleNamespace
 
 import pytest
 
@@ -46,7 +47,8 @@ def manual_item(name):
 class Ctrl:
     def __init__(self, chunks):
         self.chunks = chunks
-        self.info = {"project_name": "P", "project_currency": "INR"}
+        self.info = {"project_currency": "INR"}
+        self.engine = SimpleNamespace(display_name="P")
 
     def get_chunk(self, name):
         return self.info if name == "general_info" else self.chunks.get(name, {})

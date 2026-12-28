@@ -88,7 +88,7 @@ from .latex_helpers import (
     appendix_heading,
 )
 
-from .sections.title_page import DISCLAIMER_REPORT, title_page as cover_page
+from .sections.title_page import DISCLAIMER_REPORT, title_page as cover_page, write_agency_logo
 from .sections.appendices import appendices_to_latex
 from .sections.introduction import introduction_to_latex
 from ..social_cost_data_latex import social_cost_data_to_latex
@@ -673,20 +673,6 @@ def _dedupe_lot_entries(lot_path: Path) -> None:
     lot_path.write_text("\n".join(output) + "\n", encoding="utf-8")
 
 
-def _copy_static_assets(work_dir: Path) -> None:
-    src = Path(__file__).resolve().parent / "images" / "image_1.png"
-    if not src.exists():
-        return
-
-    dst = work_dir.parent / "pdf_generation_v3" / "images" / "image_1.png"
-    dst.parent.mkdir(parents=True, exist_ok=True)
-
-    if src.resolve() == dst.resolve():
-        return
-
-    shutil.copy2(src, dst)
-
-
 @lru_cache(maxsize=1)
 def _check_and_report_missing_packages() -> str:
     """Helper to identify missing LaTeX packages from the REQUIRED list.
@@ -793,6 +779,7 @@ def compile_report_pdf(
 
             tex_path = work_dir / f"{filename}.tex"
             pdf_path = work_dir / f"{filename}.pdf"
+            write_agency_logo(controller, work_dir)
             tex_path.write_text(build_tex(work_dir), encoding="utf-8")
             _require_pdflatex()
 
@@ -837,7 +824,6 @@ def compile_lcca_report_pdf(
         output_dir = Path(__file__).resolve().parent / "tests"
 
     def _build_tex(work_dir: Path) -> str:
-        _copy_static_assets(work_dir)
         plot_paths = {}
         try:
             cache = _valid_result_cache(controller)

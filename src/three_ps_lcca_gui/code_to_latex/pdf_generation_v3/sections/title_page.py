@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import base64
-import errno
-import tempfile
 from datetime import date
 from itertools import combinations
 from pathlib import Path
@@ -14,44 +12,42 @@ from pylatex import (
 from pylatex.base_classes import Environment
 from pylatex.utils import bold, escape_latex
 
-from ....gui.components.utils.common_requested_data import get_general_info
+from ....gui.components.utils.common_requested_data import get_general_info, get_project_name
 from ..latex_helpers import DEFAULT_LOGO, cmd as _c
 
 
 
-def _first(data: dict, *keys: str, default: str = "") -> str:
-    for key in keys:
-        value = data.get(key)
-        if value not in (None, ""):
-            return str(value)
-    return default
+AGENCY_LOGO = "agency_logo"  # file stem of the agency logo in the report's own build folder
 
 
-def _image_value_to_path(value: str, name: str) -> str:
-    if not value:
-        return ""
-    # A base64-encoded image is far longer than any real path, so probing it
-    # with Path.exists() raises OSError (ENAMETOOLONG). Treat that as "not a
-    # path" and fall through to base64 decoding; re-raise anything else.
-    try:
-        if Path(value).exists():
-            return str(Path(value))
-    except OSError as exc:
-        if exc.errno != errno.ENAMETOOLONG:
-            raise
+def _decode_image(value: str) -> tuple[bytes, str] | None:
+    """(bytes, suffix) of a base64-encoded PNG or JPEG, else None."""
     try:
         raw = base64.b64decode(value, validate=True)
     except Exception:
-        return ""
+        return None
     if raw.startswith(b"\x89PNG\r\n\x1a\n"):
-        suffix = ".png"
-    elif raw.startswith(b"\xff\xd8\xff"):
-        suffix = ".jpg"
-    else:
-        return ""
-    out_path = Path(tempfile.gettempdir()) / f"3ps_lcca_{name}{suffix}"
-    out_path.write_bytes(raw)
-    return str(out_path)
+        return raw, ".png"
+    if raw.startswith(b"\xff\xd8\xff"):
+        return raw, ".jpg"
+    return None
+
+
+def _agency_logo_file(general: dict) -> str:
+    """File name of the agency logo (saved base64 in general_info), "" for none.
+    A name only: write_agency_logo puts it in the build folder, where pdflatex
+    runs, so each report reads its own project's logo."""
+    image = _decode_image(general.get("agency_logo") or "")
+    return f"{AGENCY_LOGO}{image[1]}" if image else ""
+
+
+def write_agency_logo(controller, work_dir: Path) -> None:
+    """Write the project's agency logo into *work_dir*, its report's own build
+    folder (one shared temp file let one project's report show another
+    project's logo)."""
+    image = _decode_image(get_general_info(controller).get("agency_logo") or "")
+    if image:
+        (Path(work_dir) / f"{AGENCY_LOGO}{image[1]}").write_bytes(image[0])
 
 
 
@@ -305,7 +301,7 @@ def _cover_art(logo: Path, agency: str, kicker: str, title: str, title_size: int
 
 def title_page(controller, heading: str = "Bill of Quantities", *,
                kicker: str = "", disclaimer: str = DISCLAIMER_REPORT,
-               app_logo_path: str = "", general: dict | None = None) -> str:
+               app_logo_path: str = "") -> str:
     """LaTeX for the cover page (title page v2).
 
     ``heading`` is plain text, e.g. "Bill of Quantities" or "Bridge Life Cycle Cost
@@ -313,16 +309,14 @@ def title_page(controller, heading: str = "Bill of Quantities", *,
     small line above it (none by default).
     """
     title, title_size = _heading_tex(heading_lines(heading))
-    g = general if general is not None else get_general_info(controller)
-    name = _first(g, "project_name", default="Unnamed Project")
-    agency = _image_value_to_path(_first(g, "agency_logo", "logo_path", "agency_logo_path"), "agency_logo")
+    g = get_general_info(controller)
+    name = get_project_name(controller)
+    agency = _agency_logo_file(g)
     logo = Path(app_logo_path) if app_logo_path and Path(app_logo_path).is_file() else DEFAULT_LOGO
-    pick = lambda *keys: _first(g, *keys)  # noqa: E731
-    evaluated = (pick("contact_person", "agency_contact_person", "evaluated_by"),
-                 pick("agency_name", "evaluating_agency"), pick("agency_address"),
+    pick = lambda key: g.get(key) or ""  # noqa: E731
+    evaluated = (pick("contact_person"), pick("agency_name"), pick("agency_address"),
                  pick("agency_email"), pick("agency_phone"))
-    reviewed = (pick("reviewed_by", "reviewer_name"),
-                pick("reviewer_organization", "review_agency"), pick("reviewer_address"),
+    reviewed = (pick("reviewer_name"), pick("reviewer_organization"), pick("reviewer_address"),
                 pick("reviewer_email"), pick("reviewer_phone"))
 
     page = _TitlePage()
@@ -337,7 +331,7 @@ def title_page(controller, heading: str = "Bill of Quantities", *,
         _c("color", "ink") + "%",
         _project_info([
             ("Project code", pick("project_code")),
-            ("Description", pick("project_description", "remarks")),
+            ("Description", pick("project_description")),
             ("Date", official_date()),
         ]),
         _c("par") + _c("vspace", "0.8cm"),
