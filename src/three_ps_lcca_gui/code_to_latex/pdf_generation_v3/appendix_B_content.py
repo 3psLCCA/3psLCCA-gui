@@ -172,7 +172,7 @@ F_{C} = CFU \times FC
 
 \begin{table}[H]
 \centering
-\caption*{\textit{Table B-1 Fuel Consumption equations for different vehicles}}
+\caption*{\textit{Table B-1 Fuel consumption equations for different vehicles}}
 {\fontsize{9pt}{11pt}\selectfont
 \everymath{\fontsize{9pt}{11pt}\selectfont}
 \everydisplay{\fontsize{9pt}{11pt}\selectfont}
@@ -229,7 +229,7 @@ SP = \frac{SP}{NP} \times NP
 
 \begin{table}[H]
 \centering
-\caption*{\textit{Table B-3 Spare part to New vehicle cost ratio for different vehicles}}
+\caption*{\textit{Table B-3 Spare part to new vehicle cost ratio for different vehicles}}
 {\fontsize{9pt}{11pt}\selectfont
 \setlength{\tabcolsep}{6pt}
 \renewcommand{\arraystretch}{1.9}
@@ -256,7 +256,7 @@ TC = \frac{TC_e \times TN}{TL}
 
 \begin{table}[H]
 \centering
-\caption*{\textit{Table B-4 Tyre Life equations for different vehicles}}
+\caption*{\textit{Table B-4 Tyre life equations for different vehicles}}
 {\fontsize{9pt}{11pt}\selectfont
 \setlength{\tabcolsep}{6pt}
 \renewcommand{\arraystretch}{1.9}

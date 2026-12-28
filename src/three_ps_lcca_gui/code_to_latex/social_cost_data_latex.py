@@ -75,7 +75,7 @@ def social_cost_data_to_latex(controller) -> str:
         table = fields_to_latex(
             RICKE_FIELDS,
             _sanitize_ricke(data.get("ricke", {})),
-            "Social Cost of Carbon --- Ricke et al. Parameters",
+            "Social cost of carbon --- Ricke et al. parameters",
             "tab:scc_ricke_params",
             unit_overrides={"usd_to_local_rate": f"({currency}/USD)"},
         )
