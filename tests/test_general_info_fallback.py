@@ -6,9 +6,9 @@ import pytest
 
 from three_ps_lcca_gui.gui.components.utils import common_requested_data as crd
 
-FULL = {"project_name": "P", "project_country": "Nepal",
+FULL = {"project_country": "Nepal",
         "project_currency": "NPR", "unit_system": "metric"}
-BLANK = {"project_name": "", "project_country": "",
+BLANK = {"project_country": "",
          "project_currency": "", "unit_system": ""}
 
 
@@ -26,22 +26,22 @@ class Controller:
 
 def read_all(c):
     return (crd.get_project_country(c), crd.get_currency(c),
-            crd.get_project_iso3(c), crd.get_unit_system(c), crd.get_project_name(c))
+            crd.get_project_iso3(c), crd.get_unit_system(c))
 
 
 @pytest.mark.parametrize("chunks, expected", [
     # general_info saved: used as is
-    ({"general_info": FULL}, ("Nepal", "NPR", "NPL", "metric", "P")),
+    ({"general_info": FULL}, ("Nepal", "NPR", "NPL", "metric")),
     ({"general_info": FULL, "bridge_data": {"project_country": "India"}},
-     ("Nepal", "NPR", "NPL", "metric", "P")),
+     ("Nepal", "NPR", "NPL", "metric")),
     # general_info missing or saved blank: Bridge Data's country
-    ({"bridge_data": {"project_country": "Nepal"}}, ("Nepal", "NPR", "NPL", "metric", "")),
+    ({"bridge_data": {"project_country": "Nepal"}}, ("Nepal", "NPR", "NPL", "metric")),
     ({"general_info": BLANK, "bridge_data": {"project_country": "Nepal"}},
-     ("Nepal", "NPR", "NPL", "metric", "")),
+     ("Nepal", "NPR", "NPL", "metric")),
     # nothing holds a country: the New Project defaults
-    ({}, ("India", "INR", "IND", "metric", "")),
+    ({}, ("India", "INR", "IND", "metric")),
     ({"general_info": BLANK, "bridge_data": {"project_country": ""}},
-     ("India", "INR", "IND", "metric", "")),
+     ("India", "INR", "IND", "metric")),
 ])
 def test_readers_fall_back(chunks, expected):
     c = Controller(chunks)

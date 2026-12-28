@@ -70,6 +70,7 @@ def flush_project_window(window: "ProjectWindow"):
         _disconnect(ctrl.about_to_restore, getattr(window, "_unlock_for_restore", None))
         _disconnect(ctrl.sync_completed, getattr(window, "_on_saved", None))
         _disconnect(ctrl.dirty_changed, getattr(window, "_on_dirty_changed", None))
+        _disconnect(ctrl.project_renamed, getattr(window, "_on_project_renamed", None))
 
 
     # 2. Disconnect outputs_page signals

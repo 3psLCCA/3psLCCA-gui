@@ -297,6 +297,13 @@ class TimelineWindow(QWidget):
             win.close()  # closeEvent removes it from _open
 
     @classmethod
+    def rename_for(cls, parent, project: str):
+        """Name the project anew in the title of this project window's timelines."""
+        cls._open[:] = [w for w in cls._open if shiboken6.isValid(w)]
+        for win in [w for w in cls._open if w.parent() is parent]:
+            win.setWindowTitle(f"Life Cycle Timeline - {project}")
+
+    @classmethod
     def _release(cls):
         """After a timeline window is deleted (closed, or with its project window): drop it and
         collect its matplotlib figure and canvas, which refer to each other."""

@@ -13,8 +13,8 @@ A text field is in error if it is empty or only contains whitespace.
 
 ```python
 FieldDef(
-    key="project_name",
-    title="Project Name",
+    key="bridge_name",
+    title="Bridge Name",
     explanation="Enter the official name.",
     field_type="text",
     required=True  # Triggers error if blank

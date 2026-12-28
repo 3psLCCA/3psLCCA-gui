@@ -15,6 +15,7 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 from three_ps_lcca_gui.gui.components.global_info import main as gi  # noqa: E402
+from fake_project import SignalController, StoreEngine  # noqa: E402
 from three_ps_lcca_gui.gui.components.structure.widgets import material_dialog  # noqa: E402
 
 GeneralInfo = gi.GeneralInfo
@@ -194,7 +195,7 @@ def app():
 def page(app, monkeypatch):
     options = list(SHIPPED)
     monkeypatch.setattr(material_dialog, "_list_sor_options", lambda country: list(options))
-    p = GeneralInfo()
+    p = GeneralInfo(controller=SignalController(StoreEngine({})))  # a page always has its project
     p._options = options  # tests may change the shipped list
     return p
 
@@ -394,7 +395,7 @@ def test_clear_all_leaves_sor_database(page, monkeypatch):
 def test_unit_system_shows_the_label_and_saves_the_key(page, key, shown):
     page.load_data_dict({"project_country": "India", "unit_system": key})
     assert page.unit_system.text() == shown
-    page.project_name.setText("Renamed")  # any edit saves the whole page
+    page.project_code.setText("C-1")  # any edit saves the whole page
     data = page.get_data_dict()
     assert data["unit_system"] == key
     assert material_dialog.construction_units(data["unit_system"])  # the dialog's unit lists

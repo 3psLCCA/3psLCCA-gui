@@ -25,9 +25,9 @@ Applies to `text`, `textarea`, and `combo` fields.
 
 ```python
 FieldDef(
-    "project_name",
-    "Project Name",
-    "Name of the project.",
+    "bridge_name",
+    "Bridge Name",
+    "Name of the bridge.",
     "text",
     required=True,       # blank string → Error
 )

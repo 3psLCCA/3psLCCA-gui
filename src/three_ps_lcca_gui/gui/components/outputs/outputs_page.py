@@ -59,7 +59,7 @@ from three_ps_lcca_gui.gui.components.utils.form_builder.form_definitions import
 )
 from three_ps_lcca_gui.gui.components.utils.form_builder.form_builder import build_form
 from three_ps_lcca_gui.gui.components.utils.common_requested_data import (
-    get_chunk, get_currency, deck_area, input_fingerprint,
+    get_chunk, get_currency, deck_area, input_fingerprint, get_project_name,
 )
 from three_ps_lcca_gui.gui.components.utils.validation_helpers import (
     clear_field_styles,
@@ -829,6 +829,8 @@ class OutputsPage(ScrollableForm):
         self.setStyleSheet(f"{type(self).__name__} {{ background-color: {get_token('window')}; }}")
         self._build_ui()
         theme_manager().theme_changed.connect(self._refresh_styles)
+        if controller is not None:
+            controller.project_renamed.connect(self._update_context_bar)
 
     # ── Layout construction ───────────────────────────────────
 
@@ -940,6 +942,8 @@ class OutputsPage(ScrollableForm):
 
     def _update_context_bar(self):
         """Show context label and action buttons only after analysis completes successfully."""
+        if self.controller.engine is None:
+            return  # project closed: the page is going away with its window
         has_results = (
             bool(getattr(self, "_has_results", False))
             and getattr(self, "_current_status", "") == "calc_success"
@@ -958,13 +962,7 @@ class OutputsPage(ScrollableForm):
             return
 
         # ── Populate context label ────────────────────────────
-        project_name = "—"
-        if self.controller:
-            project_name = (
-                getattr(self.controller, "active_display_name", None)
-                or getattr(self.controller, "active_project_id", None)
-                or "—"
-            )
+        project_name = get_project_name(self.controller)
 
         ap = int(
             getattr(self, "_last_all_data", {})
@@ -1546,10 +1544,7 @@ class OutputsPage(ScrollableForm):
             getattr(self, "_last_lcc_breakdown", {}),
             getattr(self, "_last_results", {}),
         )
-        if self.controller:
-            d["project_name"] = (
-                self.controller.active_display_name or self.controller.active_project_id
-            )
+        d["project_name"] = get_project_name(self.controller)
         return d
     
     def _generate_pdf_report(self):

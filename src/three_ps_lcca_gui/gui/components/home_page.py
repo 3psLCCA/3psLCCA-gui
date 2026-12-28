@@ -1678,9 +1678,6 @@ class HomePage(QWidget):
                 else:
                     by_id[pid]["status"] = "in_use"
 
-                mem_name = win.controller.active_display_name
-                if mem_name:
-                    by_id[pid]["display_name"] = mem_name
         for pid, proj in by_id.items():
             if proj.get("status") == "locked" and pid not in open_windows:
                 # open in another copy of the app or on another computer: no

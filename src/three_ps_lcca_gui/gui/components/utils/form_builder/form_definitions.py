@@ -7,8 +7,8 @@ Usage
 
     FIELDS = [
         Section("Project Information"),
-        FieldDef("project_name", "Project Name", "Official name",
-                 "text", required=True, doc_slug="project-name"),
+        FieldDef("bridge_name", "Bridge Name", "Official name",
+                 "text", required=True, doc_slug="bridge-name"),
 
         Section("Project Settings"),
         FieldDef("currency", "Currency", "Currency used",

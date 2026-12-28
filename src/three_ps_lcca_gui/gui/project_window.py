@@ -42,12 +42,13 @@ from three_ps_lcca_gui.gui.project_controller import ProjectController
 from three_ps_lcca_gui.core.safechunk_engine import RECOVER_WARNING, ChunkStatus, FaultCode, FaultLevel
 from three_ps_lcca_gui.gui.components.snackbar import Snackbar, breakable
 from three_ps_lcca_gui.gui.components.utils.system_open import open_path
-from three_ps_lcca_gui.gui.components.utils.common_requested_data import PROJECT_CHUNKS
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import PROJECT_CHUNKS, get_project_name
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
 from three_ps_lcca_gui.gui.components.home_page import HomePage
 from three_ps_lcca_gui.gui.components.logs import Logs
 from three_ps_lcca_gui.gui import error_handler
 from three_ps_lcca_gui.gui.components.outputs.outputs_page import OutputsPage
+from three_ps_lcca_gui.gui.components.outputs.plots_helper.timeline_chart import TimelineWindow
 from three_ps_lcca_gui.gui.components.global_info.main import GeneralInfo
 from three_ps_lcca_gui.gui.components.bridge_data.main import BridgeData
 from three_ps_lcca_gui.gui.components.structure.main import StructureTabView
@@ -463,6 +464,7 @@ class ProjectWindow(QMainWindow):
         # ── Controller signals ────────────────────────────────────────────
         self.controller.fault_occurred.connect(self._on_fault)
         self.controller.project_loaded.connect(self._on_project_loaded)
+        self.controller.project_renamed.connect(self._on_project_renamed)
         self.controller.about_to_restore.connect(self._unlock_for_restore)
         self.controller.sync_completed.connect(self._on_saved)
         self.controller.dirty_changed.connect(self._on_dirty_changed)
@@ -895,8 +897,7 @@ class ProjectWindow(QMainWindow):
             self._setup_project_ui()
             self._project_ui_ready = True
 
-        display = self.controller.active_display_name or self.project_id
-        self.setWindowTitle(f"3psLCCA - {display}")
+        self.setWindowTitle(f"3psLCCA - {get_project_name(self.controller)}")
         self.main_stack.setCurrentWidget(self.project_widget)
         self._update_sidebar_mode()
 
@@ -1256,8 +1257,7 @@ class ProjectWindow(QMainWindow):
         if self._project_ui_ready and not self._lost_data_resolved():
             return  # a restore left data lost (at open, preload_all checks)
         self._needs_initial_landing = True
-        display = self.controller.active_display_name or self.project_id
-        self.setWindowTitle(f"3psLCCA - {display}")
+        self.setWindowTitle(f"3psLCCA - {get_project_name(self.controller)}")
         self.save_lbl.setText("No changes yet")  # nothing saved yet this session
 
     def _on_saved(self):
@@ -1326,22 +1326,25 @@ class ProjectWindow(QMainWindow):
     def _rename_project(self):
         if not self.controller.engine or not self.controller.engine.is_active():
             return
-        current = self.controller.active_display_name or self.project_id
+        current = get_project_name(self.controller)
         new_name, ok = QInputDialog.getText(
             self, "Rename Project", "New name:", text=current
         )
         new_name = new_name.strip()
         if not ok or not new_name or new_name == current:
             return
-        self.controller.engine.rename(new_name)
-        self.controller.active_display_name = new_name
-        self.setWindowTitle(f"3psLCCA - {new_name}")
+        self.controller.rename_project(new_name)
+
+    def _on_project_renamed(self):
+        name = get_project_name(self.controller)
+        self.setWindowTitle(f"3psLCCA - {name}")
+        TimelineWindow.rename_for(self, name)
         self.manager.refresh_all_home_screens()
 
     def _export_project(self):
         if not self.controller.engine or not self.controller.engine.is_active():
             return
-        display = self.controller.active_display_name or self.project_id
+        display = get_project_name(self.controller)
 
         def write(dest, _filter):
             zip_name = self.controller.engine.create_checkpoint(
@@ -1370,7 +1373,7 @@ class ProjectWindow(QMainWindow):
     def _export_inputs_json(self):
         for name in self._page_names:
             self._get_or_create_widget(name)
-        display = self.controller.active_display_name or self.project_id or "project"
+        display = get_project_name(self.controller)
         export_file(self, "Export Inputs as JSON", f"{display}_inputs.json", "JSON Files (*.json)",
                     lambda dest, _f: export_inputs_json(self.widget_map, dest, project_name=display))
 
@@ -1379,7 +1382,7 @@ class ProjectWindow(QMainWindow):
         if not export_data:
             QMessageBox.warning(self, "No Results", "Run the analysis first.")
             return
-        display = self.controller.active_display_name or self.project_id or "project"
+        display = get_project_name(self.controller)
         export_file(self, "Export Results as JSON", f"{display}_results.json", "JSON Files (*.json)",
                     lambda dest, _f: export_results_json(export_data, dest, project_name=display))
 
@@ -1388,7 +1391,7 @@ class ProjectWindow(QMainWindow):
         if not export_data:
             QMessageBox.warning(self, "No Results", "Run the analysis first.")
             return
-        display = self.controller.active_display_name or self.project_id or "project"
+        display = get_project_name(self.controller)
         export_file(self, "Export All Data as JSON", f"{display}_all_data.json", "JSON Files (*.json)",
                     lambda dest, _f: export_all_data_json(export_data, dest, project_name=display))
 

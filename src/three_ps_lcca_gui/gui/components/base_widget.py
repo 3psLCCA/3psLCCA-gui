@@ -128,6 +128,8 @@ class BaseDataWidget(QWidget):
 
     def _on_project_reloaded(self):
         """Clear widgets and reload from the new project's engine."""
+        if not (self.controller.engine and self.controller.engine.is_active()):
+            return  # closed before this queued signal arrived: no project to show
         self._loaded_data = {}
         self.load_data_dict({})
         self.refresh_from_engine()

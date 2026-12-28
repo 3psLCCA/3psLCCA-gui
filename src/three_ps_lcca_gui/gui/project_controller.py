@@ -24,12 +24,12 @@ class ProjectController(QObject):
     about_to_restore = Signal()  # a checkpoint restore is about to replace the project's data
     chunk_updated = Signal(str)
     material_trashed = Signal(str)   # emits the material UUID when moved to trash
+    project_renamed = Signal()  # the name in the version file changed (rename_project)
 
     def __init__(self):
         super().__init__()
         self.engine = None
         self.active_project_id = None
-        self.active_display_name = None
         self.open_fault = None  # the OPEN_LOCK_FAULTS fault of the last refused open
 
     # --------------------------------------------------------------------------
@@ -62,7 +62,6 @@ class ProjectController(QObject):
 
         if self.engine and self.engine.is_active():
             self.active_project_id = self.engine.project_id
-            self.active_display_name = self.engine.display_name
 
             self.engine.on_sync = lambda: self.sync_completed.emit()
             self.engine.on_status = lambda msg: self.status_message.emit(msg)
@@ -72,6 +71,12 @@ class ProjectController(QObject):
             return True
 
         return False
+
+    def rename_project(self, new_name: str) -> None:
+        """Rename the open project in its version file, the only place the name
+        is kept; everything that shows the name follows project_renamed."""
+        if self.engine.rename(new_name):  # a failed write reports RENAME_FAILED
+            self.project_renamed.emit()
 
     def _emit_fault(self, fault):
         # given to the engine before it opens, so faults from opening (damaged
@@ -95,7 +100,6 @@ class ProjectController(QObject):
             finally:
                 self.engine = None
                 self.active_project_id = None
-                self.active_display_name = None
                 self.dirty_changed.emit(False)
 
     # --------------------------------------------------------------------------

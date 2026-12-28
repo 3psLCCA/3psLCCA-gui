@@ -198,6 +198,52 @@ def test_helpers_read_their_own_project(two_windows):
         assert crd.get_all_data(ctrl)["bridge_data"]["bridge_name"] == f"{pid} bridge"
 
 
+def test_project_name_comes_only_from_the_version_file(two_windows, monkeypatch):
+    """The name is kept only in the version file: General Information shows it
+    and cannot edit it, never saves it, and Rename changes it for that project
+    alone, on the page and on the report cover."""
+    win_a, win_b = two_windows
+    pages = [w._get_or_create_widget("General Information") for w in two_windows]
+    for win, page in zip(two_windows, pages):
+        assert not page.project_name.isEnabled()
+        assert pump(5, lambda: page.project_name.text() == win.project_id)  # pages load on the next tick
+        page.project_code.setText(f"{win.project_id} code")  # any edit saves the page
+        assert "project_name" not in win.controller.get_chunk("general_info")
+
+    monkeypatch.setattr(QtWidgets.QInputDialog, "getText",
+                        staticmethod(lambda *a, **k: ("Renamed A", True)))
+    results = win_a.outputs_page  # as after a successful calculation
+    results._has_results, results._current_status, results._currency = True, "calc_success", "INR"
+    win_a._rename_project()
+    assert results._context_label.text().startswith("Renamed A")
+    for win in two_windows:  # every Home list shows the new name
+        names = {p["project_id"]: p["display_name"] for p in win.home_widget._all_projects}
+        assert names["proj_inr"] == "Renamed A" and names["proj_usd"] == "proj_usd"
+    assert crd.get_project_name(win_a.controller) == "Renamed A"
+    assert pages[0].project_name.text() == "Renamed A"
+    assert win_a.windowTitle() == "3psLCCA - Renamed A"
+    assert "Renamed A" in title_page(win_a.controller, "Bill of Quantities")
+    assert crd.get_project_name(win_b.controller) == "proj_usd"
+    assert pages[1].project_name.text() == "proj_usd"
+    assert "Renamed A" not in title_page(win_b.controller, "Bill of Quantities")
+
+
+def test_project_renamed_from_home_shows_its_new_name_when_opened(open_window, monkeypatch):
+    """Home renames a closed project in its version file; once opened, every
+    place shows the new name."""
+    open_window.manager.open_project()  # Home, with no project open
+    home = open_window.manager.windows[0].home_widget
+    monkeypatch.setattr(QtWidgets.QInputDialog, "getText",
+                        staticmethod(lambda *a, **k: ("Renamed on Home", True)))
+    home._rename_by_pid("proj_inr", "proj_inr")
+    win = open_window("proj_inr")
+    page = win._get_or_create_widget("General Information")
+    assert pump(5, lambda: page.project_name.text() == "Renamed on Home")
+    assert crd.get_project_name(win.controller) == "Renamed on Home"
+    assert win.windowTitle() == "3psLCCA - Renamed on Home"
+    assert "Renamed on Home" in title_page(win.controller, "Bill of Quantities")
+
+
 def test_report_built_again_after_another_project_opens_is_unchanged(open_window):
     """Open A, build A's report, open B, build A's report again: the same
     document, with nothing of B's."""
@@ -243,3 +289,14 @@ def test_each_report_build_uses_its_own_agency_logo(two_windows, tmp_path, monke
         assert len(folder) == 1 and Path(tempfile.gettempdir()).resolve() not in folder
         folders |= folder
     assert len(folders) == 3
+
+
+def test_a_project_loaded_signal_after_close_is_ignored(open_window):
+    """init_project sends project_loaded on the next tick: if the project was
+    closed first, the pages must not reload (no project, no name to show)."""
+    win = open_window("proj_inr")
+    page = win._get_or_create_widget("General Information")
+    assert pump(5, lambda: page.project_name.text() == "proj_inr")
+    win.controller.close_project()
+    win.controller.project_loaded.emit()  # arrives late, after the close
+    assert page.project_name.text() == "proj_inr"  # nothing reloaded, no crash

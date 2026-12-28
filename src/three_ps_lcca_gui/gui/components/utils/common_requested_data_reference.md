@@ -33,7 +33,8 @@ ISO3 code of the project country.
 `"metric"` or `"imperial"` (`general_info["unit_system"]`).
 
 ### `get_project_name(controller) -> str`
-Return the project name string.
+The project name from the project's version file (`engine.display_name`), the
+only place it is kept; Rename changes it. `general_info` holds no name.
 
 ---
 

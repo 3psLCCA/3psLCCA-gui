@@ -79,7 +79,6 @@ class ProjectManager:
                         engine = target.controller.engine
                         engine.stage_update(
                             {
-                                "project_name": display_name,
                                 "project_country": country,
                                 "project_currency": currency,
                                 "unit_system": unit_system or "metric",

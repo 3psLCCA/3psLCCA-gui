@@ -27,11 +27,12 @@ def _item(name, qty, rate):
 
 def _controller():
     chunks = {
-        "general_info": {"project_currency": "INR", "project_name": "Test"},
+        "general_info": {"project_currency": "INR"},
         "str_foundation": {"Excavation": [_item("Backfilling", 100, 1000)]},
     }
 
     class Engine:
+        display_name = "Test"
         def stage_update(self, chunk_name=None, data=None):
             chunks[chunk_name] = data
 

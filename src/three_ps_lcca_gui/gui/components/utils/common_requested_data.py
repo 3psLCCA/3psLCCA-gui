@@ -84,6 +84,14 @@ def get_all_data(controller) -> dict:
     return {name: get_chunk(controller, name) for name in _ALL_CHUNKS}
 
 
+# ── project name ──────────────────────────────────────────────────────────────
+
+def get_project_name(controller) -> str:
+    """The project's name from its version file, the only place it is kept;
+    Rename changes it. general_info holds no name."""
+    return controller.engine.display_name
+
+
 # ── general_info ──────────────────────────────────────────────────────────────
 # Every page reads currency, country or units from general_info. If that chunk
 # is missing or blank (its files and manifest.json deleted), these readers fall
@@ -118,9 +126,6 @@ def get_unit_system(controller) -> str:
     whatever was saved); "metric" when none is saved, the only one offered."""
     return (get_general_info(controller).get("unit_system") or "metric").lower()
 
-
-def get_project_name(controller) -> str:
-    return get_general_info(controller).get("project_name", "")
 
 
 # ── bridge_data ───────────────────────────────────────────────────────────────

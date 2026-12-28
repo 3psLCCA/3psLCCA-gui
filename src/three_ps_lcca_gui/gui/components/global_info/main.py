@@ -23,6 +23,7 @@ from ..utils.form_builder.form_definitions import FieldDef, Section
 from ..utils.form_builder.form_builder import build_form, _IMG_PREVIEWS_ATTR, freeze_img_uploads
 from ..utils.validation_helpers import clear_field_styles, freeze_form, freeze_widgets, validate_form, confirm_clear_all
 from ..utils.countries_data import CURRENCIES, COUNTRIES
+from ..utils.common_requested_data import get_project_name
 
 
 # Prefix of custom-database keys (custom_material_db.CUSTOM_PREFIX). Repeated
@@ -39,7 +40,6 @@ PROJECT_INFO_FIELDS = [
         "Project Name",
         "",
         "text",
-        required=True,
     ),
     FieldDef(
         "project_code",
@@ -191,12 +191,15 @@ class GeneralInfo(ScrollableForm):
 
     created = Signal()
 
-    _LOCKED = {"project_country", "project_currency", "unit_system"}
+    _LOCKED = {"project_name", "project_country", "project_currency", "unit_system"}
     # sor_database is editable but should not be wiped by Clear All
     _SKIP_CLEAR = _LOCKED | {"sor_database"}
+    _NAME_TOOLTIP = "To change the project name, use Project > Rename."
 
     def __init__(self, controller=None):
         super().__init__(controller=controller, chunk_name="general_info")
+        if controller is not None:
+            controller.project_renamed.connect(self.show_project_name)
 
         self.required_keys = build_form(self, GENERAL_FIELDS)
 
@@ -208,6 +211,7 @@ class GeneralInfo(ScrollableForm):
             w = getattr(self, key, None)
             if w is not None:
                 w.setEnabled(False)
+        self.project_name.setToolTip(self._NAME_TOOLTIP)
 
         # ── Clear All button ─────────────────────────────────────────────
         btn_row = QWidget()
@@ -312,7 +316,8 @@ class GeneralInfo(ScrollableForm):
 
     # ── Validation ───────────────────────────────────────────────────────
     def freeze(self, frozen: bool = True):
-        freeze_form(GENERAL_FIELDS, self, frozen)
+        # the name is never editable here; keep its own tooltip, not the lock's
+        freeze_form(GENERAL_FIELDS, self, frozen, skip_keys={"project_name"})
         freeze_img_uploads(self, GENERAL_FIELDS, frozen)
         freeze_widgets(frozen, self.btn_clear_all, self.btn_load_profile)
 
@@ -332,6 +337,7 @@ class GeneralInfo(ScrollableForm):
         display = self._UNIT_SYSTEM_LABELS.get(raw, raw)
         data = {**data, "unit_system": display}
         super().load_data_dict(data)
+        self.show_project_name()
 
         # Populate SOR combo based on project country (country is now loaded)
         country = data.get("project_country", "")
@@ -398,8 +404,15 @@ class GeneralInfo(ScrollableForm):
             opt = {"db_key": db_key, "region": "", "label": db_key}
         return f"{cls._sor_display_label(opt)} (not available in this version)"
 
+    def show_project_name(self) -> None:
+        """Show the name from the project's version file; only Rename changes it."""
+        self.project_name.blockSignals(True)
+        self.project_name.setText(get_project_name(self.controller))
+        self.project_name.blockSignals(False)
+
     def get_data_dict(self) -> dict:
         data = super().get_data_dict()
+        del data["project_name"]  # kept in the version file, not in general_info
         # the field shows the label ("Metric"); save the key ("metric")
         keys = {label: key for key, label in self._UNIT_SYSTEM_LABELS.items()}
         data["unit_system"] = keys.get(data["unit_system"], data["unit_system"])

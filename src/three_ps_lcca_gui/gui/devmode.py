@@ -154,7 +154,7 @@ def setup_dev_menu(parent_window, menubar):
                 QMessageBox.information(parent_window, "Life Cycle Timeline",
                                         "Run the LCC analysis first.")
                 return
-            project = parent_window.controller.active_display_name or parent_window.project_id
+            project = crd.get_project_name(parent_window.controller)
             TimelineWindow.open(page._last_results, page._last_all_data, page._currency, project, parent_window)
         except Exception as exc:
             QMessageBox.critical(parent_window, "Life Cycle Timeline", str(exc))

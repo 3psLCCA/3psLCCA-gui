@@ -16,7 +16,6 @@ from PySide6.QtCore import QObject, Signal
 from three_ps_lcca_gui.core.safechunk_engine import ChunkStatus
 
 GENERAL_INFO = {
-    "project_name": "Test project",
     "project_country": "India",
     "project_currency": "INR",
     "unit_system": "metric",
@@ -25,6 +24,8 @@ GENERAL_INFO = {
 
 class EmptyProject:
     """An open project with no chunk saved; saves are ignored."""
+    display_name = "Test project"  # the name in its version file
+
     @staticmethod
     def is_active():
         return True
@@ -52,6 +53,8 @@ class FakeController:
 
 class StoreEngine:
     """An open project kept in a dict."""
+    display_name = "Test project"  # the name in its version file
+
     def __init__(self, store):
         self.store = store
 
@@ -69,6 +72,7 @@ class SignalController(QObject, FakeController):
     chunk_updated = Signal(str)
     material_trashed = Signal(str)
     project_loaded = Signal()
+    project_renamed = Signal()
 
     def __init__(self, engine):
         QObject.__init__(self)

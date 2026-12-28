@@ -2839,13 +2839,14 @@ class SafeChunkEngine:
     # instance does not hold the project, as another window may have it open
     @requires_active(default_factory=lambda: False, writes=True)
     def rename(self, new_display_name: str) -> bool:
-        if not new_display_name.strip():
+        name = new_display_name.strip()
+        if not name:
             return False
-        self.display_name = new_display_name.strip()
         try:
             existing = self._read_admin(self.version_path)
-            existing["display_name"] = self.display_name
+            existing["display_name"] = name
             self._write_admin(self.version_path, existing)
+            self.display_name = name  # only once version.json, its only record, holds it
             self._log(f"Renamed to '{self.display_name}'.")
             return True
         except Exception as e:

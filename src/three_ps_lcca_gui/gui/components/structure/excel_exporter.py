@@ -26,7 +26,7 @@ import pandas as pd
 
 from ..utils.display_format import to_number
 from ..utils.unit_resolver import carbon_cf, eol_fields
-from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_chunk, get_currency, get_general_info
+from three_ps_lcca_gui.gui.components.utils.common_requested_data import get_chunk, get_currency, get_general_info, get_project_name
 
 CHUNKS = [
     ("CAT#Foundation",      "str_foundation"),
@@ -180,7 +180,7 @@ def export_all_chunks(controller, path: str, fmt: dict) -> tuple[int, list[str]]
 
     # Build metadata: project info + date + per-sheet material counts
     meta_rows = [
-        {"CID#Keys": "Project Name",     "CID#Values": gi.get("project_name", "")},
+        {"CID#Keys": "Project Name",     "CID#Values": get_project_name(controller)},
         {"CID#Keys": "Project Code",     "CID#Values": gi.get("project_code", "")},
         {"CID#Keys": "Country",          "CID#Values": gi.get("project_country", "")},
         {"CID#Keys": "Currency",         "CID#Values": gi.get("project_currency", "")},
@@ -259,7 +259,7 @@ def _build_boq(controller):
     fills: dict = {}
 
     cells[(1, 1)] = "Total Initial Construction Cost"
-    cells[(2, 1)] = f"Project: {gi.get('project_name', '')}"
+    cells[(2, 1)] = f"Project: {get_project_name(controller)}"
     cells[(3, 1)] = f"Date: {_dt.date.today().isoformat()}"
     bold.add(1)
     hdr = 5
