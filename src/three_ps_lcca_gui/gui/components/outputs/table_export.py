@@ -12,12 +12,14 @@ from PySide6.QtGui import QColor, QIcon, QIconEngine, QPainter, QPixmap
 from PySide6.QtSvg import QSvgGenerator, QSvgRenderer
 from PySide6.QtWidgets import (
     QMenu,
-    QPushButton,
+    QToolButton,
     QWidget,
 )
 
+from three_ps_lcca_gui.gui.theme import BTN_SM
 from three_ps_lcca_gui.gui.themes import get_token
 from three_ps_lcca_gui.gui.components.utils.export_file import export_file
+from three_ps_lcca_gui.gui.components.utils.icons import make_icon
 
 # User-provided save table / floppy disk SVG path
 SAVE_TABLE_SVG_TEMPLATE = (
@@ -169,18 +171,17 @@ def create_export_button(
     default_filename: str = "table_export.svg",
     tooltip: str = "Export table (SVG / PNG)",
     target_widget: QWidget | None = None,
-) -> QPushButton:
-    """Creates a compact icon button with the save table icon.
+) -> QToolButton:
+    """Creates a compact ⋮ button (the same more-vert icon as the table cards).
 
     Left-click or right-click pops up the export menu (SVG vector, PNG image).
     """
-    btn = QPushButton()
-    btn.setIcon(make_save_table_icon())
-    btn.setIconSize(QSize(18, 18))
-    btn.setFixedSize(32, 32)
+    btn = QToolButton()
+    btn.setIcon(make_icon("more-vert"))
+    btn.setFixedSize(BTN_SM, BTN_SM)
     btn.setToolTip(f"{tooltip}\nClick or right-click for export options")
     btn.setCursor(Qt.PointingHandCursor)
-    btn.setObjectName("tableExportBtn")  # see main.qss
+    btn.setObjectName("moreBtn")  # the same look as the table cards' ⋮: QToolButton#moreBtn in main.qss
 
     def _open_options_menu():
         menu = create_table_context_menu(

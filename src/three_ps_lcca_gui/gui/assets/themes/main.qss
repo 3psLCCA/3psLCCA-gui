@@ -595,18 +595,12 @@ QPushButton#cardFooter {
     font-weight: $weight-semibold;
 }
 
-/* ••• "more actions" button (TableCard.set_menu): flat until hovered,
-   no dropdown arrow - the dots already say it opens a menu */
-QFrame#tableCard QToolButton {
-    background-color: transparent;
-    border: none;
-    border-radius: $radius-md;
-    color: $text_secondary;
-    font-weight: $weight-bold;
-}
-QFrame#tableCard QToolButton:hover   { background-color: $surface; color: $text; }
-QFrame#tableCard QToolButton:pressed { background-color: $surface_pressed; color: $text; }
-QFrame#tableCard QToolButton::menu-indicator { image: none; width: 0px; }
+/* ⋮ "more actions" button (TableCard.set_menu, table_export.create_export_button):
+   flat until hovered, no dropdown arrow - the dots already say it opens a menu */
+QToolButton#moreBtn                 { background-color: transparent; border: none; border-radius: $radius-md; }
+QToolButton#moreBtn:hover           { background-color: $surface; }
+QToolButton#moreBtn:pressed         { background-color: $surface_pressed; }
+QToolButton#moreBtn::menu-indicator { image: none; width: 0px; }
 
 /* WPI profile dropdown in the Traffic Data card heading: as tall as the
    heading row (one small button), not a full form field */
@@ -1009,11 +1003,6 @@ QFrame#sortSegmentedControl QPushButton:checked:pressed { background-color: $bas
 QPushButton#compareFab          { background-color: $primary; color: $base; border: none; border-radius: $radius-pill-lg; padding: 0px $sp6; }
 QPushButton#compareFab:hover    { background-color: $primary-solid-hover; }
 QPushButton#compareFab:pressed  { background-color: $primary-solid-pressed; }
-
-/* ── Table export icon button (table_export.py) ── */
-QPushButton#tableExportBtn         { background-color: transparent; border: 1px solid $surface_mid; border-radius: $radius-md; padding: $pad-icon-btn; }
-QPushButton#tableExportBtn:hover   { background-color: $surface; border: 1px solid $primary; }
-QPushButton#tableExportBtn:pressed { background-color: $surface_pressed; }
 
 /* ── Project window top bar: sidebar toggle (square) and lock (round, filled when locked) ── */
 QPushButton#sidebarToggle, QPushButton#lockBtn { border: none; padding: 0px; min-width: $btn-topbar; min-height: $btn-topbar; background-color: transparent; }

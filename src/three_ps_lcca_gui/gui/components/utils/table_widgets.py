@@ -628,6 +628,7 @@ class TableCard(QFrame):
     def set_menu(self, menu) -> QToolButton:
         """Add a "more actions" button at the end of the heading row; returns it."""
         btn = QToolButton()
+        btn.setObjectName("moreBtn")  # look: QToolButton#moreBtn in main.qss
         btn.setIcon(make_icon("more-vert"))
         btn.setToolTip("More actions")
         btn.setCursor(Qt.PointingHandCursor)
