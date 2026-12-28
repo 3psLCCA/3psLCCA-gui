@@ -5,7 +5,7 @@ _WPISelector - profile selector bar for WPI adjustment ratio profiles.
 
 Layout:
     [▾ profile combo] - sits in the table card heading; the card's •••
-    menu holds Duplicate… / Edit… / Delete (built-in profiles are
+    menu holds Duplicate / Edit / Delete (built-in profiles are
     read-only, so Edit and Delete work only on custom ones)
 
 Signals:
@@ -112,7 +112,7 @@ class _WPIEditorDialog(QDialog):
         meta_layout.addRow("Year (metadata):", self._year)
 
         self._remark = QLineEdit()
-        self._remark.setPlaceholderText("Optional remarks...")
+        self._remark.setPlaceholderText("Optional remarks")
         meta_layout.addRow("Remark:", self._remark)
 
         self._shared = QCheckBox("Save for later projects (global library)")
@@ -220,8 +220,8 @@ class _WPISelector(QWidget):
         menu = self.menu = QMenu(self)
         menu.setObjectName("cardMenu")  # look: QMenu#cardMenu in main.qss
         # built-in profiles are read-only: Duplicate makes one you can change
-        self._act_duplicate = menu.addAction("Duplicate…")
-        self._act_edit = menu.addAction("Edit…")
+        self._act_duplicate = menu.addAction("Duplicate")
+        self._act_edit = menu.addAction("Edit")
         menu.addSeparator()
         self._act_delete = menu.addAction("Delete")
         self._act_duplicate.triggered.connect(lambda checked=False: self._open_dialog(duplicate=True))

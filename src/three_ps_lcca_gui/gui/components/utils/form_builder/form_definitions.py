@@ -7,14 +7,14 @@ Usage
 
     FIELDS = [
         Section("Project Information"),
-        FieldDef("project_name", "Project Name", "Official name...",
+        FieldDef("project_name", "Project Name", "Official name",
                  "text", required=True, doc_slug="project-name"),
 
         Section("Project Settings"),
-        FieldDef("currency", "Currency", "Currency used...",
+        FieldDef("currency", "Currency", "Currency used",
                  "combo", options=CURRENCIES, required=True, doc_slug="currency"),
 
-        FieldDef("agency_logo", "Agency Logo", "Upload agency logo...",
+        FieldDef("agency_logo", "Agency Logo", "Upload agency logo",
                  "upload_img", options="default", doc_slug="agency-logo"),
     ]
 

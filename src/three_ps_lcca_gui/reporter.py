@@ -751,7 +751,7 @@ class ReporterWindow:
         number(2, "2")
         ttk.Label(steps, text="Save the report file to your computer").grid(
             row=2, column=1, sticky="w")
-        self.save_btn = ttk.Button(steps, text="Save report...", command=self.save_report)
+        self.save_btn = ttk.Button(steps, text="Save report", command=self.save_report)
         self.save_btn.grid(row=2, column=2, sticky="ew", pady=3)
         self.include_earlier = tk.BooleanVar(value=False)
         n = len(self.earlier)

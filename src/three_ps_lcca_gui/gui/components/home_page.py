@@ -1329,7 +1329,7 @@ class HomePage(QWidget):
 
         self._search_text = ""
         self.search_input = QLineEdit()
-        self.search_input.setPlaceholderText("Search projects...")
+        self.search_input.setPlaceholderText("Search projects")
         self.search_input.setFixedHeight(32)
         self.search_input.setMinimumWidth(80)
         self.search_input.setMaximumWidth(280)

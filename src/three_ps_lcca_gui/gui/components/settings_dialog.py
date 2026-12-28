@@ -97,7 +97,7 @@ class SettingsPanel(QWidget):
         # layout.addWidget(name_hint)
 
         self._name_edit = QLineEdit()
-        self._name_edit.setPlaceholderText("Enter your name…")
+        self._name_edit.setPlaceholderText("Enter your name")
         # Restore loading the saved name so it's visible if already set
         current_name = sm.get_profile().get("display_name", "")
         self._name_edit.setText(current_name)

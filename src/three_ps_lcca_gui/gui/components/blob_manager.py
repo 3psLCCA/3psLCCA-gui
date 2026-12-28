@@ -87,14 +87,14 @@ class BlobManagerDialog(QDialog):
         btn_row = QHBoxLayout()
         btn_row.setSpacing(8)
 
-        upload_btn = QPushButton("Upload File...")
+        upload_btn = QPushButton("Upload File")
         upload_btn.setFixedHeight(34)
         upload_btn.clicked.connect(self._upload)
         btn_row.addWidget(upload_btn)
 
         btn_row.addStretch()
 
-        self.download_btn = QPushButton("Download...")
+        self.download_btn = QPushButton("Download")
         self.download_btn.setFixedHeight(34)
         self.download_btn.setEnabled(False)
         self.download_btn.clicked.connect(self._download)
@@ -122,7 +122,7 @@ class BlobManagerDialog(QDialog):
 
         if not blobs:
             self.table.setRowCount(1)
-            placeholder = QTableWidgetItem("No blobs stored. Click 'Upload File...' to add one.")
+            placeholder = QTableWidgetItem("No blobs stored. Click 'Upload File' to add one.")
             placeholder.setForeground(QColor(get_token("text_secondary")))
             self.table.setItem(0, 0, placeholder)
             self.table.setSpan(0, 0, 1, 3)

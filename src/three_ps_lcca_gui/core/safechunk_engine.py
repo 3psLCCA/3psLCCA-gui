@@ -1617,7 +1617,7 @@ class SafeChunkEngine:
             return  # PROJECT_TAKEN_OVER was reported once
 
         self._notify(self.on_dirty, True)
-        self._notify(self.on_status, "Unsaved changes...")
+        self._notify(self.on_status, "Unsaved changes")
 
     def read_chunk(self, chunk_name: str) -> dict:
         """

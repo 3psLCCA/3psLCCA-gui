@@ -552,7 +552,7 @@ class ProjectWindow(QMainWindow):
         self.actionCheckpoints.triggered.connect(self._open_checkpoint_manager_dialog)
         self.menuProject.addAction(self.actionCheckpoints)
 
-        action_recover = QAction("Recover Manifest...", self)
+        action_recover = QAction("Recover Manifest", self)
         action_recover.triggered.connect(self._recover_manifest)
         self.menuProject.addAction(action_recover)
 

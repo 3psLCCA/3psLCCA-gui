@@ -313,7 +313,7 @@ class TransportDialog(QDialog):
         search_row = QHBoxLayout()
         search_row.setSpacing(6)
         self.search_in = QLineEdit()
-        self.search_in.setPlaceholderText("🔍  Search materials...")
+        self.search_in.setPlaceholderText("🔍  Search materials")
         self.search_in.setMinimumHeight(32)
         self.search_in.textChanged.connect(self._on_search)
         search_row.addWidget(self.search_in)

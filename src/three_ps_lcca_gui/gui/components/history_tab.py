@@ -615,7 +615,7 @@ class _ComparisonHistoryTab(QWidget):
         lay.setSpacing(SP3)
 
         self._search = QLineEdit()
-        self._search.setPlaceholderText("Search comparisons…")
+        self._search.setPlaceholderText("Search comparisons")
         self._search.setFixedHeight(34)
         self._search.setClearButtonEnabled(True)
         self._search.textChanged.connect(self._on_search)

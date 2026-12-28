@@ -233,7 +233,7 @@ Custom units are user-defined units stored in `CustomMaterialDB` (global, not pe
 
 Storage: `CustomMaterialDB.save_custom_unit(u)` where `u = {symbol, dimension, to_si}`
 
-Current gap: the material dialog lets users **add** custom units via `+ Add Custom Unit...`
+Current gap: the material dialog lets users **add** custom units via `+ Add Custom Unit`
 but there is no UI to **view, edit, or delete** existing custom units.
 
 The Unit Manager devtool will fill this gap.

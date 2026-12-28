@@ -1,5 +1,5 @@
 """Black-box tests: a user creates / edits a WPI profile by typing values into
-the editor dialog's table (Duplicate… -> type -> Create, Edit… -> type -> Save).
+the editor dialog's table (Duplicate -> type -> Create, Edit -> type -> Save).
 
 Setup style mirrors tests/test_wpi_profile_menu.py. Expected behaviour comes
 from the spec, not from the table implementation."""

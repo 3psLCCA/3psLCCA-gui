@@ -74,7 +74,7 @@ class SaveCheckpointDialog(QDialog):
         form.addRow("<b>Label</b>", self.label_edit)
 
         self.notes_edit = QTextEdit()
-        self.notes_edit.setPlaceholderText("Optional notes about this snapshot…")
+        self.notes_edit.setPlaceholderText("Optional notes about this snapshot")
         self.notes_edit.setFixedHeight(80)
         form.addRow("<b>Notes</b>", self.notes_edit)
 

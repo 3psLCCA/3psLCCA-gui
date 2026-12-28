@@ -1169,7 +1169,7 @@ class MaterialDialog(QDialog):
         # In memory only, never saved.
         self._unit_picked = {self.carbon_denom_cb} if saved_denom else set()
         self._unit_number = {self.carbon_denom_cb: self.carbon_em_in}
-        self._unit_last = {}  # {unit combo: its last real unit}, for a cancelled "Custom…"
+        self._unit_last = {}  # {unit combo: its last real unit}, for a cancelled "+ Add Custom Unit"
         self.carbon_denom_cb.activated.connect(
             lambda i, cb=self.carbon_denom_cb: self._mark_unit_picked(cb, i))
 
@@ -1325,7 +1325,7 @@ class MaterialDialog(QDialog):
         btn_layout.setContentsMargins(20, 10, 20, 10)
         btn_layout.setSpacing(8)
 
-        self.custom_db_btn = QPushButton("Save to Custom DB…")
+        self.custom_db_btn = QPushButton("Save to Custom DB")
         self.custom_db_btn.setMinimumHeight(34)
         self.custom_db_btn.setMinimumWidth(150)
         self.custom_db_btn.setToolTip(
@@ -1924,7 +1924,7 @@ class MaterialDialog(QDialog):
         sep2 = QStandardItem("──────────────")
         sep2.setFlags(Qt.ItemFlag(0))
         model.appendRow(sep2)
-        add_item = QStandardItem("+ Add Custom Unit...")
+        add_item = QStandardItem("+ Add Custom Unit")
         add_item.setData(self._CUSTOM_CODE, Qt.UserRole)
         model.appendRow(add_item)
 
@@ -1955,7 +1955,7 @@ class MaterialDialog(QDialog):
         return (self.unit_in, self.carbon_denom_cb, *self._eol_unit_cbs)
 
     def _remember_unit(self, cb: QComboBox):
-        """Keep the combo's last real unit: a cancelled "Custom…" goes back
+        """Keep the combo's last real unit: a cancelled "+ Add Custom Unit" goes back
         to it. Called on every unit change, including the silent ones."""
         if self._usable(cb.currentData()):
             self._unit_last[cb] = cb.currentData()
@@ -1982,7 +1982,7 @@ class MaterialDialog(QDialog):
             else:
                 self._unit_picked.add(triggering_cb)  # the user made this unit for it
         else:
-            # cancelled: back to its last real unit (the combo already shows "Custom…")
+            # cancelled: back to its last real unit (the combo already shows "+ Add Custom Unit")
             triggering_cb.blockSignals(True)
             _select_unit(triggering_cb, self._unit_last.get(triggering_cb, _PLACEHOLDER))
             triggering_cb.blockSignals(False)
@@ -2023,7 +2023,7 @@ class MaterialDialog(QDialog):
 
     def _mark_unit_picked(self, cb: QComboBox, index: int):
         """The user picked a Per Unit (activated fires only on a user pick).
-        Picking "Custom…" counts only once the unit is made (_add_custom_unit)."""
+        Picking "+ Add Custom Unit" counts only once the unit is made (_add_custom_unit)."""
         if self._usable(cb.itemData(index)):
             self._unit_picked.add(cb)
 
@@ -2424,7 +2424,7 @@ class MaterialDialog(QDialog):
             cb.blockSignals(False)
         self._update_eol_rate_header()
         # the next material starts with no unit history: its Per Units are
-        # suggestions again, and a cancelled "Custom…" has no last unit
+        # suggestions again, and a cancelled "+ Add Custom Unit" has no last unit
         self._unit_picked.clear()
         self._unit_last.clear()
         self._reset_sor_state()
