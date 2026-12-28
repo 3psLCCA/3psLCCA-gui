@@ -66,8 +66,8 @@ def test_compare_keeps_exactly_the_fresh_projects(env, monkeypatch, n, data, com
     snacks.clear()
     with tempfile.TemporaryDirectory() as tmp:
         holder["base"] = tmp
-        for pid in pids:
-            make_project(pid, "INR", "metric")
+        for pid, name in zip(pids, names):
+            make_project(pid, "INR", "metric", name)
             analyse(pid, {pid: 1})
         for pid in stale:
             edit_inputs(pid)

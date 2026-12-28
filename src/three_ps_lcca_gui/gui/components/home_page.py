@@ -1115,8 +1115,7 @@ class HomePage(QWidget):
         self._open_windows[project_set] = win
         win.show()
 
-        label = "  ·  ".join(sorted(name_list))
-        hist_id = comp_sm.add_comparison(label, pid_list, name_list, 0)
+        hist_id = comp_sm.add_comparison(pid_list, 0)
         # A conversion entered in this window is saved on its history entry only
         win.currency_settings_changed.connect(
             lambda s, hid=hist_id: comp_sm.set_comparison_currency(hid, s)
@@ -1698,6 +1697,8 @@ class HomePage(QWidget):
         self._render_grid()
         if hasattr(self, "_home_tab_bar"):
             self._refresh_history_count()
+            if self._home_content_stack.currentIndex() == 1:
+                self._history_tab.refresh()  # names shown there may have changed
 
     def _render_grid(self):
         self.grid_list.clear()

@@ -96,8 +96,8 @@ class CompareFlow(RuleBasedStateMachine):
         self.mp.setattr(comparison_page._sm, "add_comparison", lambda *a, **k: 1)
         self.mp.setattr(fresh, "PIDS", PIDS)
         self.mp.setattr(fresh, "NAMES", NAMES)
-        for pid in PIDS:
-            make_project(pid, "INR", "metric")
+        for pid, name in zip(PIDS, NAMES):
+            make_project(pid, "INR", "metric", name)
         self.calculated = {pid: None for pid in PIDS}  # inputs at the last good run
         self.lost = set()
         self.parent = QtWidgets.QWidget()

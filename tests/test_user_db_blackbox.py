@@ -17,7 +17,7 @@ import pytest
 import three_ps_lcca_gui.core.start_manager as sm
 
 REQUIRED_TABLES = {"user_profile", "pinned_projects", "recent_projects",
-                   "home_preferences", "comparison_history"}
+                   "home_preferences", "compare_history"}
 WARN_PREFIX = "WARNING: user database:"
 TODAY = datetime.date.today().strftime("%Y-%m-%d")
 
@@ -130,9 +130,29 @@ def test_missing_file_creates_db_with_tables(data_dir, capfd):
 def test_comparison_history_columns(data_dir):
     path = sm.get_user_db_path()
     con = sqlite3.connect(path)
-    cols = {r[1] for r in con.execute("PRAGMA table_info(comparison_history)")}
+    cols = {r[1] for r in con.execute("PRAGMA table_info(compare_history)")}
     con.close()
     assert {"is_starred", "currency_settings"} <= cols
+
+
+def test_old_comparison_table_is_ignored(data_dir):
+    """A user.db from before has comparison_history with required names and a
+    title holding them: a new comparison still saves, and History lists only
+    the new one."""
+    con = sqlite3.connect(data_dir / "user.db")
+    con.execute("""CREATE TABLE comparison_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, compared_at TEXT NOT NULL,
+        label TEXT NOT NULL, project_ids TEXT NOT NULL,
+        project_names TEXT NOT NULL, analysis_period INTEGER NOT NULL)""")
+    con.execute("INSERT INTO comparison_history VALUES "
+                "(1, '2026-01-01', 'Old A · Old B', '[\"a\",\"b\"]', '[\"Old A\",\"Old B\"]', 0)")
+    con.commit()
+    con.close()
+
+    hid = sm.add_comparison(["c", "d"], 0)
+    hist = sm.get_comparison_history()
+    assert [(h["id"], h["project_ids"], h["label"]) for h in hist] == \
+        [(hid, ["c", "d"], "")]
 
 
 def test_healthy_db_keeps_rows_and_gets_tables(data_dir, capfd):
@@ -373,13 +393,14 @@ def test_app_functions_work_after_fallback(data_dir):
     sm.set_name("Tester")
     assert "Tester" in str(sm.get_profile())
 
-    hid = sm.add_comparison("cmp", ["a", "b"], ["A", "B"], 10)
+    hid = sm.add_comparison(["a", "b"], 10)
     sm.star_comparison(hid, True)
     sm.rename_comparison(hid, "cmp2")
     sm.set_comparison_currency(hid, {"code": "INR"})
     hist = sm.get_comparison_history()
     assert sm.get_comparison_count() == 1
     assert "cmp2" in str(hist)
+    assert hist[0]["project_ids"] == ["a", "b"] and "project_names" not in hist[0]
     sm.delete_comparison(hid)
     assert sm.get_comparison_count() == 0
 

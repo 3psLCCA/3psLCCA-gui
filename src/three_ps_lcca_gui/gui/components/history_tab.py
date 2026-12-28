@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 import three_ps_lcca_gui.core.start_manager as sm
+from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
 from three_ps_lcca_gui.gui.themes import get_token, theme_manager
 from three_ps_lcca_gui.gui.styles import font as _f, btn_primary
 from three_ps_lcca_gui.gui.theme import (
@@ -84,6 +85,22 @@ def _fmt_date(dt_str: str) -> str:
         return f"{secs // 86400} days ago"
     fmt = "%b %d" if dt.year == now.year else "%b %d, %Y"
     return dt.strftime(fmt)
+
+
+def current_names(pids: list, projects: list) -> list[str]:
+    """Each project's name now, from its version file (as listed by
+    SafeChunkEngine.list_all_projects); history keeps only IDs. A project no
+    longer on disk has no version file, so it shows its ID."""
+    names = {p["project_id"]: p["display_name"] for p in projects}
+    return [names.get(pid, pid) for pid in pids]
+
+
+def with_current_names(entry: dict, projects: list) -> dict:
+    """The history entry with its projects' current names and its title: the
+    user's own title (Rename), else the names joined."""
+    names = current_names(entry["project_ids"], projects)
+    title = entry["label"] or "  ·  ".join(sorted(names))
+    return {**entry, "project_names": names, "title": title}
 
 
 class _ElidedLabel(QLabel):
@@ -201,7 +218,7 @@ class _HistoryRow(QFrame):
     def _build(self):
         entry = self._entry
         pids = entry.get("project_ids", [])
-        names = entry.get("project_names", [])
+        names = entry["project_names"]
         ap = entry.get("analysis_period", 0)
         hid = entry.get("id")
 
@@ -241,8 +258,7 @@ class _HistoryRow(QFrame):
 
         # Full tooltip on card for extra context
         ap_text = f"Analysis period: {ap} yrs" if ap > 0 else "Each project uses its own analysis period"
-        label = entry.get("label", "Comparison")
-        self.setToolTip(f"{label}\n{ap_text}\nRight-click for options")
+        self.setToolTip(f"{entry['title']}\n{ap_text}\nRight-click for options")
 
         # ── Left: Project status dots + names ─────────────────────────────────
         projects_h = QHBoxLayout()
@@ -407,7 +423,7 @@ class _HistoryRow(QFrame):
         if self._avail_count >= 2:
             menu.addAction("Re-run  ↗", lambda: self.rerun_requested.emit(self._entry))
         menu.addAction("Rename", lambda: self.rename_requested.emit(
-            self._entry["id"], self._entry.get("label", "")))
+            self._entry["id"], self._entry["title"]))
         menu.addSeparator()
         menu.addAction("Delete", lambda: self.delete_requested.emit(self._entry["id"]))
         menu.exec(event.globalPos())
@@ -527,10 +543,10 @@ def _do_rerun(entry: dict, manager=None, picker_panel=None, parent_widget=None):
     from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
 
     pids = entry.get("project_ids", [])
-    names = entry.get("project_names", [])
     ap = entry.get("analysis_period", 0)
 
     base = Path(SafeChunkEngine.get_default_base_dir())
+    names = current_names(pids, SafeChunkEngine.list_all_projects(str(base)))
 
     # 1. Missing on disk
     missing_on_disk = [names[i] for i, pid in enumerate(pids) if not (base / pid).exists()]
@@ -671,14 +687,15 @@ class _ComparisonHistoryTab(QWidget):
             if c.get("is_valid"):
                 live_caches[proj["project_id"]] = c
 
-        all_entries = sm.get_comparison_history(limit=5000)
+        all_entries = [with_current_names(e, projects)
+                       for e in sm.get_comparison_history(limit=5000)]
 
         q = self._search_text
         if q:
             all_entries = [
                 e for e in all_entries
-                if q in e.get("label", "").lower()
-                or any(q in n.lower() for n in e.get("project_names", []))
+                if q in e["title"].lower()
+                or any(q in n.lower() for n in e["project_names"])
             ]
 
         if not all_entries:
@@ -715,7 +732,8 @@ class _ComparisonHistoryTab(QWidget):
     def _on_delete(self, history_id: int):
         entries = sm.get_comparison_history()
         entry = next((e for e in entries if e["id"] == history_id), None)
-        label = entry["label"] if entry else "this comparison"
+        label = (with_current_names(entry, SafeChunkEngine.list_all_projects())["title"]
+                 if entry else "this comparison")
         res = QMessageBox.warning(
             self, "Remove Comparison",
             f"Remove '{label}' from history?\n\n"

@@ -237,30 +237,18 @@ def _create_tables(c: sqlite3.Connection):
             updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
         );
 
-        CREATE TABLE IF NOT EXISTS comparison_history (
+        -- compare_history, not the old comparison_history: an older user.db
+        -- keeps that table (with stored names), which is never read.
+        CREATE TABLE IF NOT EXISTS compare_history (
             id              INTEGER PRIMARY KEY AUTOINCREMENT,
             compared_at     TEXT NOT NULL DEFAULT (datetime('now')),
-            label           TEXT NOT NULL,
+            label           TEXT NOT NULL DEFAULT '',
             project_ids     TEXT NOT NULL,
-            project_names   TEXT NOT NULL,
-            analysis_period INTEGER NOT NULL DEFAULT 0
+            analysis_period INTEGER NOT NULL DEFAULT 0,
+            is_starred      INTEGER NOT NULL DEFAULT 0,
+            currency_settings TEXT
         );
     """)
-    # ── Schema migration: add is_starred (safe on existing installs) ──
-    existing_cols = {
-        row[1]
-        for row in c.execute("PRAGMA table_info(comparison_history)")
-    }
-    if "is_starred" not in existing_cols:
-        c.execute(
-            "ALTER TABLE comparison_history "
-            "ADD COLUMN is_starred INTEGER NOT NULL DEFAULT 0"
-        )
-    if "currency_settings" not in existing_cols:
-        c.execute(
-            "ALTER TABLE comparison_history "
-            "ADD COLUMN currency_settings TEXT"
-        )
 
 
 # ── Bootstrap ──────────────────────────────────────────────────────────────────
@@ -379,17 +367,16 @@ def set_pref(key: str, value: str):
 
 # ── Comparison history ─────────────────────────────────────────────────────────
 
-def add_comparison(label: str, project_ids: list, project_names: list,
-                   analysis_period: int = 0) -> int:
-    """Record a confirmed comparison group. Returns the new row id."""
+def add_comparison(project_ids: list, analysis_period: int = 0) -> int:
+    """Record a confirmed comparison group by project ID only: names live in
+    each project's version file. It has no title until the user renames it.
+    Returns the new row id."""
     with _conn() as c:
         cur = c.execute("""
-            INSERT INTO comparison_history
-                (compared_at, label, project_ids, project_names, analysis_period)
-            VALUES (?, ?, ?, ?, ?)
-        """, (_now(), label,
-              json.dumps(project_ids), json.dumps(project_names),
-              analysis_period))
+            INSERT INTO compare_history
+                (compared_at, project_ids, analysis_period)
+            VALUES (?, ?, ?)
+        """, (_now(), json.dumps(project_ids), analysis_period))
         return cur.lastrowid
 
 
@@ -397,9 +384,9 @@ def get_comparison_history(limit: int = 100) -> list[dict]:
     """Return comparison history rows newest-first, with decoded JSON fields."""
     with _conn() as c:
         rows = c.execute("""
-            SELECT id, compared_at, label, project_ids, project_names, analysis_period,
+            SELECT id, compared_at, label, project_ids, analysis_period,
                    is_starred, currency_settings
-            FROM comparison_history
+            FROM compare_history
             ORDER BY compared_at DESC
             LIMIT ?
         """, (limit,)).fetchall()
@@ -407,7 +394,6 @@ def get_comparison_history(limit: int = 100) -> list[dict]:
     for row in rows:
         d = dict(row)
         d["project_ids"]   = json.loads(d["project_ids"])
-        d["project_names"] = json.loads(d["project_names"])
         raw = d.get("currency_settings")
         try:
             d["currency_settings"] = json.loads(raw) if raw else None
@@ -421,7 +407,7 @@ def set_comparison_currency(history_id: int, settings: dict | None):
     """Store (or clear) the currency-conversion settings of a history row."""
     with _conn() as c:
         c.execute(
-            "UPDATE comparison_history SET currency_settings = ? WHERE id = ?",
+            "UPDATE compare_history SET currency_settings = ? WHERE id = ?",
             (json.dumps(settings) if settings else None, history_id),
         )
 
@@ -429,19 +415,19 @@ def set_comparison_currency(history_id: int, settings: dict | None):
 def delete_comparison(history_id: int):
     """Remove a comparison history row by id."""
     with _conn() as c:
-        c.execute("DELETE FROM comparison_history WHERE id = ?", (history_id,))
+        c.execute("DELETE FROM compare_history WHERE id = ?", (history_id,))
 
 
 def delete_all_comparisons():
     """Clear the entire comparison history table."""
     with _conn() as c:
-        c.execute("DELETE FROM comparison_history")
+        c.execute("DELETE FROM compare_history")
 
 
 def get_comparison_count() -> int:
     """Return the total number of saved comparison history rows."""
     with _conn() as c:
-        row = c.execute("SELECT COUNT(*) FROM comparison_history").fetchone()
+        row = c.execute("SELECT COUNT(*) FROM compare_history").fetchone()
         return row[0] if row else 0
 
 
@@ -449,7 +435,7 @@ def star_comparison(history_id: int, starred: bool):
     """Set or clear the starred flag on a history row."""
     with _conn() as c:
         c.execute(
-            "UPDATE comparison_history SET is_starred = ? WHERE id = ?",
+            "UPDATE compare_history SET is_starred = ? WHERE id = ?",
             (1 if starred else 0, history_id),
         )
 
@@ -458,6 +444,6 @@ def rename_comparison(history_id: int, label: str):
     """Rename a comparison history entry."""
     with _conn() as c:
         c.execute(
-            "UPDATE comparison_history SET label = ? WHERE id = ?",
+            "UPDATE compare_history SET label = ? WHERE id = ?",
             (label.strip(), history_id),
         )

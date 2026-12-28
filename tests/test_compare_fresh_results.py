@@ -73,7 +73,7 @@ def home_compare(windows, parent):
                                   viewport=lambda: SimpleNamespace(update=lambda: None)),
         _comp_fab=SimpleNamespace(hide=lambda: None),
         manager=SimpleNamespace(is_project_open=lambda pid: False),
-        _all_projects=[{"project_id": p, "display_name": n} for p, n in zip(PIDS, NAMES)],
+        _all_projects=SafeChunkEngine.list_all_projects(),  # as Home lists them
         _open_windows=windows,
         _refresh_history_count=lambda: None,
         _home_content_stack=SimpleNamespace(currentIndex=lambda: 0),
@@ -83,7 +83,7 @@ def home_compare(windows, parent):
 
 
 def history_rerun(windows, parent):
-    history_tab._do_rerun({"project_ids": PIDS, "project_names": NAMES, "analysis_period": 0},
+    history_tab._do_rerun({"project_ids": PIDS, "analysis_period": 0},  # names: version files
                           picker_panel=SimpleNamespace(_open_windows=windows),
                           parent_widget=parent)
 
@@ -95,8 +95,8 @@ def setup(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(SafeChunkEngine, "get_default_base_dir",
                         staticmethod(lambda *a, **k: str(base)))
-    for pid in PIDS:
-        make_project(pid, "INR", "metric")
+    for pid, name in zip(PIDS, NAMES):
+        make_project(pid, "INR", "metric", name)
         analyse(pid, {pid: 1})
     snacks = []
     monkeypatch.setattr(comparison_page.Snackbar, "show_message",
@@ -233,5 +233,31 @@ def test_a_crashed_or_damaged_project_is_left_out_though_its_inputs_match(setup,
     compare(windows, parent)
     win = windows[frozenset(["proj_a", "proj_c"])]
     assert win.pids == ["proj_a", "proj_c"]
-    assert len(snacks) == 1 and "Bridge B" in snacks[0][0]
+    # a damaged version file holds no name: the project shows its ID
+    shown = "proj_b" if break_it is damage_version else "Bridge B"
+    assert len(snacks) == 1 and shown in snacks[0][0]
     assert {p: p.read_bytes() for p in (base / "proj_b").rglob("*") if p.is_file()} == files
+
+
+def test_history_shows_and_reruns_with_the_names_in_the_version_files(setup):
+    """History keeps only project IDs: after a rename its title, its card and
+    a re-run all show the new name."""
+    base, snacks, parent = setup
+    eng, status = SafeChunkEngine.open("proj_a")
+    assert status == "SUCCESS"
+    eng.rename("Bridge A2")
+    eng.detach()
+    renamed = ["Bridge A2", "Bridge B", "Bridge C"]
+
+    windows = {}
+    history_rerun(windows, parent)
+    assert windows[frozenset(PIDS)].names == renamed
+
+    projects = SafeChunkEngine.list_all_projects(str(base))
+    entry = history_tab.with_current_names({"project_ids": PIDS, "label": ""}, projects)
+    assert entry["project_names"] == renamed
+    assert entry["title"] == "  ·  ".join(renamed)
+    own = history_tab.with_current_names({"project_ids": PIDS, "label": "Mine"}, projects)
+    assert own["title"] == "Mine"  # the user's own title is kept
+    gone = history_tab.with_current_names({"project_ids": ["proj_gone"], "label": ""}, projects)
+    assert gone["project_names"] == ["proj_gone"]  # no version file left: its ID
