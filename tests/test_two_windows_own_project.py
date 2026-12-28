@@ -291,6 +291,100 @@ def test_each_report_build_uses_its_own_agency_logo(two_windows, tmp_path, monke
     assert len(folders) == 3
 
 
+def own_project(win, pid):
+    """The window holds pid's project and reads only pid's data."""
+    ctrl = win.controller
+    assert win.project_id == pid and ctrl.engine.project_path.name == pid
+    assert crd.get_project_name(ctrl) == pid
+    assert crd.get_bridge_data(ctrl)["bridge_name"] == f"{pid} bridge"
+    assert set(crd.get_chunk(ctrl, "str_foundation")) == {"Piles", f"ONLY_IN_{pid}"}
+
+
+def close(manager, win):
+    win.close()  # closes its project, as the window's close button does
+    assert pump(10, lambda: win not in manager.windows)
+
+
+def test_open_close_and_reopen_keep_each_window_on_its_own_project(open_window):
+    manager = open_window.manager
+    win_a, win_b = open_window("proj_inr"), open_window("proj_usd")
+    own_project(win_a, "proj_inr")
+    own_project(win_b, "proj_usd")
+    close(manager, win_a)
+    own_project(win_b, "proj_usd")
+    win_a = open_window("proj_inr")
+    own_project(win_a, "proj_inr")
+    own_project(win_b, "proj_usd")
+
+
+def test_two_opens_in_a_row_get_a_window_each(open_window):
+    """The window is taken when picked: a second open before the first one
+    runs must not land in the same window."""
+    manager = open_window.manager
+    manager.open_project()  # an empty Home window, as at start
+    manager.open_project("proj_inr")
+    manager.open_project("proj_usd")  # no events in between
+    assert pump(60, lambda: sum(w.has_project_loaded() for w in manager.windows) == 2)
+    for pid in ("proj_inr", "proj_usd"):
+        own_project(next(w for w in manager.windows if w.project_id == pid), pid)
+
+
+class _NewProjectDialog(QObject):
+    """The New Project dialog, with the user's choices for project C."""
+    loading_started = Signal(str, str, str, str)
+
+    def exec(self):
+        self.loading_started.emit("Project C", "India", "EUR", "metric")
+
+    def finish_loading(self):
+        pass
+
+
+def test_new_project_made_while_others_are_open_has_none_of_their_data(open_window, monkeypatch):
+    manager = open_window.manager
+    open_window("proj_inr"), open_window("proj_usd")
+    monkeypatch.setattr(project_manager, "NewProjectDialog", _NewProjectDialog)
+    manager.open_project(is_new=True)
+    assert pump(60, lambda: any(w.has_project_loaded() and w.project_id not in ("proj_inr", "proj_usd")
+                                for w in manager.windows))
+    win_c = next(w for w in manager.windows if w.project_id not in ("proj_inr", "proj_usd"))
+    ctrl = win_c.controller
+    assert crd.get_project_name(ctrl) == "Project C"
+    assert crd.get_currency(ctrl) == "EUR"
+    assert crd.get_chunk(ctrl, "str_foundation") == {}
+    assert crd.get_bridge_data(ctrl) == {"project_country": "India"}
+    assert "agency_logo" not in crd.get_general_info(ctrl)
+    registry = crd.get_chunk(ctrl, "str_component_registry")
+    assert registry == STRUCTURE_DEFAULTS and registry is not STRUCTURE_DEFAULTS
+    own_project(next(w for w in manager.windows if w.project_id == "proj_inr"), "proj_inr")
+
+
+def test_duplicate_has_its_own_id_and_name_and_opens_without_a_warning(open_window, monkeypatch):
+    """Duplicate copies through the engines: the copy has its own project ID
+    and name in its own version file, the source's data, and opening it raises
+    no SCE-W103 (files changed outside the app)."""
+    manager = open_window.manager
+    manager.open_project()
+    home = manager.windows[0].home_widget
+    monkeypatch.setattr(home_page.QMessageBox, "information", staticmethod(lambda *a, **k: None))
+    monkeypatch.setattr(home_page.QMessageBox, "warning", staticmethod(lambda *a, **k: None))
+    faults = []
+    monkeypatch.setattr(home, "_engine_fault", faults.append)  # Home's snackbar
+    home._duplicate_project("proj_inr", "proj_inr")
+    copies = [p for p in SafeChunkEngine.list_all_projects() if p["display_name"] == "proj_inr - Copy"]
+    assert len(copies) == 1
+    pid = copies[0]["project_id"]
+    eng, status = SafeChunkEngine.open(pid, on_fault=faults.append)
+    assert status == "SUCCESS"
+    try:
+        assert eng.project_id == pid != "proj_inr" and eng.display_name == "proj_inr - Copy"
+        assert eng.read_chunk("bridge_data")["data"]["bridge_name"] == "proj_inr bridge"
+        assert eng.read_chunk("general_info")["data"]["agency_logo"] == logo("proj_inr")
+        assert FaultCode.CHANGED_OUTSIDE not in [f.code for f in faults]
+    finally:
+        eng.detach()
+
+
 def test_a_project_loaded_signal_after_close_is_ignored(open_window):
     """init_project sends project_loaded on the next tick: if the project was
     closed first, the pages must not reload (no project, no name to show)."""
@@ -300,3 +394,44 @@ def test_a_project_loaded_signal_after_close_is_ignored(open_window):
     win.controller.close_project()
     win.controller.project_loaded.emit()  # arrives late, after the close
     assert page.project_name.text() == "proj_inr"  # nothing reloaded, no crash
+
+
+def test_duplicate_leaves_the_saved_results_behind(open_window, monkeypatch):
+    """The copy is not marked ready for comparison, so it holds no saved
+    results either: it gets its own on its first Calculate."""
+    manager = open_window.manager
+    manager.open_project()
+    home = manager.windows[0].home_widget
+    monkeypatch.setattr(home_page.QMessageBox, "information", staticmethod(lambda *a, **k: None))
+    src, _ = SafeChunkEngine.open("proj_inr")
+    src.stage_update({"is_valid": True, "results": {}}, "comparison_cache")
+    src.detach()
+    home._duplicate_project("proj_inr", "proj_inr")
+    pid = next(p["project_id"] for p in SafeChunkEngine.list_all_projects()
+               if p["display_name"] == "proj_inr - Copy")
+    eng, _ = SafeChunkEngine.open(pid)
+    try:
+        assert "comparison_cache" not in eng.list_chunks()
+        assert "bridge_data" in eng.list_chunks()
+    finally:
+        eng.detach()
+
+
+def test_a_duplicate_that_fails_mid_copy_leaves_no_copy(open_window, monkeypatch):
+    """An error while copying removes the half-made copy, and the source is
+    closed again (it can be opened)."""
+    manager = open_window.manager
+    manager.open_project()
+    home = manager.windows[0].home_widget
+    monkeypatch.setattr(home_page.QMessageBox, "warning", staticmethod(lambda *a, **k: None))
+    monkeypatch.setattr(home_page.QMessageBox, "information", staticmethod(lambda *a, **k: None))
+
+    def fail(*a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr(SafeChunkEngine, "stage_update", fail)  # copying a chunk fails
+    before = {p["project_id"] for p in SafeChunkEngine.list_all_projects()}
+    home._duplicate_project("proj_inr", "proj_inr")
+    assert {p["project_id"] for p in SafeChunkEngine.list_all_projects()} == before
+    eng, status = SafeChunkEngine.open("proj_inr")
+    assert status == "SUCCESS"
+    eng.detach()

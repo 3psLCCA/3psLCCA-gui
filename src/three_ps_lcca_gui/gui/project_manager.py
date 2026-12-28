@@ -13,6 +13,10 @@ import three_ps_lcca_gui.core.start_manager as sm
 class ProjectManager:
     def __init__(self):
         self.windows = []
+        # window -> the project it is opening (None: a new one). A window is
+        # taken when picked, not when its deferred open runs, so a second open
+        # before then gets a window of its own.
+        self._opening = {}
 
     # --------------------------------------------------------------------------
     # WINDOW HELPERS
@@ -26,13 +30,13 @@ class ProjectManager:
 
     def _find_empty_window(self):
         for win in self.windows:
-            if not win.has_project_loaded():
+            if not win.has_project_loaded() and win not in self._opening:
                 return win
         return None
 
     def _find_window_for_project(self, project_id: str):
         for win in self.windows:
-            if win.project_id == project_id:
+            if win.project_id == project_id or self._opening.get(win) == project_id:
                 return win
         return None
 
@@ -65,6 +69,7 @@ class ProjectManager:
 
             def _on_loading_started(display_name, country, currency, unit_system):
                 target = self._find_empty_window() or self._create_window()
+                self._opening[target] = None
                 if not target.isVisible():
                     target.show()
 
@@ -73,6 +78,7 @@ class ProjectManager:
                     success = target.controller.init_project(
                         new_id, is_new=True, display_name=display_name
                     )
+                    self._opening.pop(target, None)  # closed meanwhile: already gone
                     if success:
                         import copy
                         from three_ps_lcca_gui.gui.components.structure.widgets.defaults import STRUCTURE_DEFAULTS
@@ -115,6 +121,7 @@ class ProjectManager:
         # Existing project
         if project_id:
             target = self._find_empty_window() or self._create_window()
+            self._opening[target] = project_id
             if not target.isVisible():
                 target.show()
 
@@ -125,6 +132,7 @@ class ProjectManager:
             def _do_open():
                 success = target.controller.init_project(
                     project_id, is_new=False, reset=reset)
+                self._opening.pop(target, None)  # closed meanwhile: already gone
                 if success:
                     target.project_id = target.controller.active_project_id
                     sm.record_open(target.project_id)
@@ -206,6 +214,7 @@ class ProjectManager:
     def remove_window(self, win):
         if win in self.windows:
             self.windows.remove(win)
+        self._opening.pop(win, None)
         if not self.windows:
             from three_ps_lcca_gui.gui.components.utils.doc_handler import close_glossary
             close_glossary()

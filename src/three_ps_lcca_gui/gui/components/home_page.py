@@ -49,7 +49,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QStackedWidget,
 )
-from three_ps_lcca_gui.core.safechunk_engine import SafeChunkEngine
+from three_ps_lcca_gui.core.safechunk_engine import ChunkStatus, SafeChunkEngine
 import three_ps_lcca_gui.core.start_manager as sm
 from three_ps_lcca_gui.launcher import report_running_session
 from three_ps_lcca_gui.gui import error_handler
@@ -1897,6 +1897,7 @@ class HomePage(QWidget):
                                 "Could not read source project.")
             return
 
+        dest_engine = None
         try:
             # 2. Create target project
             dest_engine, d_status = SafeChunkEngine.new(
@@ -1908,21 +1909,32 @@ class HomePage(QWidget):
                 src_engine.detach()
                 return
 
-            # 3. Clone all chunks and blobs
-            # We use the internal engine structures to copy files safely
-            src_dir = src_engine.project_path
-            dest_dir = dest_engine.project_path
+            # 3. Copy every chunk and blob through the engines: the copy keeps
+            # its own project ID and version file, and its manifests list what
+            # it holds (copied files would read as changed outside the app)
+            lost = [name for name in src_engine.list_chunks()
+                    if src_engine.read_chunk(name)["status"] == ChunkStatus.LOST]
+            if lost:
+                src_engine.detach()
+                dest_engine.delete_project(confirmed=True)
+                QMessageBox.warning(self, "Duplicate Failed",
+                                    "Could not read from the source project: " + ", ".join(lost))
+                return
+            # The saved results stay behind: the copy is not marked ready for
+            # comparison, so it gets its own on the first Calculate
+            for name in src_engine.list_chunks():
+                if name != "comparison_cache":
+                    dest_engine.stage_update(src_engine.read_chunk(name)["data"], name)
+            for blob in src_engine.list_blobs():
+                data = src_engine.fetch_blob(blob["blob_name"])
+                if data is not None:
+                    dest_engine.store_blob(data, blob["blob_name"], overwrite=True)
 
-            # Copy chunks and blobs folders
-            for sub in ["chunks", "blobs"]:
-                s = src_dir / sub
-                d = dest_dir / sub
-                if s.exists():
-                    shutil.copytree(s, d, dirs_exist_ok=True)
-
-            # Finalize: detach both
+            # Finalize: save the copy, detach both
+            dest_engine.force_sync()
             src_engine.detach()
             dest_engine.detach()
+            dest_engine = None  # the copy is complete: kept from here on
 
             # 4. Briefly open the NEW one to update its last_modified timestamp
             # and register it in the recent list so it appears at the top.
@@ -1938,8 +1950,9 @@ class HomePage(QWidget):
         except Exception as e:
             QMessageBox.warning(self, "Duplicate Failed",
                                 f"Error during copy: {str(e)}")
-            if 'src_engine' in locals():
-                src_engine.detach()
+            src_engine.detach()
+            if dest_engine:  # a half-made copy is not left on disk or locked
+                dest_engine.delete_project(confirmed=True)
 
     def _share_project(self, pid: str, display: str):
         if self.manager.is_project_open(pid) or self._is_project_in_comparison(pid):
