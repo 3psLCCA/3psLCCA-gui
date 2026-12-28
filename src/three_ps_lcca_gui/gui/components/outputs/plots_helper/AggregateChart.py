@@ -155,11 +155,10 @@ def _build_pillar_data(results: dict) -> list:
 class _BasePlotter:
     def __init__(self, currency: str):
         self.currency = currency
-        self.fig = Figure(figsize=(8, 5))
+        self.fig = Figure(figsize=(8, 5), layout="constrained")  # margins fit the axis labels
         self.fig.patch.set_alpha(0.0)
         self.ax = self.fig.add_subplot(111)
         self.ax.set_facecolor("none")
-        self.fig.subplots_adjust(left=0.09, right=0.96, bottom=0.12, top=0.88)
         self.fig.canvas.mpl_connect("motion_notify_event", self._hover)
 
     def _hover(self, event):
@@ -196,6 +195,10 @@ class _BasePlotter:
             zorder=10, fontweight="bold", color=tc, fontsize=FS_SM,
         )
         self.annot.set_visible(False)
+        # The tooltip and bar labels sit inside the y headroom; left in the
+        # constrained layout, they would move the plot on hover and zoom.
+        for t in self.ax.texts:
+            t.set_in_layout(False)
 
     def _make_legend(self, handles, title, tc):
         leg = self.ax.legend(
